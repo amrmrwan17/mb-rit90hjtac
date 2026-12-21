@@ -74,3 +74,22 @@ full player (art/seek/transport/queue/like), import of a synthetic export (3 lik
 
 Known stubs: imported tracks have no audio/duration/cover until files are hosted; artist/album pages route to search;
 queue shows the next 5 only; remote catalogue (Audius/archive) backs search until his data is imported.
+
+## 2026-12-21 ~21:56 (v=61) - local audio + artist/album pages
+New:
+- files.js: audio files stored in IndexedDB (mb_files). No upload, no server. Object URLs cached per file.
+- Import sheet: "أضف ملفات صوت" (MP3/M4A/WAV). Each file is stored, its duration probed, then matched to an existing
+  track by normalized file name (title, "artist title", "artist - title"); unmatched files become new tracks.
+- Tracks with file "idb:<id>" resolve to a blob URL at play time; blob URLs count as same-origin, so the visualiser works.
+- Artist page (renderArtist), album page (renderAlbum), all-tracks page (renderAll), liked-songs page (renderLiked).
+- Home grid starts with the liked-songs tile; "شغّلت قريب" / "الأكثر تشغيل" have "الكل" links; search has an albums section.
+- hydrateDurations(): fills missing durations for hosted/local files after the demo library loads.
+- Library liked tab has a "كل الأغاني" row (entry point for hosted/imported tracks that belong to no playlist).
+
+Verified at 390x844 in the cloud browser: home with liked tile + الکل links, all-tracks page, artist page, album page,
+library artists tab, import sheet with the audio picker, upload of a real mp3 -> stored in IndexedDB, duration probed,
+new track created. Durations from songs.json show correctly.
+NOT verified in the cloud browser: playback of the hosted demo mp3s (the browser's own fetch of audio/*.mp3 from the
+Pages origin stalls, rs=0 / AbortError; curl from the server side returns 200 audio/mp3 with CORS *). Remote Audius
+streams do play in the same session, and IDB blob files probe fine, so this reads as a browser-session/network limit,
+not an app bug. Re-check on a phone or a fresh browser session.
