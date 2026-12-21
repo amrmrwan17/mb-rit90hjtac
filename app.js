@@ -847,12 +847,14 @@
   });
   audio.addEventListener('error', function () {
     if (!audio.src) return;
-    if (audio.crossOrigin && window.__corsTries < 1) {
+    if (audio.crossOrigin && (window.__corsTries || 0) < 2) {
       window.__corsTries = (window.__corsTries || 0) + 1;
       var again = audio.src;
-      audio.src = again;
-      audio.load();
-      audio.play().catch(function () {});
+      try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
+      setTimeout(function () {
+        audio.src = again;
+        audio.play().catch(function () {});
+      }, 300);
       return;
     }
     if (audio.crossOrigin) {
