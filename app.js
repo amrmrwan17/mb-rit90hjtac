@@ -439,11 +439,11 @@
     } else {
       html += gridHTML(quick);
       if (recent.length) {
-        html += sectionHTML('شغّلت قريب', []);
+        html += '<div class="sec-head"><h3>شغّلت قريب</h3></div>';
         html += '<div class="rows">' + recent.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
       }
       if (top.length) {
-        html += sectionHTML('الأكثر تشغيل', []);
+        html += '<div class="sec-head"><h3>الأكثر تشغيل</h3></div>';
         html += '<div class="rows">' + top.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
       }
       if (!recent.length && !top.length) {

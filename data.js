@@ -123,9 +123,11 @@
   function recentTracks(n) {
     var seen = {}, out = [];
     for (var i = D.history.length - 1; i >= 0 && out.length < (n || 12); i--) {
-      var id = D.history[i].t;
-      if (seen[id] || !D.tracks[id]) continue;
-      seen[id] = 1; out.push(D.tracks[id]);
+      var id = D.history[i].t, t = D.tracks[id];
+      if (!t) continue;
+      var k = norm(t.artist) + '|' + norm(t.title);
+      if (seen[k]) continue;
+      seen[k] = 1; out.push(t);
     }
     return out;
   }
