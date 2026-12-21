@@ -269,6 +269,11 @@
         el.heroPh.textContent = initials(t.title);
       }
       el.heroTitle.textContent = t.title;
+      if (window.__moodId !== t.id) {
+        window.__moodId = t.id;
+        accentFromArt(t.coverBig || t.cover);
+        loadLyrics(t);
+      }
       el.heroMeta.textContent = (t.artist || '') + ' · ' + fmt(t.duration);
       if (!current || current.id !== t.id) {
         el.tCur.textContent = '0:00';
