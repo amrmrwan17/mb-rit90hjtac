@@ -645,7 +645,13 @@
     var peak = 0;
     for (var i = 0; i < vizBuf.length; i++) if (vizBuf[i] > peak) peak = vizBuf[i];
     window.__vizPeak = peak;
-    if (!peak) { vizZero++; if (vizZero > 150) { vizHide(); return; } } else vizZero = 0;
+    if (!peak) {
+      vizZero++;
+      if (vizZero > 20 && el.viz && !el.viz.hidden) el.viz.hidden = true;
+    } else {
+      vizZero = 0;
+      if (el.viz && el.viz.hidden) el.viz.hidden = false;
+    }
     var w = el.viz.clientWidth, h = el.viz.clientHeight;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (el.viz.width !== Math.round(w * dpr) || el.viz.height !== Math.round(h * dpr)) {
