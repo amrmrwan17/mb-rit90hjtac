@@ -170,17 +170,6 @@
       });
     });
   }
-  function itunesSearch(q) {
-    var u = 'https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=song&limit=15&country=US';
-    return fetchJSON(u, 7000).then(function (d) {
-      return (d.results || []).filter(function (x) { return x && x.previewUrl; }).map(function (x) {
-        return { id: 'it:' + x.trackId, src: 'itunes', kind: 'preview', title: x.trackName || '',
-          artist: x.artistName || '', duration: Math.round((x.trackTimeMillis || 0) / 1000),
-          cover: (x.artworkUrl100 || '').replace('100x100', '200x200'),
-          coverBig: (x.artworkUrl100 || '').replace('100x100', '400x400'), stream: x.previewUrl };
-      });
-    });
-  }
   function archiveSearch(q) {
     var s = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q + ' AND mediatype:audio') +
       '&fl[]=identifier&fl[]=title&fl[]=creator&rows=5&page=1&output=json&sort[]=downloads desc';
@@ -279,7 +268,7 @@
         el.heroPh.textContent = initials(t.title);
       }
       el.heroTitle.textContent = t.title;
-      el.heroMeta.textContent = (t.artist || '') + ' · ' + fmt(t.duration) + (t.kind === 'preview' ? ' · مقطع ٣٠ث' : '');
+      el.heroMeta.textContent = (t.artist || '') + ' · ' + fmt(t.duration);
       if (!current || current.id !== t.id) {
         el.tCur.textContent = '0:00';
         el.tDur.textContent = fmt(t.duration || 0);
@@ -301,8 +290,8 @@
   function updatePlayerUI() {
     var t = current;
     if (t) {
-      var label = t.src === 'local' ? 'LOCAL' : t.src === 'audius' ? 'AUDIUS' : t.src === 'archive' ? 'ARCHIVE' : 'APPLE';
-      el.srcChip.textContent = label + (t.kind === 'preview' ? ' · 30S' : '');
+      var label = t.src === 'local' ? 'LOCAL' : t.src === 'audius' ? 'AUDIUS' : 'ARCHIVE';
+      el.srcChip.textContent = label;
       if (tracks[idx] && tracks[idx].id === t.id) el.tDur.textContent = fmt(audio.duration || t.duration);
       var fav = pl('fav');
       el.favBtn.classList.toggle('on', !!(fav && fav.items.some(function (x) { return x.id === t.id; })));
@@ -451,8 +440,8 @@
       });
       applyResults(qs);
     }
-    [audiusSearch(qs[0]), itunesSearch(qs[0]), archiveSearch(qs[0]),
-     audiusSearch(qs[1] || qs[0]), itunesSearch(qs[1] || qs[0])].forEach(function (p) {
+    [audiusSearch(qs[0]), archiveSearch(qs[0]),
+     audiusSearch(qs[1] || qs[0]), archiveSearch(qs[1] || qs[0])].forEach(function (p) {
       p.then(push, function () {}).then(done, done);
     });
   }
