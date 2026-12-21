@@ -93,3 +93,13 @@ NOT verified in the cloud browser: playback of the hosted demo mp3s (the browser
 Pages origin stalls, rs=0 / AbortError; curl from the server side returns 200 audio/mp3 with CORS *). Remote Audius
 streams do play in the same session, and IDB blob files probe fine, so this reads as a browser-session/network limit,
 not an app bug. Re-check on a phone or a fresh browser session.
+
+## 2026-12-21 ~22:15 (v=62) - tap safety + light transitions
+- playList()/queue taps: if the tapped track is already current and audio.src is set, the audio is never reloaded;
+  the now-playing view opens instead (sameCurrent()).
+- Row taps build the queue from their own container (.rows / .grid), not from every data-play button in the view.
+- go() restarts a 140ms viewIn animation (transform/opacity only); .player and .sheet-panel use a 150ms upIn;
+  prefers-reduced-motion disables them.
+- mb_now now also stores qi + the queue ids, and boot restores queue, position (pendingSeek) and src.
+Verified at 390x844: tapped the playing row -> audio "emptied" event count unchanged (no reload), same src, queue 22 intact;
+navigated library -> home -> search -> back, same track still playing at 9.7s with the same queue.
