@@ -422,7 +422,7 @@
     seenMap = new Map();
     var localHits = localTracks().filter(function (t) { return scoreOf(t, qs) >= 20; });
     localHits.forEach(function (t) { seenMap.set(dedupeKey(t), t); });
-    pending = 5;
+    pending = 4;
     status('loading', feel ? 'بتحمّل · ' + feel.label : 'بتحمّل…');
     applyResults(qs);
     function done() {
