@@ -337,7 +337,7 @@
     if (!t) return;
     current = t;
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
-    try { audio.crossOrigin = null; } catch (e) {}
+    try { audio.crossOrigin = (t.src === 'local' || t.src === 'audius') ? 'anonymous' : null; } catch (e) {}
     vizZero = 0;
     audio.src = t.stream;
     setMeta(t);
@@ -666,7 +666,7 @@
   }
   function vizStart() {
     if (vizDead || !el.viz) return;
-    if (!vizInit()) { vizOff(); return; }
+    if (!vizInit()) { vizHide(); return; }
     if (actx.state === 'suspended') actx.resume().catch(function () {});
     el.viz.hidden = false;
     if (!vizRaf) vizRaf = requestAnimationFrame(vizFrame);
@@ -827,6 +827,15 @@
   });
   audio.addEventListener('error', function () {
     if (!audio.src) return;
+    if (audio.crossOrigin && !window.__corsRetried) {
+      window.__corsRetried = true;
+      vizHide();
+      try { audio.crossOrigin = null; } catch (e) {}
+      var again = audio.src;
+      audio.src = again;
+      audio.play().catch(function () {});
+      return;
+    }
     toast('المصدر مش راضي يشغّل الملف — جرّب تاني');
     setPlayIcon(false);
   });
