@@ -25,7 +25,7 @@
     welcome: $('#welcome'), welcomeChips: $('#welcomeChips'),
     libList: $('#libList'), plList: $('#plList'), newPlaylist: $('#newPlaylist'),
     plName: $('#plName'), plCount: $('#plCount'), plSongs: $('#plSongs'), plEmpty: $('#plEmpty'),
-    cover: $('#cover'), npTitle: $('#npTitle'), npArtist: $('#npArtist'),
+    cover: $('#cover'), npTitle: $('#npTitle'), npArtist: $('#npArtist'), npSrc: $('#npSrc'),
     favBtn: $('#favBtn'), dlBtn: $('#dlBtn'),
     tCur: $('#tCur'), tDur: $('#tDur'), seek: $('#seek'),
     shuffleBtn: $('#shuffleBtn'), prevBtn: $('#prevBtn'), playBtn: $('#playBtn'),
