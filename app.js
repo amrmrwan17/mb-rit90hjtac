@@ -471,6 +471,7 @@
     var sx = 0, sy = 0, dx = 0, active = false, moved = false;
     document.addEventListener('pointerdown', function (e) {
       if (e.target.closest('#dock,#topbar,.sheet,.feeling,button,input,a,.chips')) return;
+      if (e.cancelable) e.preventDefault();
       active = true; moved = false; sx = e.clientX; sy = e.clientY; dx = 0;
       el.orbit.style.transition = 'none';
     });
