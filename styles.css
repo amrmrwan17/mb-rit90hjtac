@@ -72,7 +72,7 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
 .hero-art .ph{width:100%;height:100%;display:grid;place-items:center;font-family:var(--mono);font-size:26px;color:rgba(255,255,255,.85)}
 #heroTitle{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em;max-width:88vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .hero-meta{margin:0;font-family:var(--mono);font-size:10.5px;color:var(--mu);letter-spacing:.05em;max-width:88vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
-.status{position:absolute;left:0;right:0;bottom:158px;z-index:4;text-align:center;font-family:var(--mono);font-size:9.5px;color:var(--dim);
+.status{position:absolute;left:0;right:0;top:calc(56% - 22px);z-index:4;text-align:center;font-family:var(--mono);font-size:9.5px;color:var(--dim);
   letter-spacing:.08em;min-height:14px;padding:0 18px 6px}
 .status .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--g);margin-inline-end:6px;animation:pulse 1s infinite}
 @keyframes pulse{0%,100%{opacity:.2}50%{opacity:1}}
@@ -186,3 +186,6 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
 .th-t{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .th-a{display:block;margin-top:2px;font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .th-d{font-family:var(--mono);font-size:10px;color:var(--dim);flex:0 0 auto}
+
+.trow{height:58px}
+@media (max-width:420px){.trow{height:60px}}
