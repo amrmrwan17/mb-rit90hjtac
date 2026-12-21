@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "قوائم جاهزة تتحمّل أول مرة بس. كل قائمة: name + items[] بنفس شكل الأغاني (id, src, title, artist, duration, cover, stream).",
+  "playlists": []
+}

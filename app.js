@@ -452,8 +452,22 @@
     updateNow();
   }
 
+  function setAmbient(t) {
+    var box = document.getElementById('ambient');
+    var img = document.getElementById('ambientImg');
+    if (!box || !img) return;
+    var src = t && (t.coverBig || t.cover);
+    if (src) {
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      box.classList.remove('empty');
+    } else {
+      box.classList.add('empty');
+    }
+  }
+
   function updateNow() {
     var t = current;
+    setAmbient(t);
     if (t) {
       if (t.cover) { el.cover.src = t.cover; el.cover.classList.remove('blank'); }
       else { el.cover.removeAttribute('src'); el.cover.classList.add('blank'); }
@@ -883,6 +897,30 @@
     setPlayIcon(false);
   });
 
+  function seedPlaylists() {
+    fetch('playlists.json', { cache: 'no-cache' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (d) {
+      if (!d || !Array.isArray(d.playlists)) return;
+      var changed = false;
+      d.playlists.forEach(function (p) {
+        if (!p || !p.name || !Array.isArray(p.items)) return;
+        var exists = playlists.some(function (x) { return x.name === p.name; });
+        if (exists) return;
+        playlists.push({
+          id: newId(), name: String(p.name),
+          items: p.items.filter(function (i) { return i && i.id && i.title; })
+        });
+        changed = true;
+      });
+      if (changed) {
+        savePlaylists();
+        if (view === 'playlists') renderPlaylistsView();
+        toast('اتضافت قوائم من ملف playlists.json');
+      }
+    }).catch(function () {});
+  }
+
   /* ================= boot ================= */
   var CHIPS = ['عمرو دياب', 'The Weeknd', 'قرآن كريم', 'Drake', 'lofi study', 'تامر حسني', 'بيانو هادي', 'Avicii'];
 
@@ -906,6 +944,7 @@
       runSearch(chip.dataset.chip);
     });
 
+    seedPlaylists();
     fetch('songs.json', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error('manifest'); return r.json(); })
       .then(function (data) {
