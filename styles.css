@@ -59,7 +59,7 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
 /* hero */
 #hero{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:0 24px;text-align:center;pointer-events:none}
-.hero-art{width:min(52vw,208px);aspect-ratio:1;border-radius:24px;overflow:hidden;position:relative;
+.hero-art{width:min(46vw,190px);aspect-ratio:1;border-radius:24px;overflow:hidden;position:relative;
   box-shadow:0 26px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.12);pointer-events:auto;
   transition:transform .3s ease}
 .hero-art:active{transform:scale(.97)}

@@ -253,8 +253,8 @@
       var j = ((idx + k) % n + n) % n;
       var t = tracks[j];
       var dist = Math.abs(k);
-      var x = k * 104, y = dist * 18, sc = 1 - dist * 0.12, op = t ? 1 - dist * 0.2 : 0;
-      var size = 64 - dist * 6;
+      var x = k * 112, y = dist * 20, sc = 1 - dist * 0.12, op = t ? 1 - dist * 0.18 : 0;
+      var size = 58 - dist * 5;
       var inner = '';
       if (t) {
         inner = t.cover
