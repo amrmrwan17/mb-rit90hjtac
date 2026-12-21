@@ -172,6 +172,7 @@
     });
     (payload.playlists || []).forEach(function (p) {
       var ids = (p.trackIds || []).map(function (t) {
+        if (typeof t === 'string') return D.tracks[t] ? t : null;
         var r = addTrack(t); return r ? r.id : null;
       }).filter(Boolean);
       var before = D.playlists[p.id || ('p:' + norm(p.name))];
