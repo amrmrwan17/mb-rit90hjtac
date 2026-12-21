@@ -15,6 +15,9 @@
   audio.preload = 'none';
   window.__audio = audio;
 
+  var THEMES = ['night', 'terminal', 'paper', 'amber', 'mono'];
+  var theme = 'night', extras = false;
+
   var el = {
     q: $('#q'), qclear: $('#qclear'), chips: $('#chips'), orbit: $('#orbit'),
     heroArt: $('#heroArt'), heroImg: $('#heroImg'), heroPh: $('#heroPh'),
@@ -26,6 +29,7 @@
     favBtn: $('#favBtn'), addBtn: $('#addBtn'), dlBtn: $('#dlBtn'), srcChip: $('#srcChip'),
     lyrics: $('#lyrics'), lyCur: $('#lyCur'), lyNext: $('#lyNext'), viz: $('#viz'),
     plBtn: $('#plBtn'), sheet: $('#sheet'), sheetList: $('#sheetList'),
+    thBtn: $('#thBtn'), set: $('#set'), setClose: $('#setClose'), exTg: $('#exTg'),
     sheetClose: $('#sheetClose'), newName: $('#newName'), newAdd: $('#newAdd')
   };
 
@@ -520,8 +524,8 @@
         var hsl2 = rgb2hsl(best.r / best.n, best.g / best.n, best.b / best.n);
         var h = hsl2[0], s = Math.min(.95, Math.max(.55, hsl2[1])), l = Math.min(.72, Math.max(.56, hsl2[2]));
         var col = 'hsl(' + Math.round(h) + ' ' + Math.round(s * 100) + '% ' + Math.round(l * 100) + '%)';
-        document.documentElement.style.setProperty('--g', col);
         window.__acc = col;
+        if (theme === 'night') document.documentElement.style.setProperty('--g', col);
       } catch (err) { /* tainted canvas or CORS image: keep the current accent */ }
     };
     img.src = src;
@@ -573,6 +577,7 @@
   function loadLyrics(t) {
     var token = ++lyToken;
     hideLyrics();
+    if (!extras) return;
     if (!t || !t.title) return;
     var title = cleanTitle(t.title), artist = String(t.artist || '').split('·')[0].trim();
     var dur = Math.round(t.duration || 0);
@@ -675,7 +680,7 @@
     if (!audio.paused) vizRaf = setTimeout(vizFrame, 50);
   }
   function vizStart() {
-    if (vizDead || !el.viz) return;
+    if (!extras || vizDead || !el.viz) return;
     var tries = 0;
     (function attempt() {
       if (vizDead || !el.viz || audio.paused) return;
@@ -869,8 +874,50 @@
     setPlayIcon(false);
   });
 
+
+  function applyTheme(name, save) {
+    if (THEMES.indexOf(name) < 0) name = 'night';
+    theme = name;
+    document.documentElement.dataset.theme = name;
+    var root = document.documentElement;
+    if (name === 'night') { if (window.__acc) root.style.setProperty('--g', window.__acc); }
+    else root.style.removeProperty('--g');
+    var cur = document.querySelector('#set .th[data-th="' + name + '"]');
+    Array.prototype.forEach.call(document.querySelectorAll('#set .th'), function (b) {
+      b.setAttribute('aria-pressed', b === cur ? 'true' : 'false');
+    });
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#06070a');
+    if (save) { try { localStorage.setItem('mb_theme', name); } catch (e) {} }
+  }
+  function setExtras(on, save) {
+    extras = !!on;
+    el.exTg.setAttribute('aria-pressed', extras ? 'true' : 'false');
+    if (save) { try { localStorage.setItem('mb_extras', extras ? '1' : '0'); } catch (e) {} }
+    if (!extras) {
+      hideLyrics();
+      vizHide();
+      if (vizRaf) { clearTimeout(vizRaf); vizRaf = 0; }
+    } else {
+      var t = current || tracks[idx];
+      if (t) { window.__moodId = t.id; loadLyrics(t); }
+      if (!audio.paused) vizStart();
+    }
+  }
+  el.thBtn.addEventListener('click', function () { el.set.hidden = false; });
+  el.setClose.addEventListener('click', function () { el.set.hidden = true; });
+  el.set.addEventListener('click', function (e) { if (e.target === el.set) el.set.hidden = true; });
+  Array.prototype.forEach.call(document.querySelectorAll('#set .th'), function (b) {
+    b.addEventListener('click', function () { applyTheme(b.dataset.th, true); });
+  });
+  el.exTg.addEventListener('click', function () { setExtras(!extras, true); });
+
   /* ---------------- boot ---------------- */
   function boot() {
+    var savedTheme = 'night', savedExtras = '0';
+    try { savedTheme = localStorage.getItem('mb_theme') || 'night'; savedExtras = localStorage.getItem('mb_extras') || '0'; } catch (e) {}
+    applyTheme(savedTheme, false);
+    setExtras(savedExtras === '1', false);
     loadPlaylists();
     var st = loadState();
     initMediaSession(); setPlayIcon(false);

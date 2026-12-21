@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=29">
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
 
@@ -26,6 +26,7 @@
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-9-8.6A5 5 0 0112 6a5 5 0 019 5.4C19 15.7 12 20 12 20z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9.5" r="1.2"/><circle cx="15" cy="9.5" r="1.2"/><circle cx="9.5" cy="15" r="1.2"/><circle cx="14.5" cy="15.5" r="1.2"/></symbol>
 </svg>
 
 <div id="stage">
@@ -33,7 +34,10 @@
 
   <header class="top">
     <div class="brand">MRWAN<b>.AI</b></div>
-    <button id="plBtn" class="ghost-btn" aria-label="قوائمي"><svg class="ic"><use href="#i-list"/></svg></button>
+    <div class="top-actions">
+      <button id="thBtn" class="ghost-btn" aria-label="الثيم"><svg class="ic"><use href="#i-palette"/></svg></button>
+      <button id="plBtn" class="ghost-btn" aria-label="قوائمي"><svg class="ic"><use href="#i-list"/></svg></button>
+    </div>
   </header>
 
   <div class="feeling">
@@ -98,6 +102,27 @@
   </div>
 </div>
 
-<script src="app.js?v=29"></script>
+<div id="set" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3>الثيم</h3>
+      <button id="setClose" class="iconbtn small" aria-label="قفل"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="themes">
+      <button class="th" data-th="night" aria-pressed="true"><span class="dot" style="background:linear-gradient(135deg,#3dff9a,#6b4cff)"></span>ليلي</button>
+      <button class="th" data-th="terminal" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#3dff9a,#0b1a12)"></span>طرفية</button>
+      <button class="th" data-th="paper" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#f3f1ea,#c9c5b8)"></span>ورق</button>
+      <button class="th" data-th="amber" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#ffb703,#7a3b00)"></span>عنبري</button>
+      <button class="th" data-th="mono" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#fff,#000)"></span>أبيض وأسود</button>
+    </div>
+    <button id="exTg" class="tg" aria-pressed="false">
+      <span class="r-main"><span class="r-title">كلمات وموجات</span><span class="r-sub">تظهر وسط الشاشة وقت التشغيل</span></span>
+      <span class="sw"></span>
+    </button>
+    <p class="sheet-hint">اختيارك بيتحفظ تلقائي</p>
+  </div>
+</div>
+
+<script src="app.js?v=31"></script>
 </body>
 </html>

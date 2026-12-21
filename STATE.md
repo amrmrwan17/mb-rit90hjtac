@@ -30,3 +30,10 @@ Bump ?v=N in index.html each deploy; Pages lag ~40-70s.
 ## Note on testing playback
 Audio will not start from a synthetic click (autoplay policy). Use a real click on the play button ref
 (tools cloud_browser click --ref ...), otherwise play() rejects with NotAllowedError.
+
+## Dual audio element experiment (2026-12-21 ~20:29) - REVERTED
+Tried a dedicated crossOrigin=anonymous element for audius/local plus a plain element for archive.
+- Audius then loads in CORS mode (readyState 4, no error) BUT captureStream() returns a silent track,
+  so the analyser reads zeros and the bars stay hidden. No gain -> reverted (git reset --hard 48fc98f, force-push).
+- Conclusion: cross-origin audio cannot be analysed in Chrome. Bars work only for same-origin audio
+  (the hosted demo library, and whatever we host ourselves later).
