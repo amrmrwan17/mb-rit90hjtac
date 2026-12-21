@@ -303,7 +303,7 @@
     if (t) {
       var label = t.src === 'local' ? 'LOCAL' : t.src === 'audius' ? 'AUDIUS' : t.src === 'archive' ? 'ARCHIVE' : 'APPLE';
       el.srcChip.textContent = label + (t.kind === 'preview' ? ' · 30S' : '');
-      el.tDur.textContent = fmt(audio.duration || t.duration);
+      if (tracks[idx] && tracks[idx].id === t.id) el.tDur.textContent = fmt(audio.duration || t.duration);
       var fav = pl('fav');
       el.favBtn.classList.toggle('on', !!(fav && fav.items.some(function (x) { return x.id === t.id; })));
     } else {
