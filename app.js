@@ -631,11 +631,11 @@
       vizBuf = new Uint8Array(analyser.frequencyBinCount);
       vizCtx = el.viz.getContext('2d');
       return true;
-    } catch (e) { actx = null; analyser = null; return false; }
+    } catch (e) { actx = null; analyser = null; window.__vizErr = String(e && e.message || e); return false; }
   }
   function vizHide() {
     if (el.viz) el.viz.hidden = true;
-    if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = 0; }
+    if (vizRaf) { clearTimeout(vizRaf); vizRaf = 0; }
   }
   function vizOff() { vizDead = true; vizHide(); }
   function vizFrame() {
@@ -673,10 +673,13 @@
   }
   function vizStart() {
     if (vizDead || !el.viz) return;
-    if (!vizInit()) { vizHide(); return; }
-    if (actx.state === 'suspended') actx.resume().catch(function () {});
-    el.viz.hidden = false;
-    if (!vizRaf) vizRaf = setTimeout(vizFrame, 50);
+    setTimeout(function () {
+      if (vizDead || !el.viz) return;
+      if (!vizInit()) { vizHide(); return; }
+      if (actx.state === 'suspended') actx.resume().catch(function () {});
+      el.viz.hidden = false;
+      if (!vizRaf) vizRaf = setTimeout(vizFrame, 50);
+    }, 400);
   }
 
   /* ---------------- gestures ---------------- */
