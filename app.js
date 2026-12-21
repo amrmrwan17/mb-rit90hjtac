@@ -338,6 +338,7 @@
     current = t;
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
     try { audio.crossOrigin = (t.src === 'local' || t.src === 'audius') ? 'anonymous' : null; } catch (e) {}
+    window.__corsTries = 0;
     vizZero = 0;
     audio.src = t.stream;
     setMeta(t);
@@ -827,12 +828,19 @@
   });
   audio.addEventListener('error', function () {
     if (!audio.src) return;
-    if (audio.crossOrigin && !window.__corsRetried) {
-      window.__corsRetried = true;
-      vizHide();
-      try { audio.crossOrigin = null; } catch (e) {}
+    if (audio.crossOrigin && window.__corsTries < 1) {
+      window.__corsTries = (window.__corsTries || 0) + 1;
       var again = audio.src;
       audio.src = again;
+      audio.load();
+      audio.play().catch(function () {});
+      return;
+    }
+    if (audio.crossOrigin) {
+      vizHide();
+      try { audio.crossOrigin = null; } catch (e) {}
+      var plain = audio.src;
+      audio.src = plain;
       audio.play().catch(function () {});
       return;
     }
