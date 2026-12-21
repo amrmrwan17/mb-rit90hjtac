@@ -1037,6 +1037,7 @@
       DB.save(true);
       if (S.view === 'home') renderHome();
       renderLibraryStats();
+      setTimeout(hydrateDurations, 200);
     }).catch(function () {});
   }
   function hydrateDurations() {
