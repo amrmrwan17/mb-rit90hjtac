@@ -247,14 +247,14 @@
 
   function renderOrbit() {
     var frag = '';
-    for (var k = -3; k <= 3; k++) {
+    for (var k = -2; k <= 2; k++) {
       if (k === 0) continue;
       var n = tracks.length;
       var j = ((idx + k) % n + n) % n;
       var t = tracks[j];
       var dist = Math.abs(k);
-      var x = k * 112, y = dist * 20, sc = 1 - dist * 0.12, op = t ? 1 - dist * 0.18 : 0;
-      var size = 58 - dist * 5;
+      var x = k * 96, y = dist * 18, sc = 1 - dist * 0.1, op = t ? 1 - dist * 0.2 : 0;
+      var size = 62 - dist * 7;
       var inner = '';
       if (t) {
         inner = t.cover
@@ -469,11 +469,12 @@
   /* ---------------- gestures ---------------- */
   (function gestures() {
     var sx = 0, sy = 0, dx = 0, active = false, moved = false;
-    el.orbit.addEventListener('pointerdown', function (e) {
+    document.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('#dock,#topbar,.sheet,.feeling,button,input,a,.chips')) return;
       active = true; moved = false; sx = e.clientX; sy = e.clientY; dx = 0;
       el.orbit.style.transition = 'none';
     });
-    el.orbit.addEventListener('pointermove', function (e) {
+    document.addEventListener('pointermove', function (e) {
       if (!active) return;
       dx = e.clientX - sx;
       if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sy)) { moved = true; e.preventDefault(); }
@@ -484,11 +485,11 @@
       active = false;
       el.orbit.style.transition = '';
       el.orbit.style.transform = '';
-      if (Math.abs(dx) > 42) { focus(idx + (dx > 0 ? -1 : 1)); }
+      if (Math.abs(dx) > 42) { focus(idx + (dx > 0 ? -1 : 1)); window.__swiped = Date.now(); }
       dx = 0;
     }
-    el.orbit.addEventListener('pointerup', end);
-    el.orbit.addEventListener('pointercancel', end);
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
     el.orbit.addEventListener('click', function (e) {
       var sat = e.target.closest('.sat');
       if (sat && !moved) { focus(parseInt(sat.dataset.j, 10)); }
@@ -524,6 +525,7 @@
   el.nextBtn.addEventListener('click', function () { step(1); });
   el.prevBtn.addEventListener('click', function () { step(-1); });
   el.heroArt.addEventListener('click', function () {
+    if (window.__swiped && Date.now() - window.__swiped < 500) return;
     if (current && tracks[idx] && current.id === tracks[idx].id) togglePlay();
     else playFocused();
   });
