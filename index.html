@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=57">
+<link rel="stylesheet" href="styles.css?v=58">
 </head>
 <body>
 
@@ -134,12 +134,18 @@
     <div class="prog"><span id="importBar"></span></div>
     <p id="importStatus" class="sheet-hint"></p>
     <p id="importStats" class="sheet-hint"></p>
+    <div class="divider"></div>
+    <p class="sheet-hint">أو ضيف ملفات صوت من جهازك (MP3 / M4A / WAV). بتتخزن في المتصفح على تليفونك بس، ومفيش أي رفع.</p>
+    <label class="btn ghost file-btn">أضف ملفات صوت<input id="audioFile" type="file" multiple accept="audio/*"></label>
+    <p id="audioStatus" class="sheet-hint"></p>
+    <p id="audioStats" class="sheet-hint"></p>
   </div>
 </div>
 
 <div id="toast" class="toast"></div>
 
-<script src="data.js?v=57"></script>
-<script src="app.js?v=57"></script>
+<script src="files.js?v=58"></script>
+<script src="data.js?v=58"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
 
   var S = {
     view: 'home', tab: 'liked', query: '', results: null, searching: false,
-    playlistId: null, artistId: null,
+    playlistId: null, artistId: null, albumId: null, allKind: 'recent',
     queue: [], qi: -1, current: null, playing: false,
     shuffle: false, repeat: 'off', theme: 'night', extras: false,
     remote: [], recents: []
@@ -79,28 +79,41 @@
 
   function trackUrl(t) {
     if (!t) return '';
-    if (t.file) return t.file;                 // same-origin hosted file
+    if (t.file) return t.file;                 // idb:<id> local file, or a hosted path
     if (t.stream) return t.stream;
     return '';
   }
+  function localUrl(u) { return u.indexOf('idb:') === 0 || u.indexOf('blob:') === 0; }
   function corsClass(t) {
     var u = trackUrl(t);
-    return !!(u && (u.charAt(0) === '/' || u.indexOf(location.origin) === 0));
+    return !!(u && (localUrl(u) || u.charAt(0) === '/' || u.indexOf(location.origin) === 0));
+  }
+  function resolveUrl(t) {
+    var u = trackUrl(t);
+    if (u.indexOf('idb:') === 0) {
+      if (!window.Files) return Promise.resolve('');
+      return window.Files.url(u.slice(4)).catch(function () { return ''; });
+    }
+    return Promise.resolve(u);
   }
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
-    var u = trackUrl(t);
-    if (!u) { toast('التراك مش متاح للتشغيل — محتاج ملف صوت'); return; }
-    try { audio.crossOrigin = corsClass(t) ? 'anonymous' : null; } catch (e) {}
-    audio.src = u;
+    var raw = trackUrl(t);
+    if (!raw) { setMeta(t); renderBar(); renderPlayer(); toast('التراك مش متاح للتشغيل — محتاج ملف صوت'); return; }
     setMeta(t);
     DB.play(t.id);
     accentFromArt(t.cover);
     if (S.extras) loadLyrics(t);
-    if (autoplay) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
     renderBar(); renderPlayer(); saveState();
+    resolveUrl(t).then(function (u) {
+      if (!u) { toast('الملف الصوتي مش موجود على الجهاز'); return; }
+      if (S.current !== t) return;
+      try { audio.crossOrigin = (corsClass(t) && !localUrl(u)) ? 'anonymous' : null; } catch (e) {}
+      audio.src = u;
+      if (autoplay) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+    });
   }
   function togglePlay() {
     if (!S.current) { if (S.queue.length) { S.qi = 0; loadTrack(S.queue[0], true); } return; }
@@ -439,11 +452,11 @@
     } else {
       html += gridHTML(quick);
       if (recent.length) {
-        html += '<div class="sec-head"><h3>شغّلت قريب</h3></div>';
+        html += '<div class="sec-head"><h3>شغّلت قريب</h3><button class="link" data-go="all:recent">الكل</button></div>';
         html += '<div class="rows">' + recent.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
       }
       if (top.length) {
-        html += '<div class="sec-head"><h3>الأكثر تشغيل</h3></div>';
+        html += '<div class="sec-head"><h3>الأكثر تشغيل</h3><button class="link" data-go="all:top">الكل</button></div>';
         html += '<div class="rows">' + top.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
       }
       if (!recent.length && !top.length) {
@@ -557,6 +570,69 @@
     setActiveTab('library');
   }
 
+  function artistTracks(id) {
+    var a = DB.D.artists[id], n = a ? DB.norm(a.name) : id;
+    return DB.allTracks().filter(function (t) { return DB.norm(t.artist) === n; });
+  }
+  function albumTracks(id) {
+    var al = DB.D.albums[id], n = al ? DB.norm(al.name) : id;
+    return DB.allTracks().filter(function (t) { return DB.norm(t.album) === n; });
+  }
+  function bigArt(name, img, round) {
+    return '<span class="pl-cv' + (round ? ' round' : '') + '" style="' + (img ? '' : artStyle(name)) + '">' +
+      (img ? '<img src="' + esc(img) + '" alt="">' : esc(initials(name))) + '</span>';
+  }
+
+  function renderArtist(id) {
+    var a = DB.D.artists[id];
+    if (!a) { go('library'); return; }
+    var ts = artistTracks(id);
+    var albs = DB.albums().filter(function (x) { return DB.norm(x.artist) === DB.norm(a.name); });
+    var html = '<div class="pl-head">' + bigArt(a.name, a.image, true) +
+      '<div class="pl-info"><p class="pl-kind">فنان</p><h1>' + esc(a.name) + '</h1>' +
+      '<p class="pl-sub">' + ts.length + ' أغنية · ' + albs.length + ' ألبوم</p></div></div>' +
+      '<div class="pl-actions"><button class="btn primary" data-artist-play="1">تشغيل</button>' +
+      '<button class="btn ghost" data-artist-shuffle="1">عشوائي</button></div>';
+    if (ts.length) html += '<div class="sec-head"><h3>أغاني</h3></div><div class="rows">' +
+      ts.slice(0, 80).map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
+    if (albs.length) html += '<div class="sec-head"><h3>ألبومات</h3></div><div class="rows">' + albs.map(function (x) {
+      return '<button class="trow" data-album="' + esc(x.id) + '">' + cover(x) +
+        '<span class="th-main"><span class="th-t">' + esc(x.name) + '</span>' +
+        '<span class="th-a">' + esc(x.year || 'ألبوم') + '</span></span></button>';
+    }).join('') + '</div>';
+    if (!ts.length && !albs.length) html += '<p class="hint">مفيش أغاني للفنان ده لسه.</p>';
+    $('#view').innerHTML = html;
+    setActiveTab('library');
+  }
+
+  function renderAlbum(id) {
+    var al = DB.D.albums[id];
+    if (!al) { go('library'); return; }
+    var ts = albumTracks(id);
+    var total = ts.reduce(function (a, t) { return a + (t.duration || 0); }, 0);
+    var html = '<div class="pl-head">' + bigArt(al.name, al.cover, false) +
+      '<div class="pl-info"><p class="pl-kind">ألبوم</p><h1>' + esc(al.name) + '</h1>' +
+      '<p class="pl-sub">' + esc(al.artist || '') + (al.year ? ' · ' + esc(al.year) : '') + ' · ' +
+      ts.length + ' أغنية · ' + Math.round(total / 60) + ' دقيقة</p></div></div>' +
+      '<div class="pl-actions"><button class="btn primary" data-album-play="1">تشغيل</button>' +
+      '<button class="btn ghost" data-album-shuffle="1">عشوائي</button></div>';
+    html += ts.length ? '<div class="rows">' + ts.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
+      : '<p class="hint">مفيش تراكات للألبوم ده لسه.</p>';
+    $('#view').innerHTML = html;
+    setActiveTab('library');
+  }
+
+  function renderAll(kind) {
+    var list = kind === 'top' ? DB.topTracks(500) : kind === 'recent' ? DB.recentTracks(500) : DB.allTracks();
+    var title = kind === 'top' ? 'الأكثر تشغيل' : kind === 'recent' ? 'شغّلت قريب' : 'كل الأغاني';
+    var html = '<div class="pl-head" style="align-items:center"><div class="pl-info"><p class="pl-kind">قايمة</p>' +
+      '<h1>' + title + '</h1><p class="pl-sub">' + list.length + ' أغنية</p></div></div>';
+    html += list.length ? '<div class="rows">' + list.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
+      : '<p class="hint">فاضية.</p>';
+    $('#view').innerHTML = html;
+    setActiveTab('home');
+  }
+
   function renderPlaylist() {
     var p = DB.D.playlists[S.playlistId];
     if (!p) { S.view = 'library'; renderLibrary(); return; }
@@ -605,7 +681,7 @@
     $('#pSeek').value = d ? Math.round(audio.currentTime / d * 1000) : 0;
     $('#pCur').textContent = fmt(audio.currentTime);
     $('#pDur').textContent = fmt(d);
-    var q = S.queue.slice(S.qi + 1, S.qi + 6);
+    var q = S.queue.slice(S.qi + 1);
     $('#queue').innerHTML = q.length ? q.map(function (x, i) {
       return '<button class="qrow" data-qi="' + (S.qi + 1 + i) + '">' + cover(x) +
         '<span class="th-main"><span class="th-t">' + esc(x.title) + '</span><span class="th-a">' + esc(x.artist || '') + '</span></span></button>';
@@ -622,6 +698,9 @@
     else if (view === 'search') renderSearch();
     else if (view === 'library') renderLibrary();
     else if (view === 'playlist') renderPlaylist();
+    else if (view === 'artist') renderArtist(S.artistId);
+    else if (view === 'album') renderAlbum(S.albumId);
+    else if (view === 'all') renderAll(S.allKind);
     $('#view').scrollTop = 0;
   }
 
@@ -643,17 +722,19 @@
       if (el.dataset.go) {
         var g = el.dataset.go;
         if (g === 'import') return openImport();
+        if (g.indexOf('all:') === 0) { S.allKind = g.slice(4); go('all'); return; }
         go(g); return;
       }
       if (el.dataset.q !== undefined) { $('#q').value = el.dataset.q; doSearch(el.dataset.q); return; }
       if (el.dataset.clearRecents) { localStorage.removeItem('mb_searches'); renderSearch(); return; }
       if (el.dataset.playlistPlay) { var l = DB.playlistTracks(S.playlistId); playList(l, 0); return; }
       if (el.dataset.shufflePlay) { var l2 = DB.playlistTracks(S.playlistId); S.shuffle = true; playList(l2, Math.floor(Math.random() * Math.max(1, l2.length))); return; }
-      if (el.dataset.artist) {
-        var name = (DB.D.artists[el.dataset.artist] || {}).name || '';
-        $('#q').value = name; doSearch(name); return;
-      }
-      if (el.dataset.album) { var an = (DB.D.albums[el.dataset.album] || {}).name || ''; $('#q').value = an; doSearch(an); return; }
+      if (el.dataset.artist) { S.artistId = el.dataset.artist; go('artist'); return; }
+      if (el.dataset.album) { S.albumId = el.dataset.album; go('album'); return; }
+      if (el.dataset.artistPlay) { playList(artistTracks(S.artistId), 0); return; }
+      if (el.dataset.artistShuffle) { var at = artistTracks(S.artistId); S.shuffle = true; playList(at, Math.floor(Math.random() * Math.max(1, at.length))); return; }
+      if (el.dataset.albumPlay) { playList(albumTracks(S.albumId), 0); return; }
+      if (el.dataset.albumShuffle) { var bt = albumTracks(S.albumId); S.shuffle = true; playList(bt, Math.floor(Math.random() * Math.max(1, bt.length))); return; }
     });
 
     $('#bar').addEventListener('click', function (e) {
@@ -766,6 +847,7 @@
   var worker = null;
   function openImport() {
     $('#importBox').hidden = false;
+    audioStats();
     $('#importStats').textContent = '';
     $('#importBar').style.width = '0%';
   }
@@ -796,6 +878,93 @@
 
   window.__importFiles = runImport;
 
+  /* ---------------- local audio files (IndexedDB) ---------------- */
+  function baseName(n) {
+    return String(n || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/^\s*\d{1,3}[\s._-]+/, '').trim();
+  }
+  function matchTrack(name) {
+    var b = DB.norm(baseName(name));
+    if (!b) return null;
+    var all = DB.allTracks(), loose = null;
+    for (var i = 0; i < all.length; i++) {
+      var t = all[i];
+      var k1 = DB.norm(t.title), k2 = DB.norm((t.artist || '') + ' ' + t.title),
+          k3 = DB.norm((t.artist || '') + ' - ' + t.title);
+      if (b === k1 || b === k2 || b === k3) return t;
+      if (!loose && k1.length > 4 && b.length > 4 && (b.indexOf(k1) > -1 || k1.indexOf(b) > -1)) loose = t;
+    }
+    return loose;
+  }
+  function probeDuration(u) {
+    return new Promise(function (res) {
+      var a = new Audio();
+      var done = false;
+      var fin = function (v) { if (done) return; done = true; a.removeAttribute('src'); res(v); };
+      a.preload = 'metadata';
+      a.onloadedmetadata = function () { fin(Math.round(a.duration || 0)); };
+      a.onerror = function () { fin(0); };
+      setTimeout(function () { fin(0); }, 8000);
+      a.src = u;
+    });
+  }
+  function audioStats(m, a, f) {
+    var el = $('#audioStats');
+    if (!el) return;
+    if (m === undefined) {
+      if (!window.Files) { el.textContent = 'المتصفح ده مش بيدعم تخزين الملفات محليًا.'; return; }
+      window.Files.all().then(function (l) {
+        var sz = l.reduce(function (x, y) { return x + (y.size || 0); }, 0);
+        el.textContent = l.length ? (l.length + ' ملف صوت متخزن · ' + (sz / 1048576).toFixed(1) + ' ميجا') : 'مفيش ملفات صوت متخزنة لسه.';
+      }).catch(function () { el.textContent = ''; });
+      return;
+    }
+    el.textContent = 'اتربط ' + m + ' ملف بتراكات موجودة · اتضاف ' + a + ' تراك جديد' + (f ? ' · ' + f + ' ملف فشل' : '');
+  }
+  function addAudioFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    if (!window.Files || !window.Files.supported) { toast('المتصفح مش بيدعم تخزين الملفات'); return; }
+    var i = 0, matched = 0, added = 0, failed = 0;
+    var el = $('#audioStatus');
+    function next() {
+      if (i >= list.length) {
+        DB.save(true);
+        audioStats(matched, added, failed);
+        if (el) el.textContent = 'خلص';
+        toast('الصوت اتضاف · ' + (matched + added) + ' ملف');
+        if (S.view === 'library') renderLibrary();
+        else if (S.view === 'home') renderHome();
+        return;
+      }
+      var f = list[i++];
+      if (el) el.textContent = 'بضيف: ' + i + '/' + list.length;
+      window.Files.put(f).then(function (rec) {
+        return window.Files.url(rec.id).then(function (u) {
+          return probeDuration(u).then(function (d) { return { rec: rec, dur: d }; });
+        });
+      }).then(function (r) {
+        var t = matchTrack(f.name);
+        if (t) {
+          t.file = 'idb:' + r.rec.id;
+          t.src = 'local';
+          if (r.dur) t.duration = r.dur;
+          DB.save();
+          matched++;
+        } else {
+          var nt = DB.addTrack({
+            title: baseName(f.name).replace(/[_]+/g, ' ').trim(),
+            artist: '', album: '', duration: r.dur || 0,
+            file: 'idb:' + r.rec.id, src: 'local'
+          });
+          if (nt) added++;
+        }
+        next();
+      }).catch(function () { failed++; next(); });
+    }
+    next();
+  }
+  window.__addAudioFiles = addAudioFiles;
+
   /* ---------------- boot ---------------- */
   function boot() {
     DB.load();
@@ -807,6 +976,8 @@
     bind();
     $('#importFile').addEventListener('change', function () { runImport(this.files); });
     $('#importClose').addEventListener('click', closeImport);
+    var af = $('#audioFile');
+    if (af) af.addEventListener('change', function () { addAudioFiles(this.files); this.value = ''; });
     renderHome();
     renderBar();
     var now = null;
