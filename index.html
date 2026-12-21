@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="night">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=41">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 
@@ -20,87 +20,86 @@
   <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M17 3h4v4M21 3l-7 7M3 21l7-7M17 21h4v-4M21 21l-7-7M3 3l7 7"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 014-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 01-4 4H3"/></symbol>
   <symbol id="i-repeat1" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 014-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 01-4 4H3"/><path d="M12 10v5" stroke-linecap="round"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-9-8.6A5 5 0 0112 6a5 5 0 019 5.4C19 15.7 12 20 12 20z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l5 15"/></symbol>
   <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9.5" r="1.2"/><circle cx="15" cy="9.5" r="1.2"/><circle cx="9.5" cy="15" r="1.2"/><circle cx="14.5" cy="15.5" r="1.2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
 </svg>
 
 <div id="stage">
-  <div id="ambient"><img id="amb0" alt=""><img id="amb1" alt=""></div>
+  <div id="ambient"></div>
 
   <header class="top">
     <div class="brand">MRWAN<b>.AI</b></div>
     <div class="top-actions">
       <button id="thBtn" class="ghost-btn" aria-label="الثيم"><svg class="ic"><use href="#i-palette"/></svg></button>
-      <button id="plBtn" class="ghost-btn" aria-label="قوائمي"><svg class="ic"><use href="#i-list"/></svg></button>
     </div>
   </header>
 
   <div class="feeling">
     <svg class="ic"><use href="#i-search"/></svg>
     <input id="q" type="text" placeholder="أغنية، فنان، أو إحساس…" autocomplete="off" enterkeyhint="search">
-    <button id="qclear" class="ghost-btn" aria-label="مسح" hidden><svg class="ic"><use href="#i-close"/></svg></button>
+    <button id="qclear" class="ghost-btn" aria-label="مسح"><svg class="ic"><use href="#i-close"/></svg></button>
   </div>
 
-  <main id="scroll" class="page">
-    <h2 class="greet" id="greet">مساء الخير</h2>
-    <div id="chips" class="chips"></div>
-    <div id="statusLine" class="section-title"></div>
-    <div id="lyrics" class="lyrics" hidden>
-      <p class="ly-cur" id="lyCur"></p>
-      <p class="ly-next" id="lyNext"></p>
-    </div>
-    <canvas id="viz" class="viz" hidden></canvas>
-    <div id="orbit" hidden></div>
-    <div id="list" class="tlist"></div>
-  </main>
+  <main id="view" class="view"></main>
 
-  <div class="dock">
+  <footer id="dock" class="dock">
     <div class="seekrow">
       <span id="tCur">0:00</span>
       <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم">
       <span id="tDur">0:00</span>
     </div>
-    <div class="np">
-      <div class="hero-art" id="heroArt">
-        <img id="heroImg" alt="" hidden>
-        <div id="heroPh" class="ph"></div>
-      </div>
-      <div class="np-text">
-        <h1 id="heroTitle">دوّر على أي حاجة</h1>
-        <p id="heroMeta" class="hero-meta">اكتب إحساس أو اسم أغنية فوق</p>
-      </div>
-      <button id="playBtn" class="playbtn" aria-label="تشغيل"><svg class="ic"><use href="#i-play"/></svg></button>
-      <button id="nextBtn" class="iconbtn" aria-label="التالي"><svg class="ic"><use href="#i-next"/></svg></button>
+    <div id="bar" class="bar">
+      <span id="barArt" class="bar-art"></span>
+      <span class="bar-text">
+        <span id="barTitle" class="bar-t">اختار أغنية</span>
+        <span id="barSub" class="bar-s"></span>
+      </span>
+      <button id="barPlay" class="playbtn" aria-label="تشغيل"><svg class="ic"><use href="#i-play"/></svg></button>
+      <button id="barNext" class="iconbtn" aria-label="التالي"><svg class="ic"><use href="#i-next"/></svg></button>
     </div>
-    <div class="mini">
-      <button id="shuffleBtn" class="iconbtn small" aria-label="عشوائي"><svg class="ic"><use href="#i-shuffle"/></svg></button>
-      <button id="prevBtn" class="iconbtn small" aria-label="السابق"><svg class="ic"><use href="#i-prev"/></svg></button>
-      <button id="repeatBtn" class="iconbtn small" aria-label="تكرار"><svg class="ic"><use href="#i-repeat"/></svg></button>
-      <button id="favBtn" class="iconbtn small" aria-label="المفضلة"><svg class="ic"><use href="#i-heart"/></svg></button>
-      <button id="addBtn" class="iconbtn small" aria-label="أضف لقائمة"><svg class="ic"><use href="#i-plus"/></svg></button>
-      <button id="dlBtn" class="iconbtn small" aria-label="تحميل"><svg class="ic"><use href="#i-download"/></svg></button>
-      <span id="srcChip" class="src-chip"></span>
-    </div>
-  </div>
-</div>
+    <nav class="tabs">
+      <button class="tab on" data-tab="home"><svg class="ic"><use href="#i-home"/></svg><span>الرئيسية</span></button>
+      <button class="tab" data-tab="search"><svg class="ic"><use href="#i-search"/></svg><span>بحث</span></button>
+      <button class="tab" data-tab="library"><svg class="ic"><use href="#i-lib"/></svg><span>مكتبتي</span></button>
+    </nav>
+  </footer>
 
-<div id="sheet" class="sheet" hidden>
-  <div class="sheet-panel">
-    <div class="sheet-head">
-      <h3>قوائمي</h3>
-      <button id="sheetClose" class="iconbtn small" aria-label="قفل"><svg class="ic"><use href="#i-close"/></svg></button>
+  <section id="player" class="player" hidden>
+    <div class="p-top">
+      <button id="pClose" class="iconbtn" aria-label="قفل"><svg class="ic" style="transform:rotate(180deg)"><use href="#i-chev"/></svg></button>
+      <span class="p-kind">بيتشغّل دلوقتي</span>
+      <button id="pLike" class="iconbtn" aria-label="إعجاب"><svg class="ic"><use href="#i-heart"/></svg></button>
     </div>
-    <ul id="sheetList" class="list"></ul>
-    <div class="sheet-new">
-      <input id="newName" type="text" placeholder="اسم قائمة جديدة" autocomplete="off">
-      <button id="newAdd" class="primary">إنشاء</button>
+    <div id="pArt" class="p-art"></div>
+    <div class="p-info">
+      <h1 id="pTitle">—</h1>
+      <p id="pSub"></p>
     </div>
-  </div>
+    <div id="lyWrap" class="lyrics" hidden>
+      <p class="ly-cur" id="lyCur"></p>
+      <p class="ly-next" id="lyNext"></p>
+    </div>
+    <canvas id="viz" class="viz" hidden></canvas>
+    <div class="p-seek">
+      <input id="pSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم">
+      <div class="p-times"><span id="pCur">0:00</span><span id="pDur">0:00</span></div>
+    </div>
+    <div class="p-controls">
+      <button id="pShuffle" class="iconbtn" aria-label="عشوائي"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+      <button id="pPrev" class="iconbtn" aria-label="السابق"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <button id="pPlay" class="playbtn big" aria-label="تشغيل"><svg class="ic"><use href="#i-play"/></svg></button>
+      <button id="pNext" class="iconbtn" aria-label="التالي"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button id="pRepeat" class="iconbtn" aria-label="تكرار"><svg class="ic"><use href="#i-repeat"/></svg></button>
+    </div>
+    <div class="queue-head">بعد كده</div>
+    <div id="queue" class="queue"></div>
+  </section>
 </div>
 
 <div id="set" class="sheet" hidden>
@@ -117,13 +116,30 @@
       <button class="th" data-th="mono" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#fff,#000)"></span>أبيض وأسود</button>
     </div>
     <button id="exTg" class="tg" aria-pressed="false">
-      <span class="r-main"><span class="r-title">كلمات وموجات</span><span class="r-sub">تظهر وسط الشاشة وقت التشغيل</span></span>
+      <span class="r-main"><span class="r-title">كلمات وموجات</span><span class="r-sub">تظهر في شاشة التشغيل</span></span>
       <span class="sw"></span>
     </button>
     <p class="sheet-hint">اختيارك بيتحفظ تلقائي</p>
   </div>
 </div>
 
-<script src="app.js?v=41"></script>
+<div id="importBox" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3>استيراد بياناتي</h3>
+      <button id="importClose" class="iconbtn small" aria-label="قفل"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="sheet-hint">اختار ملفات التصدير من Spotify (YourLibrary.json، Playlist1.json، StreamingHistory*.json). الملفات بتتقري في المتصفح بس — مفيش أي حاجة بتترفع.</p>
+    <label class="btn primary file-btn">اختار الملفات<input id="importFile" type="file" multiple accept=".json,application/json"></label>
+    <div class="prog"><span id="importBar"></span></div>
+    <p id="importStatus" class="sheet-hint"></p>
+    <p id="importStats" class="sheet-hint"></p>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="data.js?v=50"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>

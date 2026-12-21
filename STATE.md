@@ -48,3 +48,14 @@ Tried a dedicated crossOrigin=anonymous element for audius/local plus a plain el
 - Lyrics + visualiser are behind one toggle in the settings sheet (localStorage mb_extras, default off).
   Off = no lyric requests at all, canvas hidden.
 - Settings sheet opens from the palette button in the top bar.
+
+## 2026-12-21 ~21:34 (v=41) - Spotify-style layout (supersedes the hero/orbit design)
+- Structure: fixed header (brand + theme + playlists) -> search field -> scrollable page (#scroll)
+  with greeting, wrapped chips (no horizontal scroll anywhere), section title, vertical rows (#list).
+- Bottom dock: seek row (times both ends) + now-playing bar (48px art, title/artist, play, next)
+  + a tools row (shuffle, prev, repeat, fav, add, download, source chip).
+- #hero no longer exists; its children (#heroArt/#heroImg/#heroPh/#heroTitle/#heroMeta) now live inside the dock.
+  #orbit is a hidden empty div kept only so older gesture code does not touch null.
+- Verified at 390x844 (set-viewport mobile): scrollWidth == 390, no horizontal overflow, rows play on tap,
+  search renders in the same list, themes switch and persist, lyrics/viz hidden by default.
+- Theme sheet opens from the palette button; extras toggle inside it.
