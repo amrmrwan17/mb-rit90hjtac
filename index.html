@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="description" content="مكتبة أغاني مروان الشخصية">
+<title>مكتبة مروان</title>
+<link rel="icon" href="covers/the-weeknd-after-hours.jpg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM17 5h2v14h-2z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM5 5h2v14H5z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M17 3h4v4M21 3l-7 7M3 21l7-7M17 21h4v-4M21 21l-7-7M3 3l7 7"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 014-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 01-4 4H3"/></symbol>
+  <symbol id="i-repeat1" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 014-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 01-4 4H3"/><path d="M12 10v5" stroke-linecap="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-9-8.6A5 5 0 0112 6a5 5 0 019 5.4C19 15.7 12 20 12 20z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <h1>مكتبة مروان</h1>
+    <p id="count" class="muted"></p>
+  </div>
+  <label class="search">
+    <svg class="ic"><use href="#i-search"/></svg>
+    <input id="q" type="search" placeholder="دوّر على أغنية أو فنان" autocomplete="off">
+  </label>
+  <nav class="tabs">
+    <button class="tab on" data-view="songs">الأغاني</button>
+    <button class="tab" data-view="playlists">قوائم التشغيل</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-songs" class="view">
+    <ul id="songList" class="list"></ul>
+    <p id="empty" class="empty" hidden>مفيش نتائج.</p>
+  </section>
+
+  <section id="view-playlists" class="view" hidden>
+    <button id="newPlaylist" class="newpl">
+      <svg class="ic"><use href="#i-plus"/></svg> قائمة تشغيل جديدة
+    </button>
+    <ul id="plList" class="list"></ul>
+  </section>
+
+  <section id="view-playlist" class="view" hidden>
+    <div class="plhead">
+      <button id="plBack" class="iconbtn" aria-label="رجوع"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div class="plmeta">
+        <h2 id="plName"></h2>
+        <p id="plCount" class="muted"></p>
+      </div>
+      <button id="plPlay" class="iconbtn playall" aria-label="تشغيل الكل"><svg class="ic"><use href="#i-play"/></svg></button>
+      <button id="plRename" class="iconbtn" aria-label="تغيير الاسم"><svg class="ic"><use href="#i-pencil"/></svg></button>
+      <button id="plDelete" class="iconbtn" aria-label="حذف القائمة"><svg class="ic"><use href="#i-trash"/></svg></button>
+    </div>
+    <ul id="plSongs" class="list"></ul>
+    <p id="plEmpty" class="empty" hidden>القائمة فاضية. دوس ＋ جنب أي أغنية عشان تضيفها هنا.</p>
+  </section>
+</main>
+
+<div class="player" id="player">
+  <div class="now">
+    <img id="cover" class="cover" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+    <div class="meta">
+      <p id="npTitle" class="np-title">اختار أغنية</p>
+      <p id="npArtist" class="np-artist"></p>
+    </div>
+    <button id="favBtn" class="iconbtn small" aria-label="المفضلة"><svg class="ic"><use href="#i-heart"/></svg></button>
+    <a id="dlBtn" class="iconbtn small" aria-label="تحميل" href="#" download><svg class="ic"><use href="#i-download"/></svg></a>
+  </div>
+
+  <div class="seekrow">
+    <span id="tCur">0:00</span>
+    <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم">
+    <span id="tDur">0:00</span>
+  </div>
+
+  <div class="controls">
+    <button id="shuffleBtn" class="iconbtn" aria-label="عشوائي"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+    <button id="prevBtn" class="iconbtn" aria-label="السابق"><svg class="ic"><use href="#i-prev"/></svg></button>
+    <button id="playBtn" class="playbtn" aria-label="تشغيل"><svg class="ic"><use href="#i-play"/></svg></button>
+    <button id="nextBtn" class="iconbtn" aria-label="التالي"><svg class="ic"><use href="#i-next"/></svg></button>
+    <button id="repeatBtn" class="iconbtn" aria-label="تكرار"><svg class="ic"><use href="#i-repeat"/></svg></button>
+  </div>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3 id="sheetTitle">أضف لقائمة</h3>
+      <button id="sheetClose" class="iconbtn small" aria-label="قفل"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <ul id="sheetList" class="list"></ul>
+    <div class="sheet-new">
+      <input id="newName" type="text" placeholder="اسم قائمة جديدة" autocomplete="off">
+      <button id="newAdd" class="primary">إنشاء وإضافة</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

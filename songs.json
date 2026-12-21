@@ -1,0 +1,11 @@
+{
+  "updated": "2026-12-21",
+  "note": "أضف أغنية بسطر جديد هنا. الملفات في audio/ بنفس اسم الأغنية artist-title.mp3 والغلاف في covers/",
+  "songs": [
+    { "id": "the-weeknd-after-hours", "title": "After Hours", "artist": "The Weeknd", "file": "audio/the-weeknd-after-hours.mp3", "duration": 361, "cover": "covers/the-weeknd-after-hours.jpg" },
+    { "id": "the-weeknd-wake-me-up", "title": "Wake Me Up", "artist": "The Weeknd", "file": "audio/the-weeknd-wake-me-up.mp3", "duration": 309, "cover": "covers/the-weeknd-wake-me-up.jpg" },
+    { "id": "avicii-wake-me-up", "title": "Wake Me Up", "artist": "Avicii", "file": "audio/avicii-wake-me-up.mp3", "duration": 250, "cover": "covers/avicii-wake-me-up.jpg" },
+    { "id": "drake-fake-love", "title": "Fake Love", "artist": "Drake", "file": "audio/drake-fake-love.mp3", "duration": 188, "cover": "covers/drake-fake-love.jpg" },
+    { "id": "orchestral-fake-love", "title": "Fake Love (Orchestral)", "artist": "Orchestral", "file": "audio/orchestral-fake-love.mp3", "duration": 231, "cover": "covers/orchestral-fake-love.jpg" }
+  ]
+}
