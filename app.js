@@ -541,6 +541,10 @@
 
     if (S.tab === 'liked') {
       var l = DB.likedTracks();
+      html += '<div class="rows"><button class="trow" data-go="all:all">' +
+        '<span class="cv" style="' + artStyle('كل الأغاني') + '">♪</span>' +
+        '<span class="th-main"><span class="th-t">كل الأغاني</span>' +
+        '<span class="th-a">' + st.tracks + ' أغنية في مكتبتك</span></span></button></div>';
       html += l.length ? '<div class="rows">' + l.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
         : '<div class="empty-state"><p class="es-t">مفيش أغاني معجب بها</p><p class="es-s">استورد بياناتك أو اضغط القلب على أي أغنية.</p></div>';
     } else if (S.tab === 'playlists') {
@@ -989,6 +993,7 @@
       renderBar();
     }
     loadDemoLibrary();
+    setTimeout(hydrateDurations, 1200);
   }
   function loadDemoLibrary() {
     fetch('songs.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -1005,6 +1010,25 @@
       renderLibraryStats();
     }).catch(function () {});
   }
+  function hydrateDurations() {
+    var todo = DB.allTracks().filter(function (t) { return !t.duration && !!t.file; });
+    if (!todo.length) return;
+    var i = 0;
+    (function one() {
+      if (i >= todo.length) {
+        DB.save(true);
+        if (S.view === 'home') renderHome();
+        else if (S.view === 'library') renderLibrary();
+        return;
+      }
+      var t = todo[i++];
+      resolveUrl(t).then(function (u) { return u ? probeDuration(u) : 0; }).then(function (d) {
+        if (d) t.duration = d;
+        setTimeout(one, 40);
+      }).catch(function () { setTimeout(one, 40); });
+    })();
+  }
+
   function renderLibraryStats() { if (S.view === 'library') renderLibrary(); }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
