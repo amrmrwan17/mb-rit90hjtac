@@ -918,6 +918,8 @@
 
   /* ---------------- boot ---------------- */
   function boot() {
+    var gEl = document.getElementById('greet');
+    if (gEl) { var hr = new Date().getHours(); gEl.textContent = hr < 12 ? 'صباح الخير' : 'مساء الخير'; }
     var savedTheme = 'night', savedExtras = '0';
     try { savedTheme = localStorage.getItem('mb_theme') || 'night'; savedExtras = localStorage.getItem('mb_extras') || '0'; } catch (e) {}
     applyTheme(savedTheme, false);
@@ -937,7 +939,7 @@
         if (pendingSeek) el.tCur.textContent = fmt(pendingSeek);
       }
       render();
-      status('', localSongs.length + ' أغنية محفوظة · اكتب إحساس أو اسم');
+      status('', 'مكتبتك · ' + localSongs.length + ' أغنية');
     }).catch(function () { render(); status('', 'تعذر تحميل المكتبة'); });
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) saveState(); });

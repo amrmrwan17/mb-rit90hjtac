@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
 
@@ -42,45 +42,45 @@
 
   <div class="feeling">
     <svg class="ic"><use href="#i-search"/></svg>
-    <input id="q" type="text" placeholder="اسم أغنية، أو إحساس… «حاجة هادية»" autocomplete="off" enterkeyhint="search">
+    <input id="q" type="text" placeholder="أغنية، فنان، أو إحساس…" autocomplete="off" enterkeyhint="search">
     <button id="qclear" class="ghost-btn" aria-label="مسح" hidden><svg class="ic"><use href="#i-close"/></svg></button>
   </div>
-  <div id="chips" class="chips"></div>
 
-  <div id="orbit" hidden></div>
-  <div id="list" class="tlist"></div>
-
-  <div id="hero">
-    <div class="hero-art" id="heroArt">
-      <img id="heroImg" alt="" hidden>
-      <div id="heroPh" class="ph"></div>
+  <main id="scroll" class="page">
+    <h2 class="greet" id="greet">مساء الخير</h2>
+    <div id="chips" class="chips"></div>
+    <div id="statusLine" class="section-title"></div>
+    <div id="lyrics" class="lyrics" hidden>
+      <p class="ly-cur" id="lyCur"></p>
+      <p class="ly-next" id="lyNext"></p>
     </div>
-    <h1 id="heroTitle">دوّر على أي حاجة</h1>
-    <p id="heroMeta" class="hero-meta">اكتب إحساس أو اسم أغنية فوق</p>
-  </div>
-
-  <div id="lyrics" class="lyrics" hidden>
-    <p class="ly-cur" id="lyCur"></p>
-    <p class="ly-next" id="lyNext"></p>
-  </div>
-  <canvas id="viz" class="viz" hidden></canvas>
-
-  <div id="statusLine" class="status"></div>
+    <canvas id="viz" class="viz" hidden></canvas>
+    <div id="orbit" hidden></div>
+    <div id="list" class="tlist"></div>
+  </main>
 
   <div class="dock">
     <div class="seekrow">
-      <span id="tCur">0:00</span>
       <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم">
+      <span id="tCur">0:00</span>
       <span id="tDur">0:00</span>
     </div>
-    <div class="controls">
-      <button id="shuffleBtn" class="iconbtn" aria-label="عشوائي"><svg class="ic"><use href="#i-shuffle"/></svg></button>
-      <button id="prevBtn" class="iconbtn" aria-label="السابق"><svg class="ic"><use href="#i-prev"/></svg></button>
+    <div class="np">
+      <div class="hero-art" id="heroArt">
+        <img id="heroImg" alt="" hidden>
+        <div id="heroPh" class="ph"></div>
+      </div>
+      <div class="np-text">
+        <h1 id="heroTitle">دوّر على أي حاجة</h1>
+        <p id="heroMeta" class="hero-meta">اكتب إحساس أو اسم أغنية فوق</p>
+      </div>
       <button id="playBtn" class="playbtn" aria-label="تشغيل"><svg class="ic"><use href="#i-play"/></svg></button>
       <button id="nextBtn" class="iconbtn" aria-label="التالي"><svg class="ic"><use href="#i-next"/></svg></button>
-      <button id="repeatBtn" class="iconbtn" aria-label="تكرار"><svg class="ic"><use href="#i-repeat"/></svg></button>
     </div>
     <div class="mini">
+      <button id="shuffleBtn" class="iconbtn small" aria-label="عشوائي"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+      <button id="prevBtn" class="iconbtn small" aria-label="السابق"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <button id="repeatBtn" class="iconbtn small" aria-label="تكرار"><svg class="ic"><use href="#i-repeat"/></svg></button>
       <button id="favBtn" class="iconbtn small" aria-label="المفضلة"><svg class="ic"><use href="#i-heart"/></svg></button>
       <button id="addBtn" class="iconbtn small" aria-label="أضف لقائمة"><svg class="ic"><use href="#i-plus"/></svg></button>
       <button id="dlBtn" class="iconbtn small" aria-label="تحميل"><svg class="ic"><use href="#i-download"/></svg></button>
@@ -124,6 +124,6 @@
   </div>
 </div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>

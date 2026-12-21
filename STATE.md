@@ -37,3 +37,14 @@ Tried a dedicated crossOrigin=anonymous element for audius/local plus a plain el
   so the analyser reads zeros and the bars stay hidden. No gain -> reverted (git reset --hard 48fc98f, force-push).
 - Conclusion: cross-origin audio cannot be analysed in Chrome. Bars work only for same-origin audio
   (the hosted demo library, and whatever we host ourselves later).
+
+## 2026-12-21 ~21:26 (v=34) - list browsing, themes, extras toggle
+- Song display is a vertical list again (#list / .trow): cover, title, artist, duration; tap = focus + play; current row highlighted.
+  The floating orbit is gone (#orbit display:none, markup kept but empty).
+- Hero stays on top at 36% as the now-playing display; status line sits just above the list.
+- Themes: data-theme on <html>, values night | terminal | paper | amber | mono, stored in localStorage mb_theme.
+  Palette lives in CSS vars (--bg --tx --mu --dim --g --ln --surface --surface-2 --panel --scrim --dockbg).
+  Artwork accent only applies in the night theme.
+- Lyrics + visualiser are behind one toggle in the settings sheet (localStorage mb_extras, default off).
+  Off = no lyric requests at all, canvas hidden.
+- Settings sheet opens from the palette button in the top bar.
