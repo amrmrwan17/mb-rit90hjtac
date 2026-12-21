@@ -141,15 +141,23 @@
     S.qi = i;
     loadTrack(S.queue[i], true);
   }
+  function sameCurrent(t) {
+    return !!(t && S.current && t.id === S.current.id && audio.src);
+  }
   function playList(list, startIndex) {
     if (!list.length) return;
+    var t = list[startIndex || 0];
+    if (sameCurrent(t)) { openPlayer(); renderBar(); return; }   // already playing: never reload
     setQueue(list, startIndex || 0);
     loadTrack(S.queue[S.qi], true);
     openPlayer();
   }
   function saveState() {
     try {
-      localStorage.setItem('mb_now', JSON.stringify({ id: S.current && S.current.id, t: audio.currentTime || 0 }));
+      localStorage.setItem('mb_now', JSON.stringify({
+        id: S.current && S.current.id, t: audio.currentTime || 0,
+        qi: S.qi, q: S.queue.slice(0, 200).map(function (x) { return x.id; })
+      }));
     } catch (e) {}
   }
 
@@ -724,6 +732,8 @@
   /* ---------------- navigation ---------------- */
   function go(view) {
     S.view = view;
+    var vw = $('#view');
+    if (vw) { vw.classList.remove('anim'); void vw.offsetWidth; vw.classList.add('anim'); }
     if (view === 'home') renderHome();
     else if (view === 'search') renderSearch();
     else if (view === 'library') renderLibrary();
@@ -742,7 +752,8 @@
       if (!el) return;
       if (el.dataset.play) {
         var id = el.dataset.play;
-        var list = $$('#view [data-play]').map(function (b) { return b.dataset.play; });
+        var scope = el.closest('.rows') || el.closest('.grid') || $('#view');
+        var list = $$('[data-play]', scope).map(function (b) { return b.dataset.play; });
         var tracks = list.map(function (x) { return DB.D.tracks[x] || S.remote.filter(function (r) { return r.id === x; })[0]; }).filter(Boolean);
         var idx = tracks.findIndex(function (t) { return t.id === id; });
         playList(tracks, Math.max(0, idx));
@@ -798,7 +809,9 @@
     });
     $('#queue').addEventListener('click', function (e) {
       var b = e.target.closest('[data-qi]'); if (!b) return;
-      S.qi = parseInt(b.dataset.qi, 10); loadTrack(S.queue[S.qi], true); renderPlayer();
+      var qi = parseInt(b.dataset.qi, 10);
+      if (sameCurrent(S.queue[qi])) { renderPlayer(); return; }
+      S.qi = qi; loadTrack(S.queue[S.qi], true); renderPlayer();
     });
     $('#seek').addEventListener('input', function () { seeking = true; });
     $('#seek').addEventListener('change', function () {
@@ -1017,7 +1030,16 @@
     try { now = JSON.parse(localStorage.getItem('mb_now') || 'null'); } catch (e) {}
     if (now && now.id && DB.D.tracks[now.id]) {
       S.current = DB.D.tracks[now.id];
-      audio.src = trackUrl(S.current);
+      if (now.q && now.q.length) {
+        S.queue = now.q.map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
+        S.qi = Math.min(Math.max(0, now.qi || 0), Math.max(0, S.queue.length - 1));
+      }
+      pendingSeek = now.t > 0 ? now.t : null;
+      resolveUrl(S.current).then(function (u) {
+        if (!u) return;
+        try { audio.crossOrigin = (corsClass(S.current) && !localUrl(u)) ? 'anonymous' : null; } catch (e) {}
+        audio.src = u;
+      });
       setMeta(S.current);
       renderBar();
     }
