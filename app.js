@@ -13,6 +13,7 @@
 
   var audio = new Audio();
   audio.preload = 'none';
+  window.__audio = audio;
 
   var el = {
     q: $('#q'), qclear: $('#qclear'), chips: $('#chips'), orbit: $('#orbit'),
@@ -336,7 +337,8 @@
     if (!t) return;
     current = t;
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
-    if (!vizDead) { try { audio.crossOrigin = 'anonymous'; } catch (e) {} }
+    try { audio.crossOrigin = null; } catch (e) {}
+    vizZero = 0;
     audio.src = t.stream;
     setMeta(t);
     loadLyrics(t);
@@ -612,29 +614,29 @@
   }
 
   /* ---------------- real audio visualiser (Web Audio analyser) ---------------- */
-  var actx = null, analyser = null, vizBuf = null, vizRaf = 0, vizDead = false, vizZero = 0, vizCtx = null;
+  var actx = null, analyser = null, vizBuf = null, vizRaf = 0, vizDead = false, vizZero = 0, vizCtx = null, vizStream = null;
   function vizInit() {
-    if (actx) return true;
+    if (analyser) return true;
     var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
+    if (!AC || !audio.captureStream) return false;
     try {
       actx = new AC();
-      var node = actx.createMediaElementSource(audio);
+      vizStream = audio.captureStream();
+      var node = actx.createMediaStreamSource(vizStream);
       analyser = actx.createAnalyser();
       analyser.fftSize = 64;
       analyser.smoothingTimeConstant = .72;
       node.connect(analyser);
-      analyser.connect(actx.destination);
       vizBuf = new Uint8Array(analyser.frequencyBinCount);
       vizCtx = el.viz.getContext('2d');
       return true;
     } catch (e) { actx = null; analyser = null; return false; }
   }
-  function vizOff() {
-    vizDead = true;
+  function vizHide() {
     if (el.viz) el.viz.hidden = true;
     if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = 0; }
   }
+  function vizOff() { vizDead = true; vizHide(); }
   function vizFrame() {
     vizRaf = 0;
     if (!analyser || vizDead) return;
@@ -642,7 +644,7 @@
     var peak = 0;
     for (var i = 0; i < vizBuf.length; i++) if (vizBuf[i] > peak) peak = vizBuf[i];
     window.__vizPeak = peak;
-    if (!peak) { vizZero++; if (vizZero > 150) { vizOff(); return; } } else vizZero = 0;
+    if (!peak) { vizZero++; if (vizZero > 150) { vizHide(); return; } } else vizZero = 0;
     var w = el.viz.clientWidth, h = el.viz.clientHeight;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (el.viz.width !== Math.round(w * dpr) || el.viz.height !== Math.round(h * dpr)) {
@@ -825,15 +827,6 @@
   });
   audio.addEventListener('error', function () {
     if (!audio.src) return;
-    if (audio.crossOrigin && !vizDead && !window.__corsRetried) {
-      window.__corsRetried = true;
-      vizOff();
-      try { audio.crossOrigin = null; } catch (e) {}
-      var u = audio.src;
-      audio.src = u;
-      audio.play().catch(function () {});
-      return;
-    }
     toast('المصدر مش راضي يشغّل الملف — جرّب تاني');
     setPlayIcon(false);
   });
