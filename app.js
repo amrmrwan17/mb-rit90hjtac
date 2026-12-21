@@ -450,7 +450,12 @@
         '<p class="es-s">استورد بياناتك من Spotify، أو دوّر على أي أغنية من فوق.</p>' +
         '<button class="btn primary" data-go="import">استيراد بياناتي</button></div>';
     } else {
-      html += gridHTML(quick);
+      html += '<div class="grid"><button class="tile" data-go="liked">' +
+        '<span class="tile-cv heart">♥</span><span class="tile-t">الأغاني المعجب بها</span></button>' +
+        quick.slice(0, 5).map(function (t) {
+          return '<button class="tile" data-play="' + esc(t.id) + '">' + cover(t, 'tile-cv') +
+            '<span class="tile-t">' + esc(t.title) + '</span></button>';
+        }).join('') + '</div>';
       if (recent.length) {
         html += '<div class="sec-head"><h3>شغّلت قريب</h3><button class="link" data-go="all:recent">الكل</button></div>';
         html += '<div class="rows">' + recent.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
@@ -516,6 +521,13 @@
         return '<button class="trow" data-artist="' + esc(a.id) + '">' +
           '<span class="cv round" style="' + artStyle(a.name) + '">' + esc(initials(a.name)) + '</span>' +
           '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span><span class="th-a">فنان</span></span></button>';
+      }).join('') + '</div>';
+    }
+    if (local.albums.length) {
+      html += '<div class="sec-head"><h3>ألبومات</h3></div><div class="rows">' + local.albums.map(function (a) {
+        return '<button class="trow" data-album="' + esc(a.id) + '">' + cover(a) +
+          '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span>' +
+          '<span class="th-a">' + esc(a.artist || 'ألبوم') + '</span></span></button>';
       }).join('') + '</div>';
     }
     if (local.playlists.length) {
@@ -626,6 +638,20 @@
     setActiveTab('library');
   }
 
+  function renderLiked() {
+    var l = DB.likedTracks();
+    var total = l.reduce(function (a, t) { return a + (t.duration || 0); }, 0);
+    var html = '<div class="pl-head"><span class="pl-cv heart">♥</span>' +
+      '<div class="pl-info"><p class="pl-kind">بلاي ليست</p><h1>الأغاني المعجب بها</h1>' +
+      '<p class="pl-sub">' + l.length + ' أغنية · ' + Math.round(total / 60) + ' دقيقة</p></div></div>' +
+      '<div class="pl-actions"><button class="btn primary" data-liked-play="1">تشغيل</button>' +
+      '<button class="btn ghost" data-liked-shuffle="1">عشوائي</button></div>';
+    html += l.length ? '<div class="rows">' + l.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
+      : '<div class="empty-state"><p class="es-t">مفيش أغاني معجب بها</p><p class="es-s">اضغط القلب في شاشة التشغيل على أي أغنية.</p></div>';
+    $('#view').innerHTML = html;
+    setActiveTab('home');
+  }
+
   function renderAll(kind) {
     var list = kind === 'top' ? DB.topTracks(500) : kind === 'recent' ? DB.recentTracks(500) : DB.allTracks();
     var title = kind === 'top' ? 'الأكثر تشغيل' : kind === 'recent' ? 'شغّلت قريب' : 'كل الأغاني';
@@ -705,6 +731,7 @@
     else if (view === 'artist') renderArtist(S.artistId);
     else if (view === 'album') renderAlbum(S.albumId);
     else if (view === 'all') renderAll(S.allKind);
+    else if (view === 'liked') renderLiked();
     $('#view').scrollTop = 0;
   }
 
@@ -738,6 +765,8 @@
       if (el.dataset.artistPlay) { playList(artistTracks(S.artistId), 0); return; }
       if (el.dataset.artistShuffle) { var at = artistTracks(S.artistId); S.shuffle = true; playList(at, Math.floor(Math.random() * Math.max(1, at.length))); return; }
       if (el.dataset.albumPlay) { playList(albumTracks(S.albumId), 0); return; }
+      if (el.dataset.likedPlay) { playList(DB.likedTracks(), 0); return; }
+      if (el.dataset.likedShuffle) { var lt = DB.likedTracks(); S.shuffle = true; playList(lt, Math.floor(Math.random() * Math.max(1, lt.length))); return; }
       if (el.dataset.albumShuffle) { var bt = albumTracks(S.albumId); S.shuffle = true; playList(bt, Math.floor(Math.random() * Math.max(1, bt.length))); return; }
     });
 
