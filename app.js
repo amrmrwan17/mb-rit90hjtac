@@ -438,11 +438,18 @@
         '<button class="btn primary" data-go="import">استيراد بياناتي</button></div>';
     } else {
       html += gridHTML(quick);
-      html += sectionHTML('شغّلت قريب', []);
-      html += '<div class="rows">' + recent.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
+      if (recent.length) {
+        html += sectionHTML('شغّلت قريب', []);
+        html += '<div class="rows">' + recent.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
+      }
       if (top.length) {
         html += sectionHTML('الأكثر تشغيل', []);
         html += '<div class="rows">' + top.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
+      }
+      if (!recent.length && !top.length) {
+        var all = DB.allTracks().slice(0, 12);
+        html += '<div class="sec-head"><h3>مكتبتك</h3><button class="link" data-go="library">الكل</button></div>';
+        html += '<div class="rows">' + all.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
       }
       var pls = DB.playlists().slice(0, 4);
       if (pls.length) {
