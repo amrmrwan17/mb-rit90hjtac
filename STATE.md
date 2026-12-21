@@ -59,3 +59,18 @@ Tried a dedicated crossOrigin=anonymous element for audius/local plus a plain el
 - Verified at 390x844 (set-viewport mobile): scrollWidth == 390, no horizontal overflow, rows play on tap,
   search renders in the same list, themes switch and persist, lyrics/viz hidden by default.
 - Theme sheet opens from the palette button; extras toggle inside it.
+
+## 2026-12-21 ~21:47 (v=57) - v2 data-driven app
+Files:
+- data.js        model + storage (localStorage mb_data_v1) + import merge + queries
+- import-worker.js  parses Spotify export files off the main thread
+- app.js         views (home/search/library/playlist/player), audio engine, lyrics, viz, themes
+- index.html     shell: header, search, #view, dock (bar + 3 tabs), player overlay, theme + import sheets
+DB.D is exposed through a getter (defineProperty) - do not revert to a plain property, it goes stale after load().
+
+Verified at 390x844: home sections, search grouped + empty state, library tabs, playlist page,
+full player (art/seek/transport/queue/like), import of a synthetic export (3 likes, 1 playlist with 2 tracks,
+2 history rows, 8 tracks) with the page staying responsive.
+
+Known stubs: imported tracks have no audio/duration/cover until files are hosted; artist/album pages route to search;
+queue shows the next 5 only; remote catalogue (Audius/archive) backs search until his data is imported.
