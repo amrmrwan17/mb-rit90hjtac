@@ -138,6 +138,20 @@
   var BAD_TITLE = ['cover', 'remix', 'type beat', 'mashup', 'sped up', 'slowed', 'nightcore',
     'instrumental', 'karaoke', 'tribute', '8d', 'reverb', 'reaction', 'bootleg', 'live at'];
 
+  function artStyle(seed) {
+    var h = 0, str = String(seed || 'x');
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+    var a = Math.abs(h) % 360, b = (a + 46) % 360;
+    return 'background:linear-gradient(140deg,hsl(' + a + ',52%,30%),hsl(' + b + ',58%,13%))';
+  }
+  function initials(title) {
+    var w = String(title || '').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return '♪';
+    var s = w[0].slice(0, 1);
+    if (w.length > 1) s += w[1].slice(0, 1);
+    return s.toUpperCase();
+  }
+
   function scoreOf(t, qs) {
     var title = norm(t.title), artist = norm(t.artist), best = 0, qAll = qs.join(' ');
     for (var i = 0; i < qs.length; i++) {
@@ -371,8 +385,8 @@
       ? '<button class="iconbtn small" data-remove="' + esc(t.id) + '" aria-label="شيل"><svg class="ic"><use href="#i-trash"/></svg></button>'
       : '<button class="iconbtn small" data-add="' + esc(t.id) + '" aria-label="أضف لقائمة"><svg class="ic"><use href="#i-plus"/></svg></button>';
     var img = t.cover
-      ? '<img class="thumb" src="' + esc(t.cover) + '" alt="" loading="lazy" width="48" height="48">'
-      : '<div class="thumb cover blank"></div>';
+      ? '<img class="thumb" src="' + esc(t.cover) + '" alt="" loading="lazy" width="56" height="56">'
+      : '<div class="thumb art-ph" style="' + artStyle(t.title + t.artist) + '"><span>' + esc(initials(t.title)) + '</span></div>';
     return '<li class="row' + (playing ? ' playing' : '') + '" data-id="' + esc(t.id) + '">' +
       img +
       '<div class="r-main"><p class="r-title">' + esc(t.title) + '</p>' +
@@ -469,10 +483,17 @@
     var t = current;
     setAmbient(t);
     if (t) {
-      if (t.cover) { el.cover.src = t.cover; el.cover.classList.remove('blank'); }
-      else { el.cover.removeAttribute('src'); el.cover.classList.add('blank'); }
+      if (t.cover) { el.cover.src = t.cover; el.cover.classList.remove('blank'); el.cover.style.background = ''; }
+      else {
+        el.cover.removeAttribute('src');
+        el.cover.classList.add('blank');
+        el.cover.style.background = artStyle(t.title + t.artist);
+      }
       el.npTitle.textContent = t.title;
-      el.npArtist.textContent = (t.artist || '') + (t.kind === 'preview' ? ' · مقطع' : '');
+      el.npArtist.textContent = t.artist || '';
+      var srcLabel = t.src === 'local' ? 'LOCAL · 96K' : t.src === 'audius' ? 'AUDIUS · FULL'
+        : t.src === 'archive' ? 'ARCHIVE · FULL' : 'APPLE · 30S';
+      if (el.npSrc) el.npSrc.textContent = srcLabel;
       el.dlBtn.style.visibility = 'visible';
       el.tDur.textContent = fmt(audio.duration || t.duration);
       var fav = pl('fav');
