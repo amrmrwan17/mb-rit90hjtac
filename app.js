@@ -280,6 +280,11 @@
       }
       el.heroTitle.textContent = t.title;
       el.heroMeta.textContent = (t.artist || '') + ' · ' + fmt(t.duration) + (t.kind === 'preview' ? ' · مقطع ٣٠ث' : '');
+      if (!current || current.id !== t.id) {
+        el.tCur.textContent = '0:00';
+        el.tDur.textContent = fmt(t.duration || 0);
+        el.seek.value = '0';
+      }
       setAmbient(t);
     } else {
       el.heroImg.hidden = true; el.heroPh.hidden = false;
