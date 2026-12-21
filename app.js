@@ -669,14 +669,14 @@
       g.fillRect(b * bw + bw * .22, h - bh, bw * .56, bh);
     }
     g.globalAlpha = 1;
-    if (!audio.paused) vizRaf = requestAnimationFrame(vizFrame);
+    if (!audio.paused) vizRaf = setTimeout(vizFrame, 50);
   }
   function vizStart() {
     if (vizDead || !el.viz) return;
     if (!vizInit()) { vizHide(); return; }
     if (actx.state === 'suspended') actx.resume().catch(function () {});
     el.viz.hidden = false;
-    if (!vizRaf) vizRaf = requestAnimationFrame(vizFrame);
+    if (!vizRaf) vizRaf = setTimeout(vizFrame, 50);
   }
 
   /* ---------------- gestures ---------------- */
@@ -826,7 +826,7 @@
   audio.addEventListener('play', function () { setPlayIcon(true); vizStart(); });
   audio.addEventListener('pause', function () {
     setPlayIcon(false);
-    if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = 0; }
+    if (vizRaf) { clearTimeout(vizRaf); vizRaf = 0; }
   });
   audio.addEventListener('ended', function () {
     if (repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
