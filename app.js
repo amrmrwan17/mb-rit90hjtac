@@ -351,7 +351,8 @@
   }
   function playFocused() { var t = tracks[idx]; if (t) loadTrack(t, true); }
   function togglePlay() {
-    if (!current) { playFocused(); return; }
+    var ft = tracks[idx];
+    if (!current || (ft && current.id !== ft.id)) { playFocused(); return; }
     if (audio.paused) { if (!audio.src) loadTrack(current, true); else audio.play().catch(function () {}); }
     else audio.pause();
   }
