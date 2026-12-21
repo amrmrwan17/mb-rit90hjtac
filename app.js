@@ -13,7 +13,7 @@
   var queue = [], qIndex = -1, current = null;
   var shuffle = false, repeat = 'off';
   var seeking = false, pendingSeek = null, pendingAdd = null, sheetMode = 'add', nameCb = null;
-  var searchSeq = 0, searchTimer = null, lastQuery = '';
+  var searchSeq = 0, searchTimer = null, lastQuery = '', lastRendered = 0;
   var seenMap = null, pendingCount = 0, sourceStats = {};
 
   var audio = new Audio();
@@ -343,7 +343,7 @@
 
   function finishSearch(qs, seq) {
     if (seq !== searchSeq) return;
-    var n = seenMap ? seenMap.size : 0;
+    var n = lastRendered;
     var parts = [];
     if (sourceStats.audius) parts.push('Audius ' + sourceStats.audius);
     if (sourceStats.itunes) parts.push('آبل ' + sourceStats.itunes);
@@ -398,6 +398,7 @@
     list.sort(function (a, b) { return b._score - a._score; });
     list = list.slice(0, 40);
     contextItems = list;
+    lastRendered = list.length;
     if (!list.length) {
       el.results.innerHTML = pendingCount > 0 ? skeleton(3) : '';
       return;
