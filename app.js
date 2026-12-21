@@ -249,11 +249,12 @@
     var frag = '';
     for (var k = -3; k <= 3; k++) {
       if (k === 0) continue;
-      var j = idx + k;
+      var n = tracks.length;
+      var j = ((idx + k) % n + n) % n;
       var t = tracks[j];
       var dist = Math.abs(k);
-      var x = k * 92, y = dist * 16, sc = 1 - dist * 0.14, op = t ? 1 - dist * 0.22 : 0;
-      var size = 54 - dist * 4;
+      var x = k * 104, y = dist * 18, sc = 1 - dist * 0.12, op = t ? 1 - dist * 0.2 : 0;
+      var size = 64 - dist * 6;
       var inner = '';
       if (t) {
         inner = t.cover
