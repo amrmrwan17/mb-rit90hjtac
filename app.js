@@ -135,28 +135,36 @@
     return a + '|' + b;
   }
 
+  var BAD_TITLE = ['cover', 'remix', 'type beat', 'mashup', 'sped up', 'slowed', 'nightcore',
+    'instrumental', 'karaoke', 'tribute', '8d', 'reverb', 'reaction', 'bootleg', 'live at'];
+
   function scoreOf(t, qs) {
-    var title = norm(t.title), artist = norm(t.artist), best = 0;
+    var title = norm(t.title), artist = norm(t.artist), best = 0, qAll = qs.join(' ');
     for (var i = 0; i < qs.length; i++) {
       var q = qs[i];
       if (!q) continue;
       var s = 0;
-      if (title === q) s = 100;
+      if (title === q) s = 105;
       else if (title.indexOf(q) === 0) s = 82;
-      else if (title.indexOf(q) !== -1) s = 64;
-      if (artist === q) s = Math.max(s, 88);
-      else if (artist.indexOf(q) !== -1) s = Math.max(s, 48);
+      else if (title.indexOf(q) !== -1) s = 60;
+      if (artist === q) s = Math.max(s, 95);
+      else if (artist.indexOf(q) !== -1) s = Math.max(s, 70);
       var toks = q.split(' ').filter(Boolean);
       if (toks.length > 1) {
         var hit = 0;
         for (var j = 0; j < toks.length; j++) {
           if (title.indexOf(toks[j]) !== -1 || artist.indexOf(toks[j]) !== -1) hit++;
         }
-        s = Math.max(s, Math.round(58 * hit / toks.length));
+        s = Math.max(s, Math.round(60 * hit / toks.length));
       }
       best = Math.max(best, s);
     }
     if (best) best += priority(t) * 5;
+    // نزّي الكوفرات والريمكسات والنسخ المزيفة، إلا لو هو اللي طالبها
+    for (var b = 0; b < BAD_TITLE.length; b++) {
+      var w = BAD_TITLE[b];
+      if (title.indexOf(w) !== -1 && qAll.indexOf(w) === -1) { best -= 38; break; }
+    }
     return best;
   }
 
