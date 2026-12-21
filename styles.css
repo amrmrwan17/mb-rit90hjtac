@@ -114,3 +114,11 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
   color:var(--tx);font:inherit;padding:0 12px;outline:0}
 .primary{height:42px;padding:0 16px;border-radius:11px;border:0;background:var(--tx);color:#06070a;font:inherit;font-weight:700}
 .empty{text-align:center;color:var(--mu);font-size:12.5px;padding:26px 10px}
+
+/* lyrics + real visualiser (no layout shift: absolutely placed in the empty band) */
+.lyrics{position:absolute;left:0;right:0;bottom:206px;z-index:4;text-align:center;padding:0 24px;pointer-events:none}
+.ly-cur{margin:0;font-size:15px;font-weight:600;line-height:1.55;color:var(--tx);
+  text-shadow:0 1px 14px rgba(0,0,0,.85);transition:opacity .2s}
+.ly-next{margin:7px 0 0;font-size:12.5px;line-height:1.5;color:var(--mu);opacity:.75;
+  text-shadow:0 1px 12px rgba(0,0,0,.85)}
+.viz{position:absolute;left:0;right:0;bottom:178px;z-index:3;width:100%;height:26px;pointer-events:none;opacity:.85}

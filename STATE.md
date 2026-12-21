@@ -1,0 +1,32 @@
+# State (updated 2026-12-21 19:58 EET)
+
+Live: https://amrmrwan17.github.io/mb-rit90hjtac/  (repo amrmrwan17/mb-rit90hjtac, branch main, root)
+Assets currently at v=19 in index.html.
+
+## Frozen by user (2026-12-21 ~19:49)
+- 30-second preview source (Apple/iTunes) REMOVED entirely from app.js. Do not re-add.
+- Redesign frozen. No new building until the user's Spotify export arrives.
+- Remaining sources: Audius (full tracks) + archive.org (full audio). No SoundCloud yet.
+- Public build stays on demo data only; no personal listening data, searches or history in the repo.
+
+## Known gaps
+- Arabic/franco query coverage is thin without Apple: "هادي" ~4 results, "تركيز" 0, "lofi" 15.
+  archive.org can surface long unrelated religious/traditional audio for Arabic words.
+- Playlists + favourites are localStorage only (keys mb_playlists_v3, mb_state_v3).
+- playlists.json seeding was dropped in the v12 rewrite; not restored.
+- mock/a.html, mock/b.html, mock/c.html still published (old design concepts).
+
+## Fixed this session
+- Swipe now works from anywhere including on the cover (pointerdown/up on document; images not draggable).
+- Play button plays the focused track instead of resuming the previous one.
+- Seek label follows the focused track.
+- Search completion counter matches the number of live sources (was hard-coded 5).
+
+## Deploy
+copy /workspace/.ssh/mb_deploy to /tmp/k, chmod 600, then
+GIT_SSH_COMMAND="ssh -i /tmp/k -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" git push git@github.com:amrmrwan17/mb-rit90hjtac.git main:refs/heads/main
+Bump ?v=N in index.html each deploy; Pages lag ~40-70s.
+
+## Note on testing playback
+Audio will not start from a synthetic click (autoplay policy). Use a real click on the play button ref
+(tools cloud_browser click --ref ...), otherwise play() rejects with NotAllowedError.

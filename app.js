@@ -23,6 +23,7 @@
     shuffleBtn: $('#shuffleBtn'), prevBtn: $('#prevBtn'), playBtn: $('#playBtn'),
     nextBtn: $('#nextBtn'), repeatBtn: $('#repeatBtn'),
     favBtn: $('#favBtn'), addBtn: $('#addBtn'), dlBtn: $('#dlBtn'), srcChip: $('#srcChip'),
+    lyrics: $('#lyrics'), lyCur: $('#lyCur'), lyNext: $('#lyNext'), viz: $('#viz'),
     plBtn: $('#plBtn'), sheet: $('#sheet'), sheetList: $('#sheetList'),
     sheetClose: $('#sheetClose'), newName: $('#newName'), newAdd: $('#newAdd')
   };
@@ -330,8 +331,11 @@
     if (!t) return;
     current = t;
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
+    if (!vizDead) { try { audio.crossOrigin = 'anonymous'; } catch (e) {} }
     audio.src = t.stream;
     setMeta(t);
+    loadLyrics(t);
+    accentFromArt(t.coverBig || t.cover);
     if (autoplay) {
       var p = audio.play();
       if (p && p.catch) p.catch(function () { toast('دوس تشغيل عشان الصوت يبدأ'); });
@@ -460,6 +464,206 @@
     el.sheet.hidden = false;
   }
   function closeSheet() { el.sheet.hidden = true; }
+
+
+  /* ---------------- mood: accent colour from the artwork ---------------- */
+  var accToken = 0;
+  function rgb2hsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = 0, s = 0, l = (mx + mn) / 2;
+    var d = mx - mn;
+    if (d) {
+      s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+      if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0));
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+  function accentFromArt(src) {
+    if (!src) return;
+    var token = ++accToken;
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () {
+      if (token !== accToken) return;
+      try {
+        var c = document.createElement('canvas');
+        c.width = c.height = 24;
+        var x = c.getContext('2d');
+        x.drawImage(img, 0, 0, 24, 24);
+        var d = x.getImageData(0, 0, 24, 24).data;
+        var buckets = {}, best = null, bestScore = -1;
+        for (var i = 0; i < d.length; i += 4) {
+          var r = d[i], g = d[i + 1], b = d[i + 2];
+          var hsl = rgb2hsl(r, g, b);
+          if (hsl[1] < .22 || hsl[2] < .18 || hsl[2] > .93) continue;
+          var k = Math.round(hsl[0] / 12);
+          var e = buckets[k] || (buckets[k] = { n: 0, r: 0, g: 0, b: 0, h: hsl[0], s: hsl[1] });
+          e.n++; e.r += r; e.g += g; e.b += b; e.s += hsl[1];
+        }
+        for (var kk in buckets) {
+          var q = buckets[kk];
+          var sc = q.n * (0.5 + q.s / q.n);
+          if (sc > bestScore) { bestScore = sc; best = q; }
+        }
+        if (!best) return;
+        var hsl2 = rgb2hsl(best.r / best.n, best.g / best.n, best.b / best.n);
+        var h = hsl2[0], s = Math.min(.95, Math.max(.55, hsl2[1])), l = Math.min(.72, Math.max(.56, hsl2[2]));
+        var col = 'hsl(' + Math.round(h) + ' ' + Math.round(s * 100) + '% ' + Math.round(l * 100) + '%)';
+        document.documentElement.style.setProperty('--g', col);
+        window.__acc = col;
+      } catch (err) { /* tainted canvas or CORS image: keep the current accent */ }
+    };
+    img.src = src;
+  }
+
+  /* ---------------- synced lyrics ---------------- */
+  var lyToken = 0, lyLines = [], lyPlain = '', lyIdx = -2;
+  function cleanTitle(s) {
+    return String(s || '')
+      .replace(/\((?:official|lyrics?|audio|video|hd|hq|remaster(?:ed)?)[^)]*\)/gi, '')
+      .replace(/\[[^\]]*\]/g, '')
+      .replace(/\s*[-–]\s*(?:official|lyrics?|audio|video).*$/i, '')
+      .trim();
+  }
+  function parseLrc(txt) {
+    var out = [], lines = String(txt).split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var m = lines[i].match(/^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\](.*)$/);
+      if (m) {
+        var t = (+m[1]) * 60 + (+m[2]) + (m[3] ? +('0.' + m[3]) : 0);
+        var s = m[4].replace(/^\[[^\]]*\]/, '').trim();
+        if (s) out.push({ t: t, s: s });
+      }
+    }
+    return out;
+  }
+  function hideLyrics() { lyLines = []; lyPlain = ''; lyIdx = -2; if (el.lyrics) el.lyrics.hidden = true; }
+  function paintLyrics() {
+    if (!el.lyrics) return;
+    if (lyLines.length) {
+      var i = 0;
+      for (var k = 0; k < lyLines.length; k++) { if (lyLines[k].t <= (audio.currentTime || 0) + .25) i = k; else break; }
+      if (i === lyIdx) return;
+      lyIdx = i;
+      el.lyCur.textContent = lyLines[i].s;
+      el.lyNext.textContent = lyLines[i + 1] ? lyLines[i + 1].s : '';
+      el.lyrics.hidden = false;
+    } else if (lyPlain) {
+      if (lyIdx === -1) return;
+      lyIdx = -1;
+      var rows = lyPlain.split(/\n/).filter(function (x) { return x.trim(); }).slice(0, 4);
+      el.lyCur.textContent = rows[0] || '';
+      el.lyNext.textContent = rows.slice(1).join(' · ');
+      el.lyrics.hidden = !rows.length;
+    } else {
+      el.lyrics.hidden = true;
+    }
+  }
+  function loadLyrics(t) {
+    var token = ++lyToken;
+    hideLyrics();
+    if (!t || !t.title) return;
+    var title = cleanTitle(t.title), artist = String(t.artist || '').split('·')[0].trim();
+    var dur = Math.round(t.duration || 0);
+    function ok() { if (token === lyToken) paintLyrics(); }
+    function plain() {
+      if (token !== lyToken) return;
+      fetch('https://api.lyrics.ovh/v1/' + encodeURIComponent(artist) + '/' + encodeURIComponent(title))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (token !== lyToken) return;
+          if (d && d.lyrics && d.lyrics.trim()) { lyPlain = d.lyrics.trim(); lyIdx = -2; ok(); }
+          else hideLyrics();
+        }).catch(function () { if (token === lyToken) hideLyrics(); });
+    }
+    function search() {
+      if (token !== lyToken) return;
+      fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(title + ' ' + artist))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (arr) {
+          if (token !== lyToken) return;
+          var pick = null;
+          (arr || []).forEach(function (x) {
+            if (pick || !x || !x.syncedLyrics) return;
+            if (dur && x.duration && Math.abs(x.duration - dur) > 25) return;
+            pick = x;
+          });
+          if (pick) { lyLines = parseLrc(pick.syncedLyrics); if (lyLines.length) { ok(); return; } }
+          plain();
+        }).catch(function () { if (token === lyToken) plain(); });
+    }
+    fetch('https://lrclib.net/api/get?artist_name=' + encodeURIComponent(artist) +
+      '&track_name=' + encodeURIComponent(title) + (dur ? '&duration=' + dur : ''))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (token !== lyToken) return;
+        var syn = d && d.syncedLyrics;
+        if (syn) { lyLines = parseLrc(syn); if (lyLines.length) { ok(); return; } }
+        search();
+      }).catch(function () { if (token === lyToken) search(); });
+  }
+
+  /* ---------------- real audio visualiser (Web Audio analyser) ---------------- */
+  var actx = null, analyser = null, vizBuf = null, vizRaf = 0, vizDead = false, vizZero = 0, vizCtx = null;
+  function vizInit() {
+    if (actx) return true;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      actx = new AC();
+      var node = actx.createMediaElementSource(audio);
+      analyser = actx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.smoothingTimeConstant = .72;
+      node.connect(analyser);
+      analyser.connect(actx.destination);
+      vizBuf = new Uint8Array(analyser.frequencyBinCount);
+      vizCtx = el.viz.getContext('2d');
+      return true;
+    } catch (e) { actx = null; analyser = null; return false; }
+  }
+  function vizOff() {
+    vizDead = true;
+    if (el.viz) el.viz.hidden = true;
+    if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = 0; }
+  }
+  function vizFrame() {
+    vizRaf = 0;
+    if (!analyser || vizDead) return;
+    analyser.getByteFrequencyData(vizBuf);
+    var peak = 0;
+    for (var i = 0; i < vizBuf.length; i++) if (vizBuf[i] > peak) peak = vizBuf[i];
+    window.__vizPeak = peak;
+    if (!peak) { vizZero++; if (vizZero > 150) { vizOff(); return; } } else vizZero = 0;
+    var w = el.viz.clientWidth, h = el.viz.clientHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (el.viz.width !== Math.round(w * dpr) || el.viz.height !== Math.round(h * dpr)) {
+      el.viz.width = Math.round(w * dpr); el.viz.height = Math.round(h * dpr);
+    }
+    var g = vizCtx;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    var n = 32, bw = w / n, css = getComputedStyle(document.documentElement).getPropertyValue('--g').trim() || '#3dff9a';
+    for (var b = 0; b < n; b++) {
+      var v = vizBuf[b] / 255;
+      var bh = Math.max(1.5, v * v * (h - 2));
+      g.fillStyle = css;
+      g.globalAlpha = .25 + v * .75;
+      g.fillRect(b * bw + bw * .22, h - bh, bw * .56, bh);
+    }
+    g.globalAlpha = 1;
+    if (!audio.paused) vizRaf = requestAnimationFrame(vizFrame);
+  }
+  function vizStart() {
+    if (vizDead || !el.viz) return;
+    if (!vizInit()) { vizOff(); return; }
+    if (actx.state === 'suspended') actx.resume().catch(function () {});
+    el.viz.hidden = false;
+    if (!vizRaf) vizRaf = requestAnimationFrame(vizFrame);
+  }
 
   /* ---------------- gestures ---------------- */
   (function gestures() {
@@ -602,16 +806,29 @@
         navigator.mediaSession.setPositionState({ duration: d, position: Math.min(audio.currentTime, d), playbackRate: 1 });
       } catch (e) {}
     }
+    if (lyLines.length) paintLyrics();
     saveStateSoon();
   });
-  audio.addEventListener('play', function () { setPlayIcon(true); });
-  audio.addEventListener('pause', function () { setPlayIcon(false); });
+  audio.addEventListener('play', function () { setPlayIcon(true); vizStart(); });
+  audio.addEventListener('pause', function () {
+    setPlayIcon(false);
+    if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = 0; }
+  });
   audio.addEventListener('ended', function () {
     if (repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
     step(1);
   });
   audio.addEventListener('error', function () {
     if (!audio.src) return;
+    if (audio.crossOrigin && !vizDead && !window.__corsRetried) {
+      window.__corsRetried = true;
+      vizOff();
+      try { audio.crossOrigin = null; } catch (e) {}
+      var u = audio.src;
+      audio.src = u;
+      audio.play().catch(function () {});
+      return;
+    }
     toast('المصدر مش راضي يشغّل الملف — جرّب تاني');
     setPlayIcon(false);
   });
