@@ -194,11 +194,12 @@
   }
 
   window.DB = {
-    D: D, load: load, save: save, norm: norm, key: key,
+    load: load, save: save, norm: norm, key: key,
     addTrack: addTrack, addArtist: addArtist, addAlbum: addAlbum, addPlaylist: addPlaylist,
     like: like, isLiked: isLiked, play: play, search: search,
     allTracks: allTracks, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
     playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats
   };
+  Object.defineProperty(window.DB, 'D', { get: function () { return D; } });
 })();
