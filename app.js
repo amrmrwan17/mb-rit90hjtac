@@ -794,6 +794,8 @@
     worker.postMessage(Array.prototype.slice.call(files));
   }
 
+  window.__importFiles = runImport;
+
   /* ---------------- boot ---------------- */
   function boot() {
     DB.load();
