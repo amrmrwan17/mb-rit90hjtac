@@ -95,7 +95,7 @@
     D.playlists[id] = {
       id: id, name: p.name, desc: p.desc || cur.desc || '',
       cover: p.cover || cur.cover || '',
-      trackIds: p.trackIds || cur.trackIds || [],
+      trackIds: (p.trackIds && p.trackIds.length) ? p.trackIds : (cur.trackIds || []),
       created: cur.created || Date.now()
     };
     return D.playlists[id];
