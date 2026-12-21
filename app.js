@@ -27,7 +27,7 @@
     shuffleBtn: $('#shuffleBtn'), prevBtn: $('#prevBtn'), playBtn: $('#playBtn'),
     nextBtn: $('#nextBtn'), repeatBtn: $('#repeatBtn'),
     favBtn: $('#favBtn'), addBtn: $('#addBtn'), dlBtn: $('#dlBtn'), srcChip: $('#srcChip'),
-    lyrics: $('#lyrics'), lyCur: $('#lyCur'), lyNext: $('#lyNext'), viz: $('#viz'),
+    lyrics: $('#lyrics'), lyCur: $('#lyCur'), lyNext: $('#lyNext'), viz: $('#viz'), list: $('#list'),
     plBtn: $('#plBtn'), sheet: $('#sheet'), sheetList: $('#sheetList'),
     thBtn: $('#thBtn'), set: $('#set'), setClose: $('#setClose'), exTg: $('#exTg'),
     sheetClose: $('#sheetClose'), newName: $('#newName'), newAdd: $('#newAdd')
@@ -241,27 +241,23 @@
   }
 
   function renderOrbit() {
+    if (!el.list) return;
     var frag = '';
-    for (var k = -2; k <= 2; k++) {
-      if (k === 0) continue;
-      var n = tracks.length;
-      var j = ((idx + k) % n + n) % n;
+    for (var j = 0; j < tracks.length; j++) {
       var t = tracks[j];
-      var dist = Math.abs(k);
-      var x = k * 96, y = dist * 18, sc = 1 - dist * 0.1, op = t ? 1 - dist * 0.2 : 0;
-      var size = 62 - dist * 7;
-      var inner = '';
-      if (t) {
-        inner = t.cover
-          ? '<img src="' + esc(t.cover) + '" alt="">'
-          : '<div class="ph" style="' + artStyle(t.title + t.artist) + '">' + esc(initials(t.title)) + '</div>';
-      }
-      frag += '<div class="sat" data-j="' + j + '" style="width:' + size + 'px;height:' + size + 'px;' +
-        'transform:translate(-50%,-50%) translateX(' + x + 'px) translateY(' + y + 'px) scale(' + sc + ');opacity:' + op + ';' +
-        'z-index:' + (10 - dist) + '">' +
-        '<div class="sat-in" style="width:100%;height:100%;animation-delay:' + (-dist * 0.8) + 's">' + inner + '</div></div>';
+      var on = j === idx ? ' on' : '';
+      var art = t.cover
+        ? '<img src="' + esc(t.cover) + '" alt="">'
+        : '<span class="ph" style="' + artStyle(t.title + t.artist) + '">' + esc(initials(t.title)) + '</span>';
+      frag += '<button class="trow' + on + '" data-j="' + j + '">' +
+        '<span class="th-art">' + art + '</span>' +
+        '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
+        '<span class="th-a">' + esc(t.artist || '') + '</span></span>' +
+        '<span class="th-d">' + fmt(t.duration) + '</span></button>';
     }
-    el.orbit.innerHTML = frag;
+    el.list.innerHTML = frag || '<p class="empty">مفيش نتايج — جرّب اسم تاني أو إحساس</p>';
+    var cur = el.list.querySelector('.trow.on');
+    if (cur) { try { cur.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
   }
 
   function render() {
@@ -904,6 +900,14 @@
       if (!audio.paused) vizStart();
     }
   }
+  el.list.addEventListener('click', function (e) {
+    var row = e.target.closest ? e.target.closest('.trow') : null;
+    if (!row) return;
+    var j = parseInt(row.dataset.j, 10);
+    if (isNaN(j) || !tracks[j]) return;
+    if (current && tracks[j] && current.id === tracks[j].id && j === idx) { togglePlay(); return; }
+    idx = j; render(); playFocused();
+  });
   el.thBtn.addEventListener('click', function () { el.set.hidden = false; });
   el.setClose.addEventListener('click', function () { el.set.hidden = true; });
   el.set.addEventListener('click', function (e) { if (e.target === el.set) el.set.hidden = true; });
