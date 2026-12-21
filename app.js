@@ -618,11 +618,14 @@
   var actx = null, analyser = null, vizBuf = null, vizRaf = 0, vizDead = false, vizZero = 0, vizCtx = null, vizStream = null;
   function vizInit() {
     if (analyser) return true;
+    window.__vizErr = '';
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !audio.captureStream) return false;
     try {
-      actx = new AC();
+      if (!actx) actx = new AC();
       vizStream = audio.captureStream();
+      var tr = vizStream.getAudioTracks ? vizStream.getAudioTracks() : [];
+      if (!tr.length) { vizStream = null; return false; }
       var node = actx.createMediaStreamSource(vizStream);
       analyser = actx.createAnalyser();
       analyser.fftSize = 64;
@@ -631,7 +634,7 @@
       vizBuf = new Uint8Array(analyser.frequencyBinCount);
       vizCtx = el.viz.getContext('2d');
       return true;
-    } catch (e) { actx = null; analyser = null; window.__vizErr = String(e && e.message || e); return false; }
+    } catch (e) { analyser = null; window.__vizErr = String(e && e.message || e); return false; }
   }
   function vizHide() {
     if (el.viz) el.viz.hidden = true;
@@ -673,13 +676,20 @@
   }
   function vizStart() {
     if (vizDead || !el.viz) return;
-    setTimeout(function () {
-      if (vizDead || !el.viz) return;
-      if (!vizInit()) { vizHide(); return; }
+    var tries = 0;
+    (function attempt() {
+      if (vizDead || !el.viz || audio.paused) return;
+      if (audio.readyState < 2) { if (tries++ < 12) setTimeout(attempt, 700); return; }
+      if (!vizInit()) {
+        if (window.__vizErr && window.__vizErr.indexOf('cross-origin') > -1) { vizHide(); return; }
+        if (tries++ < 12) { setTimeout(attempt, 700); return; }
+        vizHide();
+        return;
+      }
       if (actx.state === 'suspended') actx.resume().catch(function () {});
       el.viz.hidden = false;
       if (!vizRaf) vizRaf = setTimeout(vizFrame, 50);
-    }, 400);
+    })();
   }
 
   /* ---------------- gestures ---------------- */
