@@ -298,10 +298,11 @@
   }
   function forYou(count) {
     return compute().then(function (p) {
-      return Object.keys(p.tracks)
-        .filter(function (id) { return DB.D.tracks[id] && p.tracks[id].n; })
-        .sort(function (a, b) { return p.tracks[b].w - p.tracks[a].w; })
-        .slice(0, count || 6);
+      var ids = Object.keys(p.tracks).filter(function (id) { return DB.D.tracks[id] && p.tracks[id].n; });
+      var playable = ids.filter(function (id) { var t = DB.D.tracks[id]; return t && (t.file || t.stream); });
+      // never lead with rows he cannot play; fall back only if nothing is playable
+      var pool = playable.length ? playable : ids;
+      return pool.sort(function (a, b) { return p.tracks[b].w - p.tracks[a].w; }).slice(0, count || 6);
     });
   }
 

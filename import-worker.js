@@ -33,6 +33,20 @@ self.onmessage = function (e) {
     out.files++;
     self.postMessage({ progress: true, file: f.name, pct: Math.round((i + 1) / files.length * 100) });
 
+    // a playlist file we scraped (or he exported): {name, tracks:[{title,artist,album,dur}]}
+    if (data && data.tracks && data.name && !data.playlists) {
+      var ids = [];
+      (data.tracks || []).forEach(function (t) {
+        var id = pushTrack(t.artist, t.title, t.album);
+        if (id) ids.push(id);
+      });
+      out.playlists.push({
+        id: 'p:' + norm(data.name), name: data.name, desc: data.description || '',
+        trackIds: ids, externalId: data.externalId || '', source: 'scrape', spotifyMade: false
+      });
+      continue;
+    }
+
     if (name.indexOf('yourlibrary') > -1) {
       (data.tracks || []).forEach(function (t) {
         var id = pushTrack(t.artist, t.name, t.album);

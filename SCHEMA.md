@@ -99,6 +99,19 @@ window clears.
 `source: 'spotify'`. `YourLibrary.json` becomes likes/artists/albums,
 `Playlist1.json` becomes playlists and their items.
 
+A playlist JSON in this shape is imported too (that is what a scraped or
+exported playlist looks like):
+
+```json
+{ "name": "Phonk", "tracks": [ { "title": "…", "artist": "…", "album": "…", "dur": "2:31" } ] }
+```
+
+Each playlist becomes a `playlists` row plus ordered `trackIds` (the
+`playlist_items` order), and its membership is written to the event log as
+`type: "playlist"` events weighted by position (first five rows count most,
+a Spotify-generated playlist ×1.5). Those events do not decay: a playlist he
+kept is a standing statement of taste, not a listening moment.
+
 The same scoring code then runs over imported history, so recommendations work
 from the first day instead of after weeks of new listening.
 
