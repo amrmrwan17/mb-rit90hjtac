@@ -334,3 +334,18 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .trow.noaudio .th-d{color:var(--mu)}
 
 .na-note{margin:6px 16px 10px;font-size:12px;color:var(--mu);line-height:1.5}
+
+/* ---------- problem flags ---------- */
+.flagbtn{border:0;background:none;color:var(--dim);font-size:15px;line-height:1;padding:6px 4px;min-width:34px;
+  min-height:34px;display:grid;place-items:center;border-radius:8px}
+.flagbtn.on{color:var(--warn,#ffb703)}
+.flagbtn:active{background:var(--surface)}
+.trow.flagged .th-t{color:var(--warn,#ffb703)}
+.trow.flagged{box-shadow:inset 2px 0 0 var(--warn,#ffb703)}
+.flag-note{margin:-4px 8px 8px 8px;padding:6px 10px;border-radius:8px;background:var(--surface);
+  color:var(--dim);font-size:12px;line-height:1.5}
+.flag-sub{margin:0 0 8px;color:var(--dim);font-size:13px}
+.flag-actions{display:flex;gap:8px;margin-top:10px}
+.flag-actions .btn{flex:1}
+.copyflags{width:100%;margin-top:6px}
+#pFlag{font-size:16px}

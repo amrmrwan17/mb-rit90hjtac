@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=136">
+<link rel="stylesheet" href="styles.css?v=137">
 </head>
 <body>
 
@@ -79,6 +79,7 @@
       <button id="pClose" class="iconbtn" aria-label="قفل" data-en-al="Close"><svg class="ic" style="transform:rotate(180deg)"><use href="#i-chev"/></svg></button>
       <span class="p-kind" data-en="NOW PLAYING">بيتشغّل دلوقتي</span>
       <button id="pLike" class="iconbtn" aria-label="إعجاب" data-en-al="Like"><svg class="ic"><use href="#i-heart"/></svg></button>
+      <button id="pFlag" class="iconbtn flagbtn" aria-label="فيها مشكلة" data-en-al="Report a problem" aria-pressed="false">⚑</button>
     </div>
     <div id="pArt" class="p-art"></div>
     <div class="p-info">
@@ -169,6 +170,21 @@
   </div>
 </div>
 
+<div id="flagSheet" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3 data-en="Report a problem">فيها مشكلة</h3>
+      <button id="flagClose" class="iconbtn small" aria-label="قفل">✕</button>
+    </div>
+    <p id="flagSub" class="flag-sub"></p>
+    <textarea id="flagNote" class="field" rows="3" placeholder="اكتب المشكلة (التراك غلط / صوت واطي / نسخة غلط…)" data-en-ph="What is wrong with it?"></textarea>
+    <div class="flag-actions">
+      <button id="flagSave" class="btn primary" data-en="Save">حفظ</button>
+      <button id="flagClear" class="btn ghost" data-en="Remove flag" hidden>شيل العلامة</button>
+    </div>
+  </div>
+</div>
+
 <div id="edit" class="sheet" hidden>
   <div class="sheet-panel">
     <div class="sheet-head">
@@ -182,11 +198,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=136"></script>
-<script src="i18n.js?v=136"></script>
-<script src="data.js?v=136"></script>
-<script src="taste.js?v=136"></script>
-<script src="app.js?v=136"></script>
+<script src="files.js?v=137"></script>
+<script src="i18n.js?v=137"></script>
+<script src="data.js?v=137"></script>
+<script src="taste.js?v=137"></script>
+<script src="app.js?v=137"></script>
 <script>window.__v="87";</script>
 </body>
 </html>

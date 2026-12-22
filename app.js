@@ -114,6 +114,69 @@
     }
     return Promise.resolve(u);
   }
+  /* ---------- problem flags ("فيها مشكلة") ----------
+     Kept in its own localStorage key so a library.json refresh can never wipe
+     them. Shape: { trackId: { note, ts } } */
+  var FLAG_KEY = 'mb_flags_v1';
+  function flagsAll() { try { return JSON.parse(localStorage.getItem(FLAG_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function flagGet(id) { var f = flagsAll(); return f[id] || null; }
+  function flaggedTracks() {
+    var f = flagsAll(), out = [];
+    Object.keys(f).forEach(function (id) {
+      var t = DB.D.tracks[id];
+      if (t) out.push({ t: t, note: (f[id] && f[id].note) || '', ts: (f[id] && f[id].ts) || 0 });
+    });
+    out.sort(function (a, b) { return b.ts - a.ts; });
+    return out;
+  }
+  function flagSet(id, note) {
+    var f = flagsAll();
+    if (note === null) delete f[id];
+    else f[id] = { note: String(note || '').slice(0, 300), ts: Date.now() };
+    try { localStorage.setItem(FLAG_KEY, JSON.stringify(f)); } catch (e) {}
+    var on = !!f[id];
+    $$('[data-flag]').forEach(function (b) {
+      if (b.dataset.flag !== id) return;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var row = b.closest('.trow');
+      if (row) row.classList.toggle('flagged', on);
+    });
+    if (S.current && S.current.id === id) {
+      var pf = $('#pFlag');
+      if (pf) { pf.classList.toggle('on', on); pf.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+      $('#pTitle').textContent = (on ? '\u2691 ' : '') + S.current.title;
+    }
+    if (S.view === 'library' && S.tab === 'issues') renderLibrary();
+  }
+  var flagTarget = null;
+  function openFlag(id) {
+    var t = DB.D.tracks[id];
+    if (!t) return;
+    flagTarget = id;
+    var cur = flagGet(id);
+    $('#flagSub').textContent = t.title + ' — ' + (t.artist || '');
+    $('#flagNote').value = cur ? cur.note : '';
+    $('#flagClear').hidden = !cur;
+    $('#flagSheet').hidden = false;
+    setTimeout(function () { try { $('#flagNote').focus(); } catch (e) {} }, 60);
+  }
+  function closeFlag() { $('#flagSheet').hidden = true; flagTarget = null; }
+  function copyText(txt, ok) {
+    var done = function () { try { ok(); } catch (e) {} };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done).catch(function () { legacyCopy(txt); done(); });
+    } else { legacyCopy(txt); done(); }
+  }
+  function legacyCopy(txt) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e) {}
+  }
+
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
@@ -527,12 +590,14 @@
     opts = opts || {};
     var on = S.current && S.current.id === t.id ? ' on' : '';
     var na = playable(t) ? '' : ' noaudio';
-    return '<div class="trow' + on + na + '">' +
+    var fl = flagGet(t.id);
+    return '<div class="trow' + on + na + (fl ? ' flagged' : '') + '">' +
       '<button class="tmain" data-play="' + esc(t.id) + '" data-i="' + i + '">' + cover(t) +
       '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
       '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
       '<span class="th-d">' + (playable(t) && t.duration ? fmt(t.duration) : '—') + '</span></button>' +
       (opts.drag ? '<button class="drag" data-drag="' + i + T('" aria-label="اسحب">≡</button>') : '') +
+      '<button class="flagbtn' + (fl ? ' on' : '') + '" data-flag="' + esc(t.id) + '" aria-pressed="' + (fl ? 'true' : 'false') + '"' + T(' aria-label="فيها مشكلة">⚑</button>') +
       '<button class="rmenu" data-menu="' + esc(t.id) + '"' +
       (opts.pl ? ' data-plctx="' + esc(opts.pl) + '"' : '') + T(' aria-label="خيارات">⋯</button></div>');
   }
@@ -690,7 +755,8 @@
 
   function renderLibrary() {
     var st = DB.stats();
-    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['history', T('السجل')], ['taste', T('ذوقك')]];
+    var flagsN = flaggedTracks().length;
+    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')]];
     var html = T('<h1 class="greet">مكتبتي</h1><div class="seg">') + tabs.map(function (t) {
       return '<button class="seg-b' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -720,6 +786,18 @@
       html += alFull.length ? '<div class="sec-head"><h3>' + T('ألبومات') + '</h3></div>' + '<div class="rows">' + alFull.map(albRow).join('') + '</div>' : '';
       html += alSingles.length ? '<div class="sec-head"><h3>' + T('سينجلز') + '</h3></div>' + '<div class="rows">' + alSingles.map(albRow).join('') + '</div>' : '';
       if (!al.length) html += emptyState(T('مفيش ألبومات لسه'), T('الألبومات بتظهر لوحدها لما تستورد بياناتك أو تضيف ملفات صوت.'), T('دوّر على أغنية'), 'search');
+    } else if (S.tab === 'issues') {
+      var fl2 = flaggedTracks();
+      if (fl2.length) {
+        html += T('<div class="sec-head"><h3>فيها مشكلة</h3><span class="hint">') + fl2.length + T(' أغنية</span></div>');
+        html += '<div class="rows">' + fl2.map(function (x, i) {
+          return rowHTML(x.t, i) + '<p class="flag-note">' + (x.note ? esc(x.note) : T('من غير ملاحظة')) + '</p>';
+        }).join('') + '</div>';
+        html += T('<button class="btn primary copyflags" data-copyflags="1">انسخ الليست</button>');
+        html += T('<p class="hint">النسخ بيطلع سطر لكل أغنية: العنوان — الفنان — المشكلة. الصقه في الشات وأنا هنزّلها من مصدر تاني.</p>');
+      } else {
+        html += emptyState(T('مفيش أغاني متعلّمة'), T('من أي أغنية اضغط ⚑ واكتب المشكلة.'), T('دوّر على أغنية'), 'search');
+      }
     } else if (S.tab === 'taste') {
       html += '<div id="tasteWrap">' + skeletonRows(4) + '</div>';
     } else if (S.tab === 'history') {
@@ -1268,7 +1346,9 @@
       (t.cover ? '<img src="' + esc(t.cover) + '"' + (t.cover64 ? ' srcset="' + esc(t.cover64) + ' 64w, ' + esc(t.cover) + ' 300w" sizes="300px"' : '') + ' alt="" decoding="async" data-ini="' + esc(initials(t.title)) + '">' : '');
     var qc = $('#qCount');
     if (qc) qc.textContent = S.queue.length ? (T('الكيو · ') + S.queue.length) : '';
-    $('#pTitle').textContent = t.title;
+    var pf0 = $('#pFlag');
+    if (pf0) { pf0.classList.toggle('on', !!flagGet(t.id)); pf0.setAttribute('aria-pressed', flagGet(t.id) ? 'true' : 'false'); }
+    $('#pTitle').textContent = (flagGet(t.id) ? '\u2691 ' : '') + t.title;
     $('#pSub').textContent = (t.artist || '') + (t.album ? ' · ' + t.album : '');
     $('#pPlay').innerHTML = '<svg class="ic"><use href="#i-' + (audio.paused ? 'play' : 'pause') + '"/></svg>';
     $('#pLike').classList.toggle('on', DB.isLiked(t.id));
@@ -1583,6 +1663,12 @@
       if (el.dataset.newpl) { openEdit(T('اسم البلاي ليست'), '', 'create', null); return; }
       if (el.dataset.menu) { rowMenu(el.dataset.menu, el.dataset.plctx || null); return; }
       if (el.dataset.plMenu) { playlistMenu(); return; }
+      if (el.dataset.flag) { openFlag(el.dataset.flag); return; }
+      if (el.dataset.copyflags) {
+        var lines = flaggedTracks().map(function (x) { return x.t.title + ' — ' + (x.t.artist || '') + ' — ' + (x.note || ''); });
+        copyText(lines.join('\n'), function () { toast(T('اتنسخت — الصقها في الشات')); });
+        return;
+      }
       if (el.dataset.play) {
         if (S.view === 'search' && S.query && S.query.trim().length > 1) {
           clearTimeout(recTimer);
@@ -1725,6 +1811,20 @@
     $('#set').addEventListener('click', function (e) { if (e.target === $('#set')) $('#set').hidden = true; });
     $$('#set .th').forEach(function (b) { b.addEventListener('click', function () { applyTheme(b.dataset.th, true); }); });
     $('#exTg').addEventListener('click', function () { setExtras(!S.extras, true); });
+    var fs = $('#flagSheet');
+    if (fs) {
+      $('#flagClose').addEventListener('click', closeFlag);
+      fs.addEventListener('click', function (e) { if (e.target === fs) closeFlag(); });
+      $('#flagSave').addEventListener('click', function () {
+        if (flagTarget) { flagSet(flagTarget, $('#flagNote').value.trim()); toast(T('اتسجلت المشكلة')); }
+        closeFlag();
+      });
+      $('#flagClear').addEventListener('click', function () {
+        if (flagTarget) { flagSet(flagTarget, null); toast(T('شيلنا العلامة')); }
+        closeFlag();
+      });
+      $('#pFlag').addEventListener('click', function () { if (S.current) openFlag(S.current.id); });
+    }
     var aq = $('#aqTg');
     if (aq) aq.addEventListener('click', function () {
       S.autoq = !S.autoq;

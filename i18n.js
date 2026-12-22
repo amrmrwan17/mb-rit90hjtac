@@ -2,6 +2,16 @@
 (function () {
   'use strict';
   var EN = {
+    "فيها مشكلة": "Has a problem",
+    "من غير ملاحظة": "no note",
+    "اتسجلت المشكلة": "Problem saved",
+    "شيلنا العلامة": "Flag removed",
+    "اتنسخت — الصقها في الشات": "Copied — paste it in the chat",
+    "انسخ الليست": "Copy the list",
+    "مفيش أغاني متعلّمة": "No flagged songs",
+    "من أي أغنية اضغط ⚑ واكتب المشكلة.": "Tap ⚑ on any song and write what is wrong.",
+    "النسخ بيطلع سطر لكل أغنية: العنوان — الفنان — المشكلة. الصقه في الشات وأنا هنزّلها من مصدر تاني.": "Copy gives one line per song: title — artist — problem. Paste it in the chat and I will re-download each from another source.",
+    "التراك ده لسه من غير ملف صوت — ضيف الملف وهو يشتغل": "This track has no audio file yet — add the file and it will play",
     " أغنية من غير ملف صوت لحد ما نضيفه": " songs have no audio file yet — add the files and they play",
     "بدون صوت لحد ما نضيفه": "no audio yet",
     "التراك ده لسه من غير ملف صوت — ضيف الملف وهو يشتغل": "This track has no audio file yet — add the file and it will play",
