@@ -167,3 +167,11 @@ nothing; idle commit skipped "جري" because "جريه اوي" already covers i
   Audio and artwork come from those services, never stored here. Archive.org user uploads can include unlicensed material.
 - User-added audio: IndexedDB in his browser only. Spotify export: parsed locally, localStorage only. Never uploaded.
 - Lyrics: lrclib.net and api.lyrics.ovh. Fonts: fonts.googleapis.com. No analytics, no trackers, no Spotify/YouTube calls.
+
+## 2026-12-22 ~12:42 (v=76) - recent searches dedupe hardened
+cleanQ(): collapse whitespace + trim. normQ(): DB.norm(cleanQ(x)) so case, Arabic letter shapes (أ/ا، ى/ي، ة/ه) and
+punctuation all compare equal. pruneRecents(): normalises every entry, drops duplicates by normalised key, then drops
+prefixes of longer entries. commitSearch() compares on the normalised key and skips a query when a longer stored entry
+starts with it. Chips always render the pruned list; removing a chip removes every variant of that query.
+Verified at 390x844: seeded [" جريه اوي","جريه اوي","جريه  اوي","جري","Lofi","lofi ","LOFI"] -> after boot only
+["جريه اوي","Lofi"]. Typing "  لوفاي   اوي " + Enter stored "لوفاي اوي"; typing "لوفاي" + Enter added nothing.
