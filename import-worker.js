@@ -48,13 +48,20 @@ self.onmessage = function (e) {
       (data.playlists || []).forEach(function (p) {
         var ids = [];
         (p.items || []).forEach(function (it) {
-          var tr = it.track || it.episode || {};
-          var title = tr.trackName || tr.episodeName || '';
-          var artist = tr.artistName || '';
-          var id = pushTrack(artist, title, tr.albumName);
+          var tr = it.track || it.episode || it || {};
+          var title = tr.trackName || tr.episodeName || tr.title || '';
+          var artist = tr.artistName || tr.artist || '';
+          var album = tr.albumName || tr.album || '';
+          var id = pushTrack(artist, title, album);
+          if (id && tr.duration_ms) { var k = id; out.durations = out.durations || {}; out.durations[k] = Math.round(tr.duration_ms / 1000); }
           if (id) ids.push(id);
         });
-        out.playlists.push({ id: 'p:' + norm(p.name), name: p.name, desc: '', trackIds: ids });
+        out.playlists.push({
+          id: 'p:' + norm(p.name), name: p.name, desc: p.description || '',
+          trackIds: ids, externalId: p.externalId || p.id || '',
+          source: p.source || (/^37i9dQZF1E/.test(p.externalId || p.id || '') ? 'spotify-made' : 'spotify'),
+          spotifyMade: /^37i9dQZF1E/.test(p.externalId || p.id || '')
+        });
       });
     } else if ((name.indexOf('streaminghistory') > -1 || name.indexOf('streaming_history') > -1) && name.indexOf('podcast') === -1) {
       (data || []).forEach(function (h) {

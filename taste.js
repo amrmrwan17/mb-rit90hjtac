@@ -198,7 +198,13 @@
     if (e.type === 'like') return 2.5;
     if (e.type === 'unlike') return -1.5;
     if (e.type === 'search') return 0;
-    var p = e.pct == null ? 0 : e.pct;
+    if (e.type === 'playlist') return e.w == null ? 0.5 : e.w;   // membership, pre-weighted
+    var p = e.pct;
+    if (p == null) {
+      // imported history has ms_played but no track duration: score on time heard
+      var ms = e.ms || 0;
+      p = ms >= 120000 ? 0.95 : ms >= 30000 ? 0.7 : ms >= 10000 ? 0.35 : 0.05;
+    }
     if (e.skipped || e.type === 'skip') return -0.7;
     var w = p >= 0.9 ? 1.2 : (p >= 0.5 ? p : p * 1.2);
     if (e.replay) w += 0.6;
@@ -225,7 +231,8 @@
     }).then(function (events) {
       var p = { tracks: {}, artists: {}, hours: new Array(24).fill(0), dows: new Array(7).fill(0), n: events.length, lastTs: 0 };
       events.forEach(function (e) {
-        var w = weight(e) * decay(e.ts);
+        // playlist membership is a standing signal, not something that fades with age
+        var w = weight(e) * (e.type === 'playlist' ? 1 : decay(e.ts));
         p.hours[e.hour] = (p.hours[e.hour] || 0) + w;
         p.dows[e.dow] = (p.dows[e.dow] || 0) + w;
         if (e.ts > p.lastTs) p.lastTs = e.ts;
@@ -245,6 +252,18 @@
       cache = p; cacheAt = Date.now();
       return p;
     }).catch(function () { return { tracks: {}, artists: {}, hours: new Array(24).fill(0), dows: new Array(7).fill(0), n: 0, lastTs: 0 }; });
+  }
+
+  /* a playlist he owns or follows: order is a signal, and a playlist Spotify
+     generated for him says more about his taste than one he curated by hand */
+  function seedPlaylist(pl) {
+    if (!pl || !pl.items || !pl.items.length) return Promise.resolve(0);
+    var made = pl.spotifyMade || /^37i9dQZF1E/.test(pl.externalId || '');
+    var evs = pl.items.map(function (t, i) {
+      var base = i < 5 ? 1.0 : (i < 15 ? 0.75 : 0.5);
+      return { type: 'playlist', t: t, ts: pl.ts || Date.now(), w: base * (made ? 1.5 : 1), source: 'spotify-playlist' };
+    });
+    return importAll(evs);
   }
 
   /* ---------------- picking ---------------- */
@@ -313,7 +332,7 @@
   window.Taste = {
     log: log, importAll: importAll, begin: begin, tick: tick, end: end,
     stat: stat, confidence: confidence, compute: compute,
-    pickNext: pickNext, forYou: forYou, recent: recent, clear: clear,
+    pickNext: pickNext, forYou: forYou, recent: recent, clear: clear, seedPlaylist: seedPlaylist,
     supported: !!window.indexedDB
   };
 })();

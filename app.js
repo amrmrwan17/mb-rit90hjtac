@@ -435,10 +435,12 @@
       '</div>';
   }
 
+  function playable(t) { return !!(t && (t.file || t.stream)); }
   function rowHTML(t, i, opts) {
     opts = opts || {};
     var on = S.current && S.current.id === t.id ? ' on' : '';
-    return '<div class="trow' + on + '">' +
+    var na = playable(t) ? '' : ' noaudio';
+    return '<div class="trow' + on + na + '">' +
       '<button class="tmain" data-play="' + esc(t.id) + '" data-i="' + i + '">' + cover(t) +
       '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
       '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
@@ -476,6 +478,7 @@
     var stats = DB.stats();
     var recent = DB.recentTracks(6), top = DB.topTracks(6);
     var quick = (recent.length ? recent : DB.allTracks().slice(0, 6));
+    if (!quick.some(playable)) quick = DB.allTracks().filter(playable).slice(0, 6);
     var html = '<h1 class="greet">' + (new Date().getHours() < 12 ? T('صباح الخير') : T('مساء الخير')) + '</h1>';
     html += forYouBlock();
     if (!stats.tracks) {
@@ -1608,6 +1611,15 @@
           return;
         }
         var added = DB.mergeImport(d.payload);
+        if (window.Taste && (d.payload.playlists || []).length) {
+          d.payload.playlists.forEach(function (p) {
+            var id = p.id || ('p:' + DB.norm(p.name));
+            var pl = DB.D.playlists[id];
+            if (pl && pl.trackIds && pl.trackIds.length) {
+              Taste.seedPlaylist({ externalId: pl.externalId, spotifyMade: pl.spotifyMade, items: pl.trackIds });
+            }
+          });
+        }
         if (window.Taste && (d.payload.plays || []).length) {
           Taste.importAll(d.payload.plays).catch(function () {});
           try { localStorage.setItem('mb_taste_seeded', String((DB.D.plays || []).length)); } catch (e) {}

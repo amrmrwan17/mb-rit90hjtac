@@ -313,3 +313,7 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 /* ---- local lyrics ---- */
 .ly-add{margin:4px auto 10px;display:block;background:transparent;color:var(--mu);border:1px solid var(--ln);
   border-radius:18px;padding:8px 14px;font:inherit;font-size:12.5px;min-height:38px}
+
+/* tracks in the library that have no audio file yet (e.g. a Spotify import) */
+.trow.noaudio .th-t{color:var(--mu)}
+.trow.noaudio .th-d{opacity:.5}

@@ -111,6 +111,9 @@
     D.playlists[id] = {
       id: id, name: p.name, desc: p.desc || cur.desc || '', owner: p.owner || cur.owner || 'أنت',
       cover: p.cover || cur.cover || '',
+      source: p.source || cur.source || '',              // '' | spotify | spotify-made | scrape
+      externalId: p.externalId || cur.externalId || '',  // the Spotify playlist id
+      spotifyMade: p.spotifyMade != null ? !!p.spotifyMade : !!cur.spotifyMade,
       trackIds: (p.trackIds && p.trackIds.length) ? p.trackIds : (cur.trackIds || []),
       created: cur.created || Date.now()
     };
