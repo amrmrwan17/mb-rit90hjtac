@@ -103,3 +103,20 @@ not an app bug. Re-check on a phone or a fresh browser session.
 - mb_now now also stores qi + the queue ids, and boot restores queue, position (pendingSeek) and src.
 Verified at 390x844: tapped the playing row -> audio "emptied" event count unchanged (no reload), same src, queue 22 intact;
 navigated library -> home -> search -> back, same track still playing at 9.7s with the same queue.
+
+## 2026-12-22 ~06:33 (v=63) - playlists are a full system
+- data.js: createPlaylist / renamePlaylist / deletePlaylist / addToPlaylist / removeFromPlaylist / moveInPlaylist.
+  Playlists carry owner + mine; imported and created playlists behave the same.
+- rowHTML() now renders <div class="trow"><button class="tmain" data-play>…</button><button class="rmenu" data-menu>
+  [<button class="drag" data-drag>]</div> (no nested buttons). Every row everywhere has a "⋯" menu:
+  add to playlist (list + counts, or create-and-add), like/unlike, and remove-from-playlist inside a playlist.
+- Playlist cards (.plcard, square 1:1 art, name, "بلاي ليست · N أغنية") in home "قوايمك" and in library > قوايم,
+  with a "＋ بلاي ليست جديدة" card first.
+- Playlist page: header (art, "بلاي ليست", name, owner · count · minutes), تشغيل / عشوائي / ⋯, then standard rows
+  with drag handles. ⋯ = rename (prefilled sheet) or delete (with a confirm sheet).
+- Drag reorder: pointerdown on the handle, transform follows the finger, index = from + round(dy/rowHeight),
+  committed with moveInPlaylist + re-render.
+- Two new sheets in index.html: #menu (dynamic items) and #edit (name input).
+Verified at 390x844: created "عربي هادي", added Fake Love + Blinding Lights from two row menus, renamed to "عربي هادي ٢",
+removed a track, reordered "ليل هادي" by drag (Blinding Lights/Tamally Maak swapped), deleted a throwaway playlist
+with confirm, and after a full reload the playlist kept its name and its 1 track.
