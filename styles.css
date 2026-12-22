@@ -326,3 +326,8 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .clock .cb{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
 .clock .cb i{display:block;width:100%;background:var(--g);opacity:.75;border-radius:3px 3px 0 0}
 .clock .cb u{font-size:8px;color:var(--mu);text-decoration:none;font-variant-numeric:tabular-nums}
+
+/* tracks that exist in the library but have no audio file yet */
+.na-tag{display:inline-block;margin-inline-start:6px;font-size:10.5px;font-style:normal;letter-spacing:.02em;
+  color:var(--mu);border:1px solid var(--ln);border-radius:8px;padding:1px 6px;vertical-align:1px}
+.trow.noaudio .th-d{color:var(--mu)}

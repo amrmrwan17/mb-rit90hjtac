@@ -118,7 +118,7 @@
     S.current = t;
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
     var raw = trackUrl(t);
-    if (!raw) { setMeta(t); renderBar(); renderPlayer(); toast(T('التراك مش متاح للتشغيل — محتاج ملف صوت')); return; }
+    if (!raw) { setMeta(t); renderBar(); renderPlayer(); toast(T('التراك ده لسه من غير ملف صوت — ضيف الملف وهو يشتغل')); return; }
     setMeta(t);
     DB.play(t.id);
     accentFromArt(t.cover);
@@ -443,8 +443,9 @@
     return '<div class="trow' + on + na + '">' +
       '<button class="tmain" data-play="' + esc(t.id) + '" data-i="' + i + '">' + cover(t) +
       '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
-      '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
-      '<span class="th-d">' + fmt(t.duration) + '</span></button>' +
+      '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') +
+        (playable(t) ? '' : '<em class="na-tag">' + T('بدون صوت لحد ما نضيفه') + '</em>') + '</span></span>' +
+      '<span class="th-d">' + (playable(t) ? fmt(t.duration) : '—') + '</span></button>' +
       (opts.drag ? '<button class="drag" data-drag="' + i + T('" aria-label="اسحب">≡</button>') : '') +
       '<button class="rmenu" data-menu="' + esc(t.id) + '"' +
       (opts.pl ? ' data-plctx="' + esc(opts.pl) + '"' : '') + T(' aria-label="خيارات">⋯</button></div>');
@@ -1964,8 +1965,26 @@
     if (lastView !== 'home') { S.view = lastView; renderView(lastView); updateBack(); }
     else updateBack();
     loadDemoLibrary();
+    setTimeout(loadLibraryData, 400);
     setTimeout(hydrateDurations, 1200);
   }
+  /* the full library ships as one JSON file and loads after the first paint,
+     so the app opens fast even with hundreds of tracks */
+  function loadLibraryData() {
+    fetch('library.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.tracks || !d.tracks.length) return;
+        var added = DB.mergeImport({ tracks: d.tracks, playlists: d.playlists || [] });
+        DB.save(true);
+        if (added.tracks || added.playlists) {
+          if (S.view === 'home') renderHome();
+          else if (S.view === 'library') renderLibrary();
+          else if (S.view === 'playlist') renderPlaylist();
+          else if (S.view === 'search' && S.query) renderSearch();
+        }
+      }).catch(function () {});
+  }
+
   /* any play record stored before the event log existed gets copied in once */
   function seedTaste() {
     if (!window.Taste) return;
