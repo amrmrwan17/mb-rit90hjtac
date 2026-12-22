@@ -223,14 +223,14 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
 
 /* playlist cards (square art) */
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;padding:4px 16px 8px}
-.plcard{display:block;background:none;border:0;padding:0;color:var(--tx);font:inherit;text-align:start;min-width:0}
-.plcard-art{display:grid;place-items:center;width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;
+.plcard{grid-column:1/-1;display:flex;align-items:center;gap:12px;background:none;border:0;padding:8px 10px;border-radius:12px;color:var(--tx);font:inherit;text-align:start;min-width:0}
+.plcard-art{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;border-radius:8px;overflow:hidden;
   font-family:var(--mono);font-size:22px;background:var(--surface-2)}
 .plcard-art img{width:100%;height:100%;object-fit:cover}
 .plcard-art.new{border:1px dashed var(--ln);color:var(--mu);font-size:26px;background:none}
-.plcard-t{display:block;margin-top:8px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plcard-s{display:block;margin-top:2px;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plcard:active .plcard-art{opacity:.85}
+.plcard-t{display:block;flex:1 1 auto;margin:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plcard-s{display:block;flex:0 0 auto;margin:0;font-size:11px;color:var(--mu);white-space:nowrap}
+.plcard:active{background:rgba(255,255,255,.05)}.plcard:active .plcard-art{opacity:.85}
 /* row anatomy: main tap area + menu + drag handle */
 .trow{padding:0 2px}
 .tmain{display:flex;align-items:center;gap:12px;flex:1;min-width:0;height:58px;padding:0 6px;background:none;
