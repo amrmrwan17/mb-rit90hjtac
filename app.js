@@ -789,12 +789,12 @@
     } else if (S.tab === 'issues') {
       var fl2 = flaggedTracks();
       if (fl2.length) {
-        html += T('<div class="sec-head"><h3>فيها مشكلة</h3><span class="hint">') + fl2.length + T(' أغنية</span></div>');
+        html += '<div class="sec-head"><h3>' + T('فيها مشكلة') + '</h3><span class="hint">' + fl2.length + T(' أغنية') + '</span></div>';
         html += '<div class="rows">' + fl2.map(function (x, i) {
           return rowHTML(x.t, i) + '<p class="flag-note">' + (x.note ? esc(x.note) : T('من غير ملاحظة')) + '</p>';
         }).join('') + '</div>';
-        html += T('<button class="btn primary copyflags" data-copyflags="1">انسخ الليست</button>');
-        html += T('<p class="hint">النسخ بيطلع سطر لكل أغنية: العنوان — الفنان — المشكلة. الصقه في الشات وأنا هنزّلها من مصدر تاني.</p>');
+        html += '<button class="btn primary copyflags" data-copyflags="1">' + T('انسخ الليست') + '</button>';
+        html += '<p class="hint">' + T('النسخ بيطلع سطر لكل أغنية: العنوان — الفنان — المشكلة. الصقه في الشات وأنا هنزّلها من مصدر تاني.') + '</p>';
       } else {
         html += emptyState(T('مفيش أغاني متعلّمة'), T('من أي أغنية اضغط ⚑ واكتب المشكلة.'), T('دوّر على أغنية'), 'search');
       }
