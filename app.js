@@ -444,7 +444,7 @@
       '<button class="tmain" data-play="' + esc(t.id) + '" data-i="' + i + '">' + cover(t) +
       '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
       '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
-      '<span class="th-d">' + (playable(t) ? fmt(t.duration) : '—') + '</span></button>' +
+      '<span class="th-d">' + (playable(t) && t.duration ? fmt(t.duration) : '—') + '</span></button>' +
       (opts.drag ? '<button class="drag" data-drag="' + i + T('" aria-label="اسحب">≡</button>') : '') +
       '<button class="rmenu" data-menu="' + esc(t.id) + '"' +
       (opts.pl ? ' data-plctx="' + esc(opts.pl) + '"' : '') + T(' aria-label="خيارات">⋯</button></div>');
