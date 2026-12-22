@@ -175,3 +175,13 @@ prefixes of longer entries. commitSearch() compares on the normalised key and sk
 starts with it. Chips always render the pruned list; removing a chip removes every variant of that query.
 Verified at 390x844: seeded [" جريه اوي","جريه اوي","جريه  اوي","جري","Lofi","lofi ","LOFI"] -> after boot only
 ["جريه اوي","Lofi"]. Typing "  لوفاي   اوي " + Enter stored "لوفاي اوي"; typing "لوفاي" + Enter added nothing.
+
+## 2026-12-22 13:25 (v=77/78) - external search removed, library is the catalogue
+Parent directive (1:23pm): remove internet search entirely. Deleted audiusSearch, archiveSearch, remoteSearch, fetchJSON,
+S.remote and S.searching everywhere; search is DB.find() over the local library only. Empty state rewritten
+("Nothing in your library for «q»" + "Search looks inside your library only"), with Clear search + Import from Spotify.
+Deleted mock/ (stale, mentioned audius) and rewrote README (it still described Audius / Internet Archive / iTunes previews).
+Verified live at 390x844: searching "weeknd" returns 3 local tracks and window.__net stays empty; "taylor swift" shows the
+empty state with zero fetches. Next: taste engine (local event log + scoring + autoqueue) and an event schema that can
+absorb a Spotify export. Plan sent to parent 13:27, waiting on: lyrics source (lrclib still external), whether to build
+recommendations on 5 tracks, rights of the 5 hosted tracks, History page.
