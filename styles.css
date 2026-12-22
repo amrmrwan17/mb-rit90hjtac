@@ -281,3 +281,5 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
 [data-theme="paper"] .plcard-s,[data-theme="paper"] .sheet-hint{color:#565b6b}
 
 .p-art .ph{display:grid;place-items:center;width:100%;height:100%;font-size:44px;color:var(--tx)}
+
+.player>*{flex:0 0 auto}
