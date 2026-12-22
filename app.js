@@ -609,7 +609,7 @@
     }).join('') + '</div>';
 
     if (S.tab === 'liked') {
-      var l = DB.likedTracks();
+      var l = likedAll();
       html += '<div class="rows"><button class="trow" data-go="all:all">' +
         '<span class="cv" style="' + artStyle(T('كل الأغاني')) + '">♪</span>' +
         T('<span class="th-main"><span class="th-t">كل الأغاني</span>') +
@@ -996,8 +996,21 @@
     });
   }
 
+  function likedAll() {
+    var p = DB.D.playlists['p:liked'];
+    var out = [], seen = {};
+    if (p && p.trackIds) p.trackIds.forEach(function (id) {
+      var t = DB.D.tracks[id];
+      if (t && !seen[id]) { seen[id] = 1; out.push(t); }
+    });
+    DB.likedTracks().forEach(function (t) {
+      if (t && !seen[t.id]) { seen[t.id] = 1; out.push(t); }
+    });
+    return out;
+  }
+
   function renderLiked() {
-    var l = DB.likedTracks();
+    var l = likedAll();
     var total = l.reduce(function (a, t) { return a + (t.duration || 0); }, 0);
     var html = '<div class="pl-head"><span class="pl-cv heart">♥</span>' +
       T('<div class="pl-info"><p class="pl-kind">بلاي ليست</p><h1>الأغاني المعجب بها</h1>') +
