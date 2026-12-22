@@ -139,3 +139,14 @@ opens the row menu; a suppressUntil timestamp stops the synthetic click after a 
 Themes: paper theme greys lifted (--mu #565b6b, --dim #6b7280).
 Fixes found during the pass: now-playing artwork collapsed to 0 height (flex child shrink) -> .player>*{flex:0 0 auto} and an
 explicit height; header art placeholder sizing.
+
+## 2026-12-22 ~11:48 (v=74) - English by default, Arabic optional
+- i18n.js: an AR->EN map keyed by the Arabic source text (150 entries), t()/T() lookup, set(lang) that sets
+  html lang+dir, applies [data-en] / [data-en-ph] / [data-en-al] on the static markup, updates the EN/AR buttons,
+  persists to localStorage mb_lang (default 'en') and calls window.__relang().
+- app.js renders every user-facing string through T('...'); the helper is named T because many functions use t for a track.
+- index.html carries data-en attributes on the static UI, a Language row in the theme sheet (EN / AR), and loads i18n.js first.
+- LTR fixes: the back chevron is rotated 180 in LTR, unicode-bidi:plaintext on titles so Arabic names still read RTL
+  inside the English UI, the recent-search ✕ sits at the inline end in both directions.
+Verified at 390x844: default load is English + LTR; AR flips to RTL with Arabic strings; the choice survives a reload;
+an Arabic track ("تملي معاك" / "بحك") renders right-aligned RTL inside the English UI.
