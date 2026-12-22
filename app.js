@@ -553,7 +553,7 @@
       }).join('') + '</div>';
     }
     if (!tracks.length && !local.artists.length && !local.playlists.length) {
-      html += T('<div class="empty-state"><p class="es-t">مفيش نتايج لـ«') + esc(q) + '»</p>' +
+      html += T('<div class="empty-state"><p class="es-t">مفيش حاجة في مكتبتك بـ«') + esc(q) + '»</p>' +
         T('<p class="es-s">البحث بيدوّر في مكتبتك بس: أغانيك، قوايمك، فنانينك وألبوماتك.</p>') +
         T('<button class="btn primary" data-qclear="1">امسح البحث</button>' +
           '<button class="btn" data-go="import">استورد من Spotify</button></div>');

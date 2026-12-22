@@ -3,6 +3,7 @@
   'use strict';
   var EN = {
     "التراك مش متاح للتشغيل — محتاج ملف صوت": "This track can't play yet — it needs an audio file",
+    "<div class=\"empty-state\"><p class=\"es-t\">مفيش حاجة في مكتبتك بـ«": "<div class=\"empty-state\"><p class=\"es-t\">Nothing in your library for «",
     "<p class=\"es-s\">البحث بيدوّر في مكتبتك بس: أغانيك، قوايمك، فنانينك وألبوماتك.</p>": "<p class=\"es-s\">Search looks inside your library only: your songs, playlists, artists and albums.</p>",
     "<button class=\"btn primary\" data-qclear=\"1\">امسح البحث</button><button class=\"btn\" data-go=\"import\">استورد من Spotify</button></div>": "<button class=\"btn primary\" data-qclear=\"1\">Clear search</button><button class=\"btn\" data-go=\"import\">Import from Spotify</button></div>",
     "<p class=\"es-s\">استورد بياناتك من Spotify أو ضيف ملفات صوت، وكل حاجة هتتجمع هنا.</p>": "<p class=\"es-s\">Import your Spotify data or add audio files, and everything collects here.</p>",
