@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=63">
+<link rel="stylesheet" href="styles.css?v=64">
 </head>
 <body>
 
@@ -28,13 +28,17 @@
   <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l5 15"/></symbol>
   <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9.5" r="1.2"/><circle cx="15" cy="9.5" r="1.2"/><circle cx="9.5" cy="15" r="1.2"/><circle cx="14.5" cy="15.5" r="1.2"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 </svg>
 
 <div id="stage">
   <div id="ambient"></div>
 
   <header class="top">
-    <div class="brand">MRWAN<b>.AI</b></div>
+    <div class="brand-wrap">
+      <button id="backBtn" hidden aria-label="رجوع"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div class="brand">MRWAN<b>.AI</b></div>
+    </div>
     <div class="top-actions">
       <button id="thBtn" class="ghost-btn" aria-label="الثيم"><svg class="ic"><use href="#i-palette"/></svg></button>
     </div>
@@ -165,8 +169,8 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=63"></script>
-<script src="data.js?v=63"></script>
-<script src="app.js?v=63"></script>
+<script src="files.js?v=64"></script>
+<script src="data.js?v=64"></script>
+<script src="app.js?v=64"></script>
 </body>
 </html>

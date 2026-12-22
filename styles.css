@@ -247,3 +247,35 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
 .field{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--ln);background:var(--surface);
   color:var(--tx);font:inherit;font-size:15px;margin:4px 0 12px}
 .pl-actions .iconbtn{color:var(--mu)}
+
+/* ---------- UX pass (v64) ---------- */
+.brand-wrap{display:flex;align-items:center;gap:2px}
+#backBtn{width:44px;height:44px;margin-inline-start:-10px;display:grid;place-items:center;border:0;
+  background:none;color:var(--tx);border-radius:50%}
+#backBtn:active{background:var(--surface)}
+#backBtn .ic{width:22px;height:22px}
+.ghost-btn{width:44px;height:44px}
+.view{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
+.tab{min-height:44px}
+.seg-b{min-height:44px}
+.chip{min-height:44px}
+.rmenu,.drag{width:44px;height:44px}
+.chipwrap{position:relative;display:inline-flex;align-items:center}
+.chipwrap .chip{padding-inline-start:32px}
+.chipx{position:absolute;inset-inline-start:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;
+  border:0;border-radius:50%;background:var(--surface);color:var(--mu);font-size:11px;display:grid;place-items:center}
+.chipx:active{background:var(--tx);color:var(--bg)}
+.tmain{transition:transform .12s ease}
+.player{will-change:transform}
+/* skeletons */
+.sk .cv{background:var(--surface)}
+.sk-el{display:block;background:linear-gradient(90deg,var(--surface) 25%,var(--surface-2) 40%,var(--surface) 60%);
+  background-size:300% 100%;animation:sk 1.15s ease-in-out infinite;border-radius:6px}
+.sk-l1{height:12px;width:62%;margin-bottom:7px}
+.sk-l2{height:9px;width:38%}
+@keyframes sk{0%{background-position:120% 0}100%{background-position:-20% 0}}
+@media (prefers-reduced-motion:reduce){.sk-el{animation:none}}
+/* paper theme: lift the faint greys for readability */
+[data-theme="paper"]{--mu:#565b6b;--dim:#6b7280}
+[data-theme="paper"] .th-d{color:#6b7280}
+[data-theme="paper"] .plcard-s,[data-theme="paper"] .sheet-hint{color:#565b6b}
