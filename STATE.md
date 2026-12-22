@@ -185,3 +185,12 @@ Verified live at 390x844: searching "weeknd" returns 3 local tracks and window._
 empty state with zero fetches. Next: taste engine (local event log + scoring + autoqueue) and an event schema that can
 absorb a Spotify export. Plan sent to parent 13:27, waiting on: lyrics source (lrclib still external), whether to build
 recommendations on 5 tracks, rights of the 5 hosted tracks, History page.
+
+## 2026-12-22 14:15 (v=80..85)
+- v80: taste engine scoring works on ms-only (Spotify) rows; playlist membership signals; rows with no audio marked.
+- v81/82/83: playlist JSON import (scrape shape) + worker cache-busting + playlist source kept.
+- v84: one record per song - id = sp:<spotifyTrackId> when known, else t:<norm artist>|<norm title>.
+  Verified: two playlists sharing a track id added 3 tracks, not 4; shared song referenced once.
+- v85: Library -> "Your taste" tab: plays/songs/likes/confidence, top artists, on repeat, listening clock (24h).
+Data: 10 distinct Spotify playlists scraped = 955 rows, 672 unique songs (283 dupes removed; 235 songs in 2+ playlists).
+Files kept privately in /workspace/spotify-export/playlists/ (never committed).
