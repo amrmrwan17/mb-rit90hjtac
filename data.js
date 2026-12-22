@@ -93,7 +93,7 @@
     var id = p.id || ('p:' + norm(p.name));
     var cur = D.playlists[id] || { trackIds: [] };
     D.playlists[id] = {
-      id: id, name: p.name, desc: p.desc || cur.desc || '',
+      id: id, name: p.name, desc: p.desc || cur.desc || '', owner: p.owner || cur.owner || 'أنت',
       cover: p.cover || cur.cover || '',
       trackIds: (p.trackIds && p.trackIds.length) ? p.trackIds : (cur.trackIds || []),
       created: cur.created || Date.now()
@@ -187,6 +187,60 @@
     save(true);
     return added;
   }
+  /* ---------- playlist operations ---------- */
+  function createPlaylist(name) {
+    var id = 'p:u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    D.playlists[id] = {
+      id: id, name: String(name || '').trim() || 'بلاي ليست جديدة', desc: '', cover: '',
+      trackIds: [], created: Date.now(), owner: 'أنت', mine: true
+    };
+    save(true);
+    return D.playlists[id];
+  }
+  function renamePlaylist(id, name) {
+    var p = D.playlists[id];
+    if (!p) return null;
+    var n = String(name || '').trim();
+    if (!n) return p;
+    p.name = n;
+    save(true);
+    return p;
+  }
+  function deletePlaylist(id) {
+    if (!D.playlists[id]) return false;
+    delete D.playlists[id];
+    save(true);
+    return true;
+  }
+  function addToPlaylist(id, trackId) {
+    var p = D.playlists[id];
+    if (!p || !D.tracks[trackId]) return false;
+    if (p.trackIds.indexOf(trackId) > -1) return false;
+    p.trackIds.push(trackId);
+    save(true);
+    return true;
+  }
+  function removeFromPlaylist(id, trackId) {
+    var p = D.playlists[id];
+    if (!p) return false;
+    var i = p.trackIds.indexOf(trackId);
+    if (i < 0) return false;
+    p.trackIds.splice(i, 1);
+    save(true);
+    return true;
+  }
+  function moveInPlaylist(id, from, to) {
+    var p = D.playlists[id];
+    if (!p) return false;
+    var a = p.trackIds;
+    if (from < 0 || from >= a.length) return false;
+    to = Math.max(0, Math.min(a.length - 1, to));
+    var x = a.splice(from, 1)[0];
+    a.splice(to, 0, x);
+    save(true);
+    return true;
+  }
+
   function clearAll() { D = { v: 1, tracks: {}, artists: {}, albums: {}, playlists: {}, likes: [], history: [], searches: [] }; save(true); }
   function stats() {
     return {
@@ -202,7 +256,9 @@
     like: like, isLiked: isLiked, play: play, search: search,
     allTracks: allTracks, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
     playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
-    find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats
+    find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
+    createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,
+    addToPlaylist: addToPlaylist, removeFromPlaylist: removeFromPlaylist, moveInPlaylist: moveInPlaylist
   };
   Object.defineProperty(window.DB, 'D', { get: function () { return D; } });
 })();

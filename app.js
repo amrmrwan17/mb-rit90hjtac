@@ -427,13 +427,29 @@
   }
 
   /* ---------------- views ---------------- */
-  function rowHTML(t, i, list) {
+  function rowHTML(t, i, opts) {
+    opts = opts || {};
     var on = S.current && S.current.id === t.id ? ' on' : '';
-    return '<button class="trow' + on + '" data-play="' + esc(t.id) + '" data-i="' + i + '">' +
-      cover(t) +
+    return '<div class="trow' + on + '">' +
+      '<button class="tmain" data-play="' + esc(t.id) + '" data-i="' + i + '">' + cover(t) +
       '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
       '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
-      '<span class="th-d">' + fmt(t.duration) + '</span></button>';
+      '<span class="th-d">' + fmt(t.duration) + '</span></button>' +
+      (opts.drag ? '<button class="drag" data-drag="' + i + '" aria-label="اسحب">≡</button>' : '') +
+      '<button class="rmenu" data-menu="' + esc(t.id) + '"' +
+      (opts.pl ? ' data-plctx="' + esc(opts.pl) + '"' : '') + ' aria-label="خيارات">⋯</button></div>';
+  }
+  function plCard(p) {
+    var n = (p.trackIds || []).length;
+    return '<button class="plcard" data-pl="' + esc(p.id) + '">' +
+      '<span class="plcard-art" style="' + (p.cover ? '' : artStyle(p.name)) + '">' +
+      (p.cover ? '<img src="' + esc(p.cover) + '" alt="">' : esc(initials(p.name))) + '</span>' +
+      '<span class="plcard-t">' + esc(p.name) + '</span>' +
+      '<span class="plcard-s">بلاي ليست · ' + n + ' أغنية</span></button>';
+  }
+  function newCard() {
+    return '<button class="plcard" data-newpl="1"><span class="plcard-art new">＋</span>' +
+      '<span class="plcard-t">بلاي ليست جديدة</span><span class="plcard-s">ابدأ من الأول</span></button>';
   }
   function sectionHTML(title, items, more) {
     if (!items.length) return '';
@@ -480,11 +496,7 @@
       var pls = DB.playlists().slice(0, 4);
       if (pls.length) {
         html += '<div class="sec-head"><h3>قوايمك</h3><button class="link" data-go="library">الكل</button></div>';
-        html += '<div class="grid">' + pls.map(function (p) {
-          return '<button class="tile" data-pl="' + esc(p.id) + '">' +
-            '<span class="tile-cv" style="' + artStyle(p.name) + '">' + esc(initials(p.name)) + '</span>' +
-            '<span class="tile-t">' + esc(p.name) + '</span></button>';
-        }).join('') + '</div>';
+        html += '<div class="cards">' + pls.map(plCard).join('') + '</div>';
       }
     }
     $('#view').innerHTML = html;
@@ -569,12 +581,10 @@
         : '<div class="empty-state"><p class="es-t">مفيش أغاني معجب بها</p><p class="es-s">استورد بياناتك أو اضغط القلب على أي أغنية.</p></div>';
     } else if (S.tab === 'playlists') {
       var ps = DB.playlists();
-      html += '<button class="btn ghost" data-go="import">استيراد من Spotify</button>';
-      html += ps.length ? '<div class="rows">' + ps.map(function (p) {
-        return '<button class="trow" data-pl="' + esc(p.id) + '">' +
-          '<span class="cv" style="' + artStyle(p.name) + '">' + esc(initials(p.name)) + '</span>' +
-          '<span class="th-main"><span class="th-t">' + esc(p.name) + '</span><span class="th-a">' + p.trackIds.length + ' أغنية</span></span></button>';
-      }).join('') + '</div>' : '<p class="hint">مفيش قوايم لسه.</p>';
+      html += '<div class="cards">' + newCard() + ps.map(plCard).join('') + '</div>';
+      html += '<div class="rows" style="margin-top:10px"><button class="trow" data-go="import">' +
+        '<span class="cv">↧</span><span class="th-main"><span class="th-t">استيراد من Spotify</span>' +
+        '<span class="th-a">تصدير بياناتك — بيقرا في المتصفح بس</span></span></button></div>';
     } else if (S.tab === 'albums') {
       var al = DB.albums();
       html += al.length ? '<div class="rows">' + al.map(function (a) {
@@ -676,14 +686,19 @@
     if (!p) { S.view = 'library'; renderLibrary(); return; }
     var list = DB.playlistTracks(p.id);
     var total = list.reduce(function (a, t) { return a + (t.duration || 0); }, 0);
+    var mins = Math.round(total / 60);
     var html = '<div class="pl-head">' +
-      '<span class="pl-cv" style="' + artStyle(p.name) + '">' + esc(initials(p.name)) + '</span>' +
+      '<span class="pl-cv">' + (p.cover ? '<img src="' + esc(p.cover) + '" alt="">'
+        : '<span style="' + artStyle(p.name) + ';width:100%;height:100%;display:grid;place-items:center">' + esc(initials(p.name)) + '</span>') + '</span>' +
       '<div class="pl-info"><p class="pl-kind">بلاي ليست</p><h1>' + esc(p.name) + '</h1>' +
-      '<p class="pl-sub">' + list.length + ' أغنية · ' + Math.round(total / 60) + ' دقيقة</p></div></div>' +
+      '<p class="pl-sub">' + esc(p.owner || 'أنت') + ' · ' + list.length + ' أغنية' +
+      (mins ? ' · ' + mins + ' دقيقة' : '') + '</p></div></div>' +
       '<div class="pl-actions"><button class="btn primary" data-playlist-play="1">تشغيل</button>' +
-      '<button class="btn ghost" data-shuffle-play="1">عشوائي</button></div>';
-    html += list.length ? '<div class="rows">' + list.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
-      : '<p class="hint">القايمة فاضية.</p>';
+      '<button class="btn ghost" data-shuffle-play="1">عشوائي</button>' +
+      '<button class="iconbtn" data-pl-menu="1" aria-label="خيارات القايمة">⋯</button></div>';
+    html += list.length
+      ? '<div class="rows">' + list.map(function (t, i) { return rowHTML(t, i, { drag: true, pl: p.id }); }).join('') + '</div>'
+      : '<div class="empty-state"><p class="es-t">القايمة فاضية</p><p class="es-s">من أي أغنية، اضغط ⋯ ← أضف إلى بلاي ليست.</p></div>';
     $('#view').innerHTML = html;
     setActiveTab('library');
   }
@@ -729,6 +744,136 @@
     $$('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
   }
 
+  /* ---------------- sheets: menus, edit, drag ---------------- */
+  var menuItems = [], menuTrack = null, menuPl = null, editMode = null;
+
+  function openMenu(title, items) {
+    menuItems = items;
+    $('#menuTitle').textContent = title;
+    $('#menuBody').innerHTML = items.map(function (it, i) {
+      return '<button class="mitem" data-act="' + i + '">' + it.label + '</button>';
+    }).join('');
+    $('#menu').hidden = false;
+  }
+  function closeMenu() { $('#menu').hidden = true; menuItems = []; }
+
+  function openEdit(title, value, mode, plId) {
+    editMode = { mode: mode, plId: plId || null };
+    $('#editTitle').textContent = title;
+    $('#editInput').value = value || '';
+    $('#edit').hidden = false;
+    setTimeout(function () { try { $('#editInput').focus(); } catch (e) {} }, 60);
+  }
+  function closeEdit() { $('#edit').hidden = true; editMode = null; }
+
+  function addToPlaylistMenu(trackId) {
+    var t = DB.D.tracks[trackId];
+    var ps = DB.playlists();
+    var items = ps.map(function (p) {
+      return {
+        label: (p.trackIds.indexOf(trackId) > -1 ? '✓ ' : '') + esc(p.name) + ' · ' + p.trackIds.length,
+        run: function () {
+          var ok = DB.addToPlaylist(p.id, trackId);
+          toast(ok ? 'اتضافت في ' + p.name : 'موجودة في ' + p.name);
+          if (S.view === 'playlist' && S.playlistId === p.id) renderPlaylist();
+        }
+      };
+    });
+    items.push({
+      label: '＋ بلاي ليست جديدة',
+      run: function () {
+        openEdit('اسم البلاي ليست', '', 'create-add', null);
+        menuTrack = trackId;
+      }
+    });
+    openMenu(t ? 'أضف «' + t.title + '» إلى' : 'أضف إلى بلاي ليست', items);
+  }
+
+  function rowMenu(trackId, plCtx) {
+    var t = DB.D.tracks[trackId] || (S.remote || []).filter(function (r) { return r.id === trackId; })[0];
+    menuTrack = trackId;
+    menuPl = plCtx || null;
+    var items = [{
+      label: '＋ أضف إلى بلاي ليست',
+      run: function () { addToPlaylistMenu(trackId); }
+    }];
+    if (t && DB.D.tracks[trackId]) {
+      items.push({
+        label: DB.isLiked(trackId) ? '♥ شيل من المعجب بها' : '♡ أضف إلى المعجب بها',
+        run: function () {
+          DB.like(trackId, !DB.isLiked(trackId)); DB.save();
+          toast(DB.isLiked(trackId) ? 'اتضافت للمعجب بها' : 'اتشالت من المعجب بها');
+          if (S.view === 'liked') renderLiked();
+        }
+      });
+    }
+    if (plCtx) {
+      items.push({
+        label: '✕ شيل من البلاي ليست',
+        run: function () {
+          DB.removeFromPlaylist(plCtx, trackId);
+          renderPlaylist();
+          toast('اتشالت من القايمة');
+        }
+      });
+    }
+    openMenu(t ? t.title : 'خيارات', items);
+  }
+
+  function playlistMenu() {
+    var p = DB.D.playlists[S.playlistId];
+    if (!p) return;
+    openMenu(p.name, [
+      { label: '✎ غيّر الاسم', run: function () { openEdit('اسم البلاي ليست', p.name, 'rename', p.id); } },
+      {
+        label: '✕ امسح البلاي ليست', run: function () {
+          openMenu('متأكد؟', [{
+            label: 'امسح «' + esc(p.name) + '» نهائي', run: function () {
+              DB.deletePlaylist(p.id);
+              closeMenu();
+              toast('القايمة اتمسحت');
+              go('library');
+            }
+          }, { label: 'إلغاء', run: closeMenu }]);
+        }
+      }
+    ]);
+  }
+
+  var drag = null;
+  function bindDrag() {
+    var v = $('#view');
+    v.addEventListener('pointerdown', function (e) {
+      var h = e.target.closest('[data-drag]');
+      if (!h) return;
+      var row = h.closest('.trow');
+      if (!row) return;
+      drag = { row: row, from: parseInt(h.dataset.drag, 10), y0: e.clientY, dy: 0, h: row.offsetHeight || 58 };
+      row.classList.add('dragging');
+      try { h.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    v.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      drag.dy = e.clientY - drag.y0;
+      drag.row.style.transform = 'translateY(' + drag.dy + 'px)';
+      e.preventDefault();
+    });
+    function end() {
+      if (!drag) return;
+      var d = drag;
+      drag = null;
+      d.row.style.transform = '';
+      d.row.classList.remove('dragging');
+      var p = DB.D.playlists[S.playlistId];
+      if (!p) return;
+      var to = Math.max(0, Math.min(p.trackIds.length - 1, d.from + Math.round(d.dy / d.h)));
+      if (to !== d.from) { DB.moveInPlaylist(S.playlistId, d.from, to); renderPlaylist(); toast('اتحركت'); }
+    }
+    v.addEventListener('pointerup', end);
+    v.addEventListener('pointercancel', end);
+  }
+
   /* ---------------- navigation ---------------- */
   function go(view) {
     S.view = view;
@@ -750,6 +895,9 @@
     $('#view').addEventListener('click', function (e) {
       var el = e.target.closest('button, [data-play], [data-pl], [data-tab], [data-go], [data-q], [data-artist], [data-album]');
       if (!el) return;
+      if (el.dataset.newpl) { openEdit('اسم البلاي ليست', '', 'create', null); return; }
+      if (el.dataset.menu) { rowMenu(el.dataset.menu, el.dataset.plctx || null); return; }
+      if (el.dataset.plMenu) { playlistMenu(); return; }
       if (el.dataset.play) {
         var id = el.dataset.play;
         var scope = el.closest('.rows') || el.closest('.grid') || $('#view');
@@ -786,6 +934,39 @@
       if (e.target.closest('#barNext')) { step(1); return; }
       openPlayer();
     });
+    $('#menuClose').addEventListener('click', closeMenu);
+    $('#menu').addEventListener('click', function (e) {
+      if (e.target === $('#menu')) { closeMenu(); return; }
+      var b = e.target.closest('[data-act]');
+      if (!b) return;
+      var it = menuItems[parseInt(b.dataset.act, 10)];
+      if (!it) return;
+      closeMenu();
+      it.run();
+    });
+    $('#editClose').addEventListener('click', closeEdit);
+    $('#edit').addEventListener('click', function (e) { if (e.target === $('#edit')) closeEdit(); });
+    $('#editSave').addEventListener('click', function () {
+      var name = $('#editInput').value.trim();
+      if (!name || !editMode) { closeEdit(); return; }
+      if (editMode.mode === 'create' || editMode.mode === 'create-add') {
+        var mode = editMode.mode;
+        var tid = mode === 'create-add' ? menuTrack : null;
+        var p = DB.createPlaylist(name);
+        closeEdit();
+        if (tid) { DB.addToPlaylist(p.id, tid); toast('اتعملت ' + p.name + ' واتضافت الأغنية'); }
+        else toast('اتعملت ' + p.name);
+        S.playlistId = p.id;
+        go('playlist');
+      } else if (editMode.mode === 'rename') {
+        DB.renamePlaylist(editMode.plId, name);
+        closeEdit();
+        renderPlaylist();
+        toast('الاسم اتغير');
+      }
+    });
+    $('#editInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#editSave').click(); });
+    bindDrag();
     $('#pClose').addEventListener('click', closePlayer);
     $('#pPlay').addEventListener('click', togglePlay);
     $('#pNext').addEventListener('click', function () { step(1); });

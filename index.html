@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=62">
+<link rel="stylesheet" href="styles.css?v=63">
 </head>
 <body>
 
@@ -142,10 +142,31 @@
   </div>
 </div>
 
+<div id="menu" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3 id="menuTitle">خيارات</h3>
+      <button id="menuClose" class="iconbtn small" aria-label="قفل">✕</button>
+    </div>
+    <div id="menuBody"></div>
+  </div>
+</div>
+
+<div id="edit" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3 id="editTitle">اسم البلاي ليست</h3>
+      <button id="editClose" class="iconbtn small" aria-label="قفل">✕</button>
+    </div>
+    <input id="editInput" class="field" type="text" autocomplete="off" placeholder="اسم البلاي ليست">
+    <button id="editSave" class="btn primary">حفظ</button>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=62"></script>
-<script src="data.js?v=62"></script>
-<script src="app.js?v=62"></script>
+<script src="files.js?v=63"></script>
+<script src="data.js?v=63"></script>
+<script src="app.js?v=63"></script>
 </body>
 </html>
