@@ -1097,6 +1097,10 @@
       if (el.dataset.menu) { rowMenu(el.dataset.menu, el.dataset.plctx || null); return; }
       if (el.dataset.plMenu) { playlistMenu(); return; }
       if (el.dataset.play) {
+        if (S.view === 'search' && S.query && S.query.trim().length > 1) {
+          clearTimeout(recTimer);
+          commitSearch(S.query);
+        }
         var id = el.dataset.play;
         var scope = el.closest('.rows') || el.closest('.grid') || $('#view');
         var list = $$('[data-play]', scope).map(function (b) { return b.dataset.play; });
@@ -1113,7 +1117,13 @@
         if (g.indexOf('all:') === 0) { S.allKind = g.slice(4); go('all'); return; }
         go(g); return;
       }
-      if (el.dataset.q !== undefined) { $('#q').value = el.dataset.q; doSearch(el.dataset.q); return; }
+      if (el.dataset.q !== undefined) {
+        $('#q').value = el.dataset.q;
+        doSearch(el.dataset.q);
+        clearTimeout(recTimer);
+        commitSearch(el.dataset.q);
+        return;
+      }
       if (el.dataset.clearRecents) { localStorage.removeItem('mb_searches'); renderSearch(); return; }
       if (el.dataset.delq) {
         try {
@@ -1228,7 +1238,13 @@
       qTimer = setTimeout(function () { doSearch(v); }, 350);
     });
     $('#q').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { clearTimeout(qTimer); doSearch(this.value); this.blur(); }
+      if (e.key === 'Enter') {
+        clearTimeout(qTimer);
+        doSearch(this.value);
+        clearTimeout(recTimer);
+        commitSearch(this.value);
+        this.blur();
+      }
     });
     $('#qclear').addEventListener('click', function () { $('#q').value = ''; doSearch(''); });
 
@@ -1273,6 +1289,38 @@
     });
   }
 
+  var recTimer = null;
+  function loadRecents() {
+    try { return JSON.parse(localStorage.getItem('mb_searches') || '[]') || []; } catch (e) { return []; }
+  }
+  function saveRecents(list) {
+    try { localStorage.setItem('mb_searches', JSON.stringify(list.slice(0, 10))); } catch (e) {}
+  }
+  function pruneRecents(list) {
+    // drop any entry that is just a prefix of a longer one
+    return list.filter(function (x, i) {
+      var lx = String(x).toLowerCase();
+      return !list.some(function (y, j) {
+        var ly = String(y).toLowerCase();
+        return j !== i && ly.length > lx.length && ly.indexOf(lx) === 0;
+      });
+    });
+  }
+  function commitSearch(q) {
+    q = String(q || '').trim();
+    if (q.length < 2) return;
+    var lq = q.toLowerCase();
+    var list = pruneRecents(loadRecents());
+    // a longer entry already covers this prefix: don't add a fragment
+    if (list.some(function (x) { return String(x).toLowerCase().indexOf(lq) === 0; })) {
+      saveRecents(list);
+      return;
+    }
+    list = list.filter(function (x) { return String(x).toLowerCase() !== lq; });
+    list.unshift(q);
+    saveRecents(pruneRecents(list));
+  }
+
   function doSearch(q) {
     S.query = q;
     S.remote = [];
@@ -1283,11 +1331,9 @@
     var local = DB.find(q);
     if (local.tracks.length < 6) remoteSearch(q.trim());
     else S.searching = false;
-    try {
-      var rec = JSON.parse(localStorage.getItem('mb_searches') || '[]');
-      rec = [q.trim()].concat(rec.filter(function (x) { return x !== q.trim(); })).slice(0, 10);
-      localStorage.setItem('mb_searches', JSON.stringify(rec));
-    } catch (e) {}
+    clearTimeout(recTimer);
+    var pending = q.trim();
+    recTimer = setTimeout(function () { commitSearch(pending); }, 1400);
   }
 
   /* ---------------- import ---------------- */
@@ -1432,6 +1478,7 @@
   /* ---------------- boot ---------------- */
   function boot() {
     DB.load();
+    saveRecents(pruneRecents(loadRecents()));
     var savedTheme = 'night', savedExtras = '0';
     try { savedTheme = localStorage.getItem('mb_theme') || 'night'; savedExtras = localStorage.getItem('mb_extras') || '0'; } catch (e) {}
     applyTheme(savedTheme, false);
