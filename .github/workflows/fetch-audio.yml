@@ -15,30 +15,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: install
-        run: |
-          pip install -U yt-dlp
-          node --version || true
       - name: probe
         run: |
-          echo "=== version ==="; yt-dlp --version
-          echo "=== ip ==="; curl -s -m 10 https://api.ipify.org || true; echo
-          mkdir -p out
-          for q in "Sugar Maroon 5" "Pompeii Bastille" "Stressed Out twenty one pilots"; do
-            echo "=== $q ==="
-            yt-dlp --js-runtimes node --no-playlist --no-progress --print "%(title)s|%(duration)s|%(id)s" "ytsearch1:$q" 2>&1 | tail -3 || true
-            yt-dlp --js-runtimes node --no-playlist --no-progress -x --audio-format mp3 --audio-quality 7 -o "out/%(title).60s.%(ext)s" "ytsearch1:$q" 2>&1 | tail -3 || true
-          done
-          ls -la out || true
-      - name: upload
-        env:
-          GH_TOKEN: ${{ github.token }}
+          {
+            echo "date: $(date -u)"
+            echo "ip: $(curl -s -m 10 https://api.ipify.org)"
+            pip install -U yt-dlp >/dev/null 2>&1
+            echo "ytdlp: $(yt-dlp --version)"
+            mkdir -p out
+            for q in "Sugar Maroon 5" "Pompeii Bastille" "Stressed Out twenty one pilots"; do
+              echo "=== $q"
+              yt-dlp --js-runtimes node --no-playlist --no-progress --print "%(title)s|%(duration)s|%(id)s" "ytsearch1:$q" 2>&1 | tail -4
+              yt-dlp --js-runtimes node --no-playlist --no-progress -x --audio-format mp3 --audio-quality 7 -o "out/%(title).60s.%(ext)s" "ytsearch1:$q" 2>&1 | tail -4
+            done
+            echo "--- files:"; ls -la out || true
+            n=$(ls out/*.mp3 2>/dev/null | wc -l)
+            echo "mp3_count: $n"
+            if [ "$n" -gt 0 ]; then
+              tag="audio-test-$(date +%s)"
+              GH_TOKEN=${{ github.token }} gh release create "$tag" out/*.mp3 --title "audio test batch" --notes "yt-dlp from runner" && echo "release: $tag"
+            fi
+          } > ci-report.txt 2>&1
+          cat ci-report.txt
+      - name: commit report
         run: |
-          ls -la out || true
-          n=$(ls out/*.mp3 2>/dev/null | wc -l)
-          echo "files: $n"
-          if [ "$n" -gt 0 ]; then
-            tag="audio-test-$(date +%s)"
-            gh release create "$tag" out/*.mp3 --title "audio test batch" --notes "automated yt-dlp test from GitHub runner"
-            echo "released $tag"
-          fi
+          git config user.email a@b; git config user.name ci
+          git add ci-report.txt
+          git commit -m "ci report" || true
+          git push || true
