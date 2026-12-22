@@ -84,7 +84,8 @@
     if (D.tracks[id].album && !D.albums[norm(D.tracks[id].album)]) {
       D.albums[norm(D.tracks[id].album)] = {
         id: norm(D.tracks[id].album), name: D.tracks[id].album,
-        artist: D.tracks[id].artist, cover: D.tracks[id].cover, year: ''
+        artist: D.tracks[id].artist, cover: D.tracks[id].cover, year: '',
+        single: D.tracks[id].altype === 'single'
       };
     }
     return D.tracks[id];

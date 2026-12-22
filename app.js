@@ -624,10 +624,15 @@
         T('<span class="th-a">تصدير بياناتك — بيقرا في المتصفح بس</span></span></button></div>');
     } else if (S.tab === 'albums') {
       var al = DB.albums();
-      html += al.length ? '<div class="rows">' + al.map(function (a) {
+      var alFull = al.filter(function (x) { return !x.single; });
+      var alSingles = al.filter(function (x) { return x.single; });
+      var albRow = function (a) {
         return '<button class="trow" data-album="' + esc(a.id) + '">' + cover(a) +
           '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span><span class="th-a">' + esc(a.artist || '') + '</span></span></button>';
-      }).join('') + '</div>' : emptyState(T('مفيش ألبومات لسه'), T('الألبومات بتظهر لوحدها لما تستورد بياناتك أو تضيف ملفات صوت.'), T('دوّر على أغنية'), 'search');
+      };
+      html += alFull.length ? T('<div class="sec-head"><h3>ألبومات</h3></div>') + '<div class="rows">' + alFull.map(albRow).join('') + '</div>' : '';
+      html += alSingles.length ? T('<div class="sec-head"><h3>سينجلز</h3></div>') + '<div class="rows">' + alSingles.map(albRow).join('') + '</div>' : '';
+      if (!al.length) html += emptyState(T('مفيش ألبومات لسه'), T('الألبومات بتظهر لوحدها لما تستورد بياناتك أو تضيف ملفات صوت.'), T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'taste') {
       html += '<div id="tasteWrap">' + skeletonRows(4) + '</div>';
     } else if (S.tab === 'history') {
