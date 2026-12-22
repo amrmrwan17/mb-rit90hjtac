@@ -8,11 +8,11 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var S = {
-    view: 'home', tab: 'liked', query: '', results: null, searching: false,
+    view: 'home', tab: 'liked', query: '', results: null,
     playlistId: null, artistId: null, albumId: null, allKind: 'recent',
     queue: [], qi: -1, current: null, playing: false,
     shuffle: false, repeat: 'off', theme: 'night', extras: false,
-    remote: [], recents: []
+    recents: []
   };
 
   /* ---------------- utils ---------------- */
@@ -407,58 +407,8 @@
     var v = $('#viz'); if (v && !S.extras) v.hidden = true;
   }
 
-  /* ---------------- remote search (fallback catalogue) ---------------- */
-  function fetchJSON(u, ms) {
-    var c = ('AbortController' in window) ? new AbortController() : null;
-    var t = setTimeout(function () { if (c) c.abort(); }, ms || 9000);
-    return fetch(u, c ? { signal: c.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw 0; return r.json(); })
-      .catch(function (e) { clearTimeout(t); throw e; });
-  }
-  function audiusSearch(q) {
-    return fetchJSON('https://api.audius.co/v1/tracks/search?query=' + encodeURIComponent(q) + '&limit=20&app_name=MRWANAI', 8000)
-      .then(function (d) {
-        return (d.data || []).filter(function (t) { return t && t.is_streamable !== false; }).map(function (t) {
-          return {
-            id: 'a:' + t.id, title: t.title || '', artist: (t.user && t.user.name) || '',
-            album: '', duration: t.duration || 0,
-            cover: (t.artwork && (t.artwork['480x480'] || t.artwork['150x150'])) || '',
-            stream: 'https://api.audius.co/v1/tracks/' + t.id + '/stream?app_name=MRWANAI', src: 'audius'
-          };
-        });
-      });
-  }
-  function archiveSearch(q) {
-    var s = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q + ' AND mediatype:audio') +
-      '&fl[]=identifier&fl[]=title&fl[]=creator&rows=5&page=1&output=json&sort[]=downloads desc';
-    return fetchJSON(s, 9000).then(function (d) {
-      var docs = (d.response && d.response.docs) || [];
-      return Promise.all(docs.slice(0, 4).map(function (doc) {
-        return fetchJSON('https://archive.org/metadata/' + encodeURIComponent(doc.identifier), 9000)
-          .then(function (m) {
-            var files = (m.files || []).filter(function (f) { return /\.mp3$/i.test(f.name || '') && f.size; });
-            if (!files.length) return null;
-            var f = files[0];
-            return {
-              id: 'ar:' + doc.identifier, title: doc.title || f.name, artist: (doc.creator && String(doc.creator)) || '',
-              album: '', duration: parseFloat(f.length) || 0,
-              cover: 'https://archive.org/services/img/' + doc.identifier,
-              stream: 'https://archive.org/download/' + doc.identifier + '/' + encodeURIComponent(f.name), src: 'archive'
-            };
-          }).catch(function () { return null; });
-      }));
-    }).then(function (arr) { return arr.filter(Boolean); });
-  }
-  function remoteSearch(q) {
-    var t = setTimeout(function () { if (S.searching) { S.searching = false; renderSearch(); } }, 12000);
-    Promise.all([audiusSearch(q).catch(function () { return []; }), archiveSearch(q).catch(function () { return []; })])
-      .then(function (res) {
-        clearTimeout(t);
-        var out = res[0].concat(res[1] || []);
-        S.remote = out;
-        S.searching = false;
-        renderSearch();
-      });
-  }
+  /* Search is local-only by design: the library is the catalogue.
+     No external catalogue, no network search, no third-party stream urls. */
 
   /* ---------------- views ---------------- */
   function skeletonRows(n) {
@@ -520,7 +470,7 @@
     var html = '<h1 class="greet">' + (new Date().getHours() < 12 ? T('صباح الخير') : T('مساء الخير')) + '</h1>';
     if (!stats.tracks) {
       html += T('<div class="empty-state"><p class="es-t">مكتبتك فاضية</p>') +
-        T('<p class="es-s">استورد بياناتك من Spotify، أو دوّر على أي أغنية من فوق.</p>') +
+        T('<p class="es-s">استورد بياناتك من Spotify أو ضيف ملفات صوت، وكل حاجة هتتجمع هنا.</p>') +
         T('<button class="btn primary" data-go="import">استيراد بياناتي</button></div>');
     } else {
       html += '<div class="grid"><button class="tile" data-go="liked">' +
@@ -575,13 +525,8 @@
       return;
     }
     var local = DB.find(q);
-    var remote = S.remote || [];
-    if (!local.tracks.length && !remote.length && S.searching) {
-      html = T('<h1 class="greet">نتايج «') + esc(q) + '»</h1>' + skeletonRows(6);
-      $('#view').innerHTML = html; setActiveTab('search'); updateBack(); return;
-    }
     html = T('<h1 class="greet">نتايج «') + esc(q) + '»</h1>';
-    var tracks = local.tracks.concat(remote);
+    var tracks = local.tracks;
     if (tracks.length) {
       html += T('<div class="sec-head"><h3>أغاني</h3></div><div class="rows">') +
         tracks.slice(0, 40).map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
@@ -609,8 +554,9 @@
     }
     if (!tracks.length && !local.artists.length && !local.playlists.length) {
       html += T('<div class="empty-state"><p class="es-t">مفيش نتايج لـ«') + esc(q) + '»</p>' +
-        T('<p class="es-s">جرّب اسم تاني، أو دوّر بالإنجليزي.</p>') +
-        T('<button class="btn primary" data-qclear="1">امسح البحث</button></div>');
+        T('<p class="es-s">البحث بيدوّر في مكتبتك بس: أغانيك، قوايمك، فنانينك وألبوماتك.</p>') +
+        T('<button class="btn primary" data-qclear="1">امسح البحث</button>' +
+          '<button class="btn" data-go="import">استورد من Spotify</button></div>');
     }
     $('#view').innerHTML = html;
     setActiveTab('search');
@@ -848,7 +794,7 @@
   }
 
   function rowMenu(trackId, plCtx) {
-    var t = DB.D.tracks[trackId] || (S.remote || []).filter(function (r) { return r.id === trackId; })[0];
+    var t = DB.D.tracks[trackId];
     menuTrack = trackId;
     menuPl = plCtx || null;
     var items = [{
@@ -900,7 +846,7 @@
 
   var suppressUntil = 0;
   function addToQueue(id) {
-    var t = DB.D.tracks[id] || (S.remote || []).filter(function (r) { return r.id === id; })[0];
+    var t = DB.D.tracks[id];
     if (!t) return;
     if (!S.queue.length) { toast(T('مفيش حاجة شغالة دلوقتي')); return; }
     if (S.queue.some(function (x) { return x.id === t.id; })) { toast('«' + t.title + T('» موجودة في الكيو')); return; }
@@ -1103,7 +1049,7 @@
         var id = el.dataset.play;
         var scope = el.closest('.rows') || el.closest('.grid') || $('#view');
         var list = $$('[data-play]', scope).map(function (b) { return b.dataset.play; });
-        var tracks = list.map(function (x) { return DB.D.tracks[x] || S.remote.filter(function (r) { return r.id === x; })[0]; }).filter(Boolean);
+        var tracks = list.map(function (x) { return DB.D.tracks[x]; }).filter(Boolean);
         var idx = tracks.findIndex(function (t) { return t.id === id; });
         playList(tracks, Math.max(0, idx));
         return;
@@ -1339,14 +1285,9 @@
 
   function doSearch(q) {
     S.query = q;
-    S.remote = [];
-    if (!q || q.trim().length < 2) { S.searching = false; if (S.view !== 'search') go('search'); else renderSearch(); return; }
-    S.searching = true;
+    if (!q || q.trim().length < 2) { if (S.view !== 'search') go('search'); else renderSearch(); return; }
     if (S.view !== 'search') { S.view = 'search'; }
     renderSearch();
-    var local = DB.find(q);
-    if (local.tracks.length < 6) remoteSearch(q.trim());
-    else S.searching = false;
     clearTimeout(recTimer);
     var pending = q.trim();
     recTimer = setTimeout(function () { commitSearch(pending); }, 1400);

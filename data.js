@@ -57,8 +57,8 @@
       cover: t.cover || cur.cover || '',
       duration: t.duration || cur.duration || 0,
       file: t.file || cur.file || '',        // same-origin audio file (hosted)
-      stream: t.stream || cur.stream || '',  // external stream url
-      src: t.src || cur.src || '',           // local | hosted | audius | archive
+      stream: t.stream || cur.stream || '',  // same-origin url; never a third-party catalogue
+      src: t.src || cur.src || '',           // local | hosted (library only, no external streams)
       spotifyUri: t.spotifyUri || cur.spotifyUri || '',
       addedAt: cur.addedAt || Date.now()
     };

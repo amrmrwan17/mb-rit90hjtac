@@ -3,6 +3,9 @@
   'use strict';
   var EN = {
     "التراك مش متاح للتشغيل — محتاج ملف صوت": "This track can't play yet — it needs an audio file",
+    "<p class=\"es-s\">البحث بيدوّر في مكتبتك بس: أغانيك، قوايمك، فنانينك وألبوماتك.</p>": "<p class=\"es-s\">Search looks inside your library only: your songs, playlists, artists and albums.</p>",
+    "<button class=\"btn primary\" data-qclear=\"1\">امسح البحث</button><button class=\"btn\" data-go=\"import\">استورد من Spotify</button></div>": "<button class=\"btn primary\" data-qclear=\"1\">Clear search</button><button class=\"btn\" data-go=\"import\">Import from Spotify</button></div>",
+    "<p class=\"es-s\">استورد بياناتك من Spotify أو ضيف ملفات صوت، وكل حاجة هتتجمع هنا.</p>": "<p class=\"es-s\">Import your Spotify data or add audio files, and everything collects here.</p>",
     "الملف الصوتي مش موجود على الجهاز": "That audio file isn't on this device anymore",
     "\" aria-label=\"اسحب\">≡</button>": "\" aria-label=\"Reorder\">≡</button>",
     " aria-label=\"خيارات\">⋯</button></div>": " aria-label=\"Options\">⋯</button></div>",
