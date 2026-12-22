@@ -1,0 +1,47 @@
+import json,urllib.request,subprocess,os
+os.makedirs('/content/out',exist_ok=True)
+J=json.load(urllib.request.urlopen('https://amrmrwan17.github.io/mb-rit90hjtac/next-batch.json'))
+def flen(p):
+    if not os.path.exists(p): return 0
+    r=subprocess.run(['ffprobe','-v','quiet','-show_entries','format=duration','-of','csv=p=0',p],capture_output=True,text=True)
+    try: return float(r.stdout.strip() or 0)
+    except: return 0
+def get(url,i):
+    mp3='/content/out/'+i+'.mp3'
+    try:
+        subprocess.run(['yt-dlp',url,'--no-playlist','-x','--audio-format','mp3','--audio-quality','160K','-o','/content/out/'+i+'.%(ext)s','--no-progress','--quiet','--no-warnings'],capture_output=True,timeout=150)
+    except Exception: pass
+    return mp3 if flen(mp3)>60 else None
+def try_yt(i,q,d):
+    f=get('ytsearch1:'+q,i)
+    if f and d and flen(f)/d<0.6:
+        os.remove(f); return None
+    return f
+def try_sc(i,q,d):
+    try:
+        r=subprocess.run(['yt-dlp','scsearch3:'+q,'--no-playlist','--skip-download','--print','%(duration)s|%(webpage_url)s'],capture_output=True,text=True,timeout=45)
+    except Exception: return None
+    best=None
+    for ln in r.stdout.strip().splitlines():
+        p=ln.split('|')
+        if len(p)!=2: continue
+        try: sd=float(p[0])
+        except Exception: continue
+        if d and (sd/d<0.88 or sd/d>1.15): continue
+        best=p[1]; break
+    return get(best,i) if best else None
+ok=0; srcs={}
+for item in J:
+    i,q=item[0],item[1]; d=item[2] if len(item)>2 else 0
+    f=None
+    try: f=try_yt(i,q,d)
+    except Exception: f=None
+    if f: srcs[i]='yt'; ok+=1
+    else:
+        try: f=try_sc(i,q,d)
+        except Exception: f=None
+        if f: srcs[i]='sc'; ok+=1
+    print('T',i,srcs.get(i,'-'),flush=True)
+print('GOT',ok,'of',len(J),flush=True)
+api.upload_folder(folder_path='/content/out',path_in_repo='audio',repo_id='amrmrwan17/mb-audio',repo_type='dataset')
+print('BATCHDONE',json.dumps(srcs),flush=True)
