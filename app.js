@@ -154,6 +154,7 @@
     if (!S.queue.length) return;
     if (window.Taste) Taste.end(d > 0 ? 'fwdbtn' : 'backbtn', audio.currentTime || 0);
     var i = S.qi + d;
+    if (i >= S.queue.length && d > 0 && S.autoq && S.repeat !== 'one') extendSync(8);
     if (i < 0) i = S.repeat === 'off' ? 0 : S.queue.length - 1;
     if (i >= S.queue.length) i = S.repeat === 'off' ? S.queue.length - 1 : 0;
     S.qi = i;
@@ -162,26 +163,92 @@
   function sameCurrent(t) {
     return !!(t && S.current && t.id === S.current.id && audio.src);
   }
+  /* ---------- keeping the queue alive ---------- */
+  function shuffleArr(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  /* Pick tracks to keep the queue going after a search / album / playlist runs
+     out. Order of preference: same artists -> same albums -> other tracks of
+     the playlists these came from -> anything playable. Works with zero
+     listening history, which is what a cold engine needs. */
+  function fillerPool(seeds, excl, n) {
+    var seen = {}, out = [];
+    (excl || []).forEach(function (id) { seen[id] = 1; });
+    var push = function (t) {
+      if (!t || seen[t.id] || out.length >= n) return;
+      if (!(t.file || t.stream)) return;
+      seen[t.id] = 1; out.push(t);
+    };
+    var all = DB.allTracks();
+    var arts = {}, albs = {};
+    seeds.forEach(function (t) { if (t && t.artist) arts[DB.norm(t.artist)] = 1; if (t && t.album) albs[DB.norm(t.album)] = 1; });
+    var seedIds = {};
+    seeds.forEach(function (t) { if (t) seedIds[t.id] = 1; });
+    shuffleArr(all.filter(function (t) { return t.artist && arts[DB.norm(t.artist)]; })).forEach(push);
+    if (out.length < n) shuffleArr(all.filter(function (t) { return t.album && albs[DB.norm(t.album)]; })).forEach(push);
+    if (out.length < n) {
+      var fromPls = [];
+      DB.playlists().forEach(function (p) {
+        var hit = (p.trackIds || []).some(function (id) { return seedIds[id]; });
+        if (!hit) return;
+        (p.trackIds || []).forEach(function (id) { var t = DB.D.tracks[id]; if (t) fromPls.push(t); });
+      });
+      shuffleArr(fromPls).forEach(push);
+    }
+    if (out.length < n) shuffleArr(all.filter(function (t) { return t.file || t.stream; })).forEach(push);
+    return out.slice(0, n);
+  }
+  /* build the queue as: 2 from what he picked, 1 suggestion, repeat, then all
+     suggestions. So the queue never dead-ends on a short list. */
+  function mixQueue(list) {
+    if (!list.length || !S.autoq) return list.slice();
+    var ids = list.map(function (t) { return t.id; });
+    var want = Math.max(4, Math.ceil(list.length / 2) + 4);
+    var pool = fillerPool(list.slice(0, 12), ids, want);
+    if (!pool.length) return list.slice();
+    var out = [], pi = 0;
+    for (var i = 0; i < list.length; i++) {
+      out.push(list[i]);
+      if ((i + 1) % 2 === 0 && pi < pool.length && i < list.length - 1) out.push(pool[pi++]);
+    }
+    while (pi < pool.length) out.push(pool[pi++]);
+    return out;
+  }
+  /* append n suggestions right now (no async, no engine needed) */
+  function extendSync(n) {
+    var excl = S.queue.map(function (x) { return x.id; });
+    var seeds = S.queue.slice(-5).map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean);
+    var pool = fillerPool(seeds, excl, n);
+    pool.forEach(function (t) { S.queue.push(miniTrack(t)); });
+    saveState();
+    if (!$('#player').hidden) renderPlayer();
+    return pool.length;
+  }
   function autoExtend() {
     var excl = S.queue.map(function (x) { return x.id; });
-    Taste.pickNext(excl, 3).then(function (ids) {
+    var done = function (added) { saveState(); if (!$('#player').hidden) renderPlayer(); if (added) step(1); };
+    var warm = window.Taste && Taste.confidence() !== 'cold';
+    if (!warm) { done(extendSync(8)); return; }
+    Taste.pickNext(excl, 6).then(function (ids) {
       var added = 0;
       ids.forEach(function (id) {
         var t = DB.D.tracks[id];
-        if (!t || excl.indexOf(id) > -1) return;
-        S.queue.push(miniTrack(t)); added++;
+        if (!t || excl.indexOf(id) > -1 || !(t.file || t.stream)) return;
+        S.queue.push(miniTrack(t)); excl.push(id); added++;
       });
-      saveState();
-      if (!$('#player').hidden) renderPlayer();
-      if (added) step(1);
-    });
+      if (added < 3) added += extendSync(6 - added);
+      done(added);
+    }).catch(function () { done(extendSync(8)); });
   }
 
   function playList(list, startIndex) {
     if (!list.length) return;
     var t = list[startIndex || 0];
     if (sameCurrent(t)) { openPlayer(); renderBar(); return; }   // already playing: never reload
-    setQueue(list, startIndex || 0);
+    var mixed = mixQueue(list);
+    var at = mixed.indexOf(t);
+    setQueue(mixed, at > -1 ? at : 0);
     loadTrack(S.queue[S.qi], true);
     openPlayer();
   }
@@ -1712,7 +1779,7 @@
       if (window.Taste) Taste.end('trackdone', audio.duration || 0);
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
       var atEnd = S.qi >= S.queue.length - 1;
-      if (atEnd && S.repeat === 'off' && S.autoq && window.Taste) {
+      if (atEnd && S.repeat === 'off' && S.autoq) {
         autoExtend();
         return;
       }
