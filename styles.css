@@ -261,8 +261,8 @@ body{background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-s
 .chip{min-height:44px}
 .rmenu,.drag{width:44px;height:44px}
 .chipwrap{position:relative;display:inline-flex;align-items:center}
-.chipwrap .chip{padding-inline-start:32px}
-.chipx{position:absolute;inset-inline-start:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;
+.chipwrap .chip{padding-inline-end:32px}
+.chipx{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;
   border:0;border-radius:50%;background:var(--surface);color:var(--mu);font-size:11px;display:grid;place-items:center}
 .chipx:active{background:var(--tx);color:var(--bg)}
 .tmain{transition:transform .12s ease}
