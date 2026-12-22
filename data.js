@@ -210,7 +210,8 @@
         var r = addTrack(t); return r ? r.id : null;
       }).filter(Boolean);
       var before = D.playlists[p.id || ('p:' + norm(p.name))];
-      var pl = addPlaylist({ id: p.id, name: p.name, desc: p.desc, cover: p.cover, trackIds: ids });
+      var pl = addPlaylist({ id: p.id, name: p.name, desc: p.desc, cover: p.cover, trackIds: ids,
+        source: p.source, externalId: p.externalId, spotifyMade: p.spotifyMade });
       if (pl && !before) added.playlists++;
     });
     if (payload.plays && payload.plays.length) {
