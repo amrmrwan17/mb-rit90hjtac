@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=71">
+<link rel="stylesheet" href="styles.css?v=72">
 </head>
 <body>
 
@@ -36,18 +36,18 @@
 
   <header class="top">
     <div class="brand-wrap">
-      <button id="backBtn" hidden aria-label="رجوع"><svg class="ic"><use href="#i-back"/></svg></button>
+      <button id="backBtn" hidden aria-label="رجوع" data-en-al="Back"><svg class="ic"><use href="#i-back"/></svg></button>
       <div class="brand">MRWAN<b>.AI</b></div>
     </div>
     <div class="top-actions">
-      <button id="thBtn" class="ghost-btn" aria-label="الثيم"><svg class="ic"><use href="#i-palette"/></svg></button>
+      <button id="thBtn" class="ghost-btn" aria-label="الثيم" data-en-al="Theme"><svg class="ic"><use href="#i-palette"/></svg></button>
     </div>
   </header>
 
   <div class="feeling">
     <svg class="ic"><use href="#i-search"/></svg>
-    <input id="q" type="text" placeholder="أغنية، فنان، أو إحساس…" autocomplete="off" enterkeyhint="search">
-    <button id="qclear" class="ghost-btn" aria-label="مسح"><svg class="ic"><use href="#i-close"/></svg></button>
+    <input id="q" type="text" placeholder="أغنية، فنان، أو إحساس…" data-en-ph="Song, artist, or a mood…" autocomplete="off" enterkeyhint="search">
+    <button id="qclear" class="ghost-btn" aria-label="مسح" data-en-al="Clear"><svg class="ic"><use href="#i-close"/></svg></button>
   </div>
 
   <main id="view" class="view"></main>
@@ -55,30 +55,30 @@
   <footer id="dock" class="dock">
     <div class="seekrow">
       <span id="tCur">0:00</span>
-      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم">
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم" data-en-al="Seek">
       <span id="tDur">0:00</span>
     </div>
     <div id="bar" class="bar">
       <span id="barArt" class="bar-art"></span>
       <span class="bar-text">
-        <span id="barTitle" class="bar-t">اختار أغنية</span>
+        <span id="barTitle" class="bar-t" data-en="Choose a song">اختار أغنية</span>
         <span id="barSub" class="bar-s"></span>
       </span>
-      <button id="barPlay" class="playbtn" aria-label="تشغيل"><svg class="ic"><use href="#i-play"/></svg></button>
-      <button id="barNext" class="iconbtn" aria-label="التالي"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button id="barPlay" class="playbtn" aria-label="تشغيل" data-en-al="Play"><svg class="ic"><use href="#i-play"/></svg></button>
+      <button id="barNext" class="iconbtn" aria-label="التالي" data-en-al="Next"><svg class="ic"><use href="#i-next"/></svg></button>
     </div>
     <nav class="tabs">
-      <button class="tab on" data-tab="home"><svg class="ic"><use href="#i-home"/></svg><span>الرئيسية</span></button>
-      <button class="tab" data-tab="search"><svg class="ic"><use href="#i-search"/></svg><span>بحث</span></button>
-      <button class="tab" data-tab="library"><svg class="ic"><use href="#i-lib"/></svg><span>مكتبتي</span></button>
+      <button class="tab on" data-tab="home"><svg class="ic"><use href="#i-home"/></svg><span data-en="Home">الرئيسية</span></button>
+      <button class="tab" data-tab="search"><svg class="ic"><use href="#i-search"/></svg><span data-en="Search">بحث</span></button>
+      <button class="tab" data-tab="library"><svg class="ic"><use href="#i-lib"/></svg><span data-en="Your library">مكتبتي</span></button>
     </nav>
   </footer>
 
   <section id="player" class="player" hidden>
     <div class="p-top">
-      <button id="pClose" class="iconbtn" aria-label="قفل"><svg class="ic" style="transform:rotate(180deg)"><use href="#i-chev"/></svg></button>
-      <span class="p-kind">بيتشغّل دلوقتي</span>
-      <button id="pLike" class="iconbtn" aria-label="إعجاب"><svg class="ic"><use href="#i-heart"/></svg></button>
+      <button id="pClose" class="iconbtn" aria-label="قفل" data-en-al="Close"><svg class="ic" style="transform:rotate(180deg)"><use href="#i-chev"/></svg></button>
+      <span class="p-kind" data-en="NOW PLAYING">بيتشغّل دلوقتي</span>
+      <button id="pLike" class="iconbtn" aria-label="إعجاب" data-en-al="Like"><svg class="ic"><use href="#i-heart"/></svg></button>
     </div>
     <div id="pArt" class="p-art"></div>
     <div class="p-info">
@@ -95,13 +95,13 @@
       <div class="p-times"><span id="pCur">0:00</span><span id="pDur">0:00</span></div>
     </div>
     <div class="p-controls">
-      <button id="pShuffle" class="iconbtn" aria-label="عشوائي"><svg class="ic"><use href="#i-shuffle"/></svg></button>
-      <button id="pPrev" class="iconbtn" aria-label="السابق"><svg class="ic"><use href="#i-prev"/></svg></button>
-      <button id="pPlay" class="playbtn big" aria-label="تشغيل"><svg class="ic"><use href="#i-play"/></svg></button>
-      <button id="pNext" class="iconbtn" aria-label="التالي"><svg class="ic"><use href="#i-next"/></svg></button>
-      <button id="pRepeat" class="iconbtn" aria-label="تكرار"><svg class="ic"><use href="#i-repeat"/></svg></button>
+      <button id="pShuffle" class="iconbtn" aria-label="عشوائي" data-en-al="Shuffle"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+      <button id="pPrev" class="iconbtn" aria-label="السابق" data-en-al="Previous"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <button id="pPlay" class="playbtn big" aria-label="تشغيل" data-en-al="Play"><svg class="ic"><use href="#i-play"/></svg></button>
+      <button id="pNext" class="iconbtn" aria-label="التالي" data-en-al="Next"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button id="pRepeat" class="iconbtn" aria-label="تكرار" data-en-al="Repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
     </div>
-    <div class="queue-head">بعد كده</div>
+    <div class="queue-head" data-en="Next up">بعد كده</div>
     <div id="queue" class="queue"></div>
   </section>
 </div>
@@ -109,38 +109,45 @@
 <div id="set" class="sheet" hidden>
   <div class="sheet-panel">
     <div class="sheet-head">
-      <h3>الثيم</h3>
-      <button id="setClose" class="iconbtn small" aria-label="قفل"><svg class="ic"><use href="#i-close"/></svg></button>
+      <h3 data-en="Theme">الثيم</h3>
+      <button id="setClose" class="iconbtn small" aria-label="قفل" data-en-al="Close"><svg class="ic"><use href="#i-close"/></svg></button>
     </div>
     <div class="themes">
-      <button class="th" data-th="night" aria-pressed="true"><span class="dot" style="background:linear-gradient(135deg,#3dff9a,#6b4cff)"></span>ليلي</button>
-      <button class="th" data-th="terminal" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#3dff9a,#0b1a12)"></span>طرفية</button>
-      <button class="th" data-th="paper" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#f3f1ea,#c9c5b8)"></span>ورق</button>
-      <button class="th" data-th="amber" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#ffb703,#7a3b00)"></span>عنبري</button>
-      <button class="th" data-th="mono" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#fff,#000)"></span>أبيض وأسود</button>
+      <button class="th" data-th="night" aria-pressed="true"><span class="dot" style="background:linear-gradient(135deg,#3dff9a,#6b4cff)"></span><span class="th-l" data-en="Night">ليلي</span></button>
+      <button class="th" data-th="terminal" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#3dff9a,#0b1a12)"></span><span class="th-l" data-en="Terminal">طرفية</span></button>
+      <button class="th" data-th="paper" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#f3f1ea,#c9c5b8)"></span><span class="th-l" data-en="Paper">ورق</span></button>
+      <button class="th" data-th="amber" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#ffb703,#7a3b00)"></span><span class="th-l" data-en="Amber">عنبري</span></button>
+      <button class="th" data-th="mono" aria-pressed="false"><span class="dot" style="background:linear-gradient(135deg,#fff,#000)"></span><span class="th-l" data-en="Mono">أبيض وأسود</span></button>
+    </div>
+    <div class="langrow">
+      <span class="lang-lbl" data-en="Language">اللغة</span>
+      <span class="langsw">
+        <button class="lang-b" data-lang="en" aria-pressed="true">EN</button>
+        <button class="lang-b" data-lang="ar" aria-pressed="false">AR</button>
+      </span>
     </div>
     <button id="exTg" class="tg" aria-pressed="false">
-      <span class="r-main"><span class="r-title">كلمات وموجات</span><span class="r-sub">تظهر في شاشة التشغيل</span></span>
+      <span class="r-main"><span class="r-title" data-en="Lyrics &amp; visualiser">كلمات وموجات</span><span class="r-sub" data-en="Shown on the now-playing screen">تظهر في شاشة التشغيل</span></span>
       <span class="sw"></span>
     </button>
-    <p class="sheet-hint">اختيارك بيتحفظ تلقائي</p>
+    <p class="sheet-hint" data-en="Your choice is saved automatically">اختيارك بيتحفظ تلقائي</p>
   </div>
 </div>
 
 <div id="importBox" class="sheet" hidden>
   <div class="sheet-panel">
     <div class="sheet-head">
-      <h3>استيراد بياناتي</h3>
+      <h3 data-en="Import my data">استيراد بياناتي</h3>
       <button id="importClose" class="iconbtn small" aria-label="قفل"><svg class="ic"><use href="#i-close"/></svg></button>
     </div>
-    <p class="sheet-hint">اختار ملفات التصدير من Spotify (YourLibrary.json، Playlist1.json، StreamingHistory*.json). الملفات بتتقري في المتصفح بس — مفيش أي حاجة بتترفع.</p>
-    <label class="btn primary file-btn">اختار الملفات<input id="importFile" type="file" multiple accept=".json,application/json"></label>
+    <p class="sheet-hint" data-en="Pick the JSON files from your Spotify export (YourLibrary.json, Playlist1.json, StreamingHistory*.json). They are read in the browser only — nothing is uploaded.">اختار ملفات التصدير من Spotify (YourLibrary.json، Playlist1.json، StreamingHistory*.json). الملفات بتتقري في المتصفح بس — مفيش أي حاجة بتترفع.</p>
+    <label class="btn primary file-btn"><span data-en="Choose files">اختار الملفات</span><input id="importFile" type="file" multiple accept=".json,application/json"></label>
     <div class="prog"><span id="importBar"></span></div>
     <p id="importStatus" class="sheet-hint"></p>
     <p id="importStats" class="sheet-hint"></p>
     <div class="divider"></div>
-    <p class="sheet-hint">أو ضيف ملفات صوت من جهازك (MP3 / M4A / WAV). بتتخزن في المتصفح على تليفونك بس، ومفيش أي رفع.</p>
-    <label class="btn ghost file-btn">أضف ملفات صوت<input id="audioFile" type="file" multiple accept="audio/*"></label>
+    <p class="sheet-hint" data-en="Or add audio files from this device (MP3 / M4A / WAV). They stay in this browser, nothing is uploaded.">أو ضيف ملفات صوت من جهازك (MP3 / M4A / WAV). بتتخزن في المتصفح على تليفونك بس، ومفيش أي رفع.</p>
+    <label class="btn ghost file-btn"><span data-en="Add audio files">أضف ملفات صوت</span><input id="audioFile" type="file" multiple accept="audio/*"></label>
     <p id="audioStatus" class="sheet-hint"></p>
     <p id="audioStats" class="sheet-hint"></p>
   </div>
@@ -149,7 +156,7 @@
 <div id="menu" class="sheet" hidden>
   <div class="sheet-panel">
     <div class="sheet-head">
-      <h3 id="menuTitle">خيارات</h3>
+      <h3 id="menuTitle" data-en="Options">خيارات</h3>
       <button id="menuClose" class="iconbtn small" aria-label="قفل">✕</button>
     </div>
     <div id="menuBody"></div>
@@ -159,18 +166,19 @@
 <div id="edit" class="sheet" hidden>
   <div class="sheet-panel">
     <div class="sheet-head">
-      <h3 id="editTitle">اسم البلاي ليست</h3>
+      <h3 id="editTitle" data-en="Playlist name">اسم البلاي ليست</h3>
       <button id="editClose" class="iconbtn small" aria-label="قفل">✕</button>
     </div>
-    <input id="editInput" class="field" type="text" autocomplete="off" placeholder="اسم البلاي ليست">
-    <button id="editSave" class="btn primary">حفظ</button>
+    <input id="editInput" class="field" type="text" autocomplete="off" placeholder="اسم البلاي ليست" data-en-ph="Playlist name">
+    <button id="editSave" class="btn primary" data-en="Save">حفظ</button>
   </div>
 </div>
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=71"></script>
-<script src="data.js?v=71"></script>
-<script src="app.js?v=71"></script>
+<script src="files.js?v=72"></script>
+<script src="i18n.js?v=72"></script>
+<script src="data.js?v=72"></script>
+<script src="app.js?v=72"></script>
 </body>
 </html>
