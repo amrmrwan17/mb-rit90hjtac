@@ -2081,6 +2081,18 @@
       .then(function (d) {
         if (!d || !d.tracks || !d.tracks.length) return;
         var added = DB.mergeImport({ tracks: d.tracks, playlists: d.playlists || [] });
+        /* refresh media fields on tracks this browser already stored, so a new
+           library.json (new cover hosts, new audio URLs) reaches old visitors */
+        var upd = 0;
+        (d.tracks || []).forEach(function (t) {
+          var cur = DB.D.tracks[t.id];
+          if (!cur) return;
+          var changed = false;
+          ['cover', 'cover64', 'file', 'stream', 'duration'].forEach(function (k) {
+            if (t[k] && cur[k] !== t[k]) { cur[k] = t[k]; changed = true; }
+          });
+          if (changed) upd++;
+        });
         DB.save(true);
         if (added.tracks || added.playlists) {
           if (S.view === 'home') renderHome();
