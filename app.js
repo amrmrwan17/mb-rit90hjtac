@@ -1590,7 +1590,7 @@
   function closeImport() { $('#importBox').hidden = true; }
   function runImport(files) {
     if (!files || !files.length) return;
-    if (!worker) worker = new Worker('import-worker.js');
+    if (!worker) worker = new Worker('import-worker.js?v=' + (window.__v || Date.now()));
     $('#importStatus').textContent = T('بقرا الملفات…');
     worker.onerror = function () {
       $('#importStatus').textContent = T('حصلت مشكلة وأنا بقرا الملفات. اتأكد إنها من تصدير Spotify (JSON) وجرب تاني.');
