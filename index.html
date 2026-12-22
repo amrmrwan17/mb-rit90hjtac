@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=78">
+<link rel="stylesheet" href="styles.css?v=79">
 </head>
 <body>
 
@@ -89,6 +89,8 @@
       <p class="ly-cur" id="lyCur"></p>
       <p class="ly-next" id="lyNext"></p>
     </div>
+    <button id="lyAdd" class="ly-add" hidden data-en="Add lyrics (.lrc)">أضف كلمات (.lrc)</button>
+    <input id="lrcFile" type="file" accept=".lrc,.txt,text/plain" hidden>
     <canvas id="viz" class="viz" hidden></canvas>
     <div class="p-seek">
       <input id="pSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم">
@@ -128,6 +130,10 @@
     </div>
     <button id="exTg" class="tg" aria-pressed="false">
       <span class="r-main"><span class="r-title" data-en="Lyrics &amp; visualiser">كلمات وموجات</span><span class="r-sub" data-en="Shown on the now-playing screen">تظهر في شاشة التشغيل</span></span>
+      <span class="sw"></span>
+    </button>
+    <button id="aqTg" class="tg" aria-pressed="true">
+      <span class="r-main"><span class="r-title" data-en="Auto-queue">كيو أوتوماتيك</span><span class="r-sub" data-en="Keeps the music going when the queue ends">يكمّل لوحده لما الكيو يخلص</span></span>
       <span class="sw"></span>
     </button>
     <p class="sheet-hint" data-en="Your choice is saved automatically">اختيارك بيتحفظ تلقائي</p>
@@ -176,9 +182,10 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=78"></script>
-<script src="i18n.js?v=78"></script>
-<script src="data.js?v=78"></script>
-<script src="app.js?v=78"></script>
+<script src="files.js?v=79"></script>
+<script src="i18n.js?v=79"></script>
+<script src="data.js?v=79"></script>
+<script src="taste.js?v=79"></script>
+<script src="app.js?v=79"></script>
 </body>
 </html>

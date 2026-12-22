@@ -11,7 +11,7 @@
     view: 'home', tab: 'liked', query: '', results: null,
     playlistId: null, artistId: null, albumId: null, allKind: 'recent',
     queue: [], qi: -1, current: null, playing: false,
-    shuffle: false, repeat: 'off', theme: 'night', extras: false,
+    shuffle: false, repeat: 'off', theme: 'night', extras: false, autoq: true,
     recents: []
   };
 
@@ -152,6 +152,7 @@
   }
   function step(d) {
     if (!S.queue.length) return;
+    if (window.Taste) Taste.end(d > 0 ? 'fwdbtn' : 'backbtn', audio.currentTime || 0);
     var i = S.qi + d;
     if (i < 0) i = S.repeat === 'off' ? 0 : S.queue.length - 1;
     if (i >= S.queue.length) i = S.repeat === 'off' ? S.queue.length - 1 : 0;
@@ -161,6 +162,21 @@
   function sameCurrent(t) {
     return !!(t && S.current && t.id === S.current.id && audio.src);
   }
+  function autoExtend() {
+    var excl = S.queue.map(function (x) { return x.id; });
+    Taste.pickNext(excl, 3).then(function (ids) {
+      var added = 0;
+      ids.forEach(function (id) {
+        var t = DB.D.tracks[id];
+        if (!t || excl.indexOf(id) > -1) return;
+        S.queue.push(miniTrack(t)); added++;
+      });
+      saveState();
+      if (!$('#player').hidden) renderPlayer();
+      if (added) step(1);
+    });
+  }
+
   function playList(list, startIndex) {
     if (!list.length) return;
     var t = list[startIndex || 0];
@@ -279,7 +295,7 @@
     }
     return out;
   }
-  function hideLyrics() { lyLines = []; lyPlain = ''; lyIdx = -2; var e = $('#lyCur'); if (e) { $('#lyWrap').hidden = true; } }
+  function hideLyrics() { lyLines = []; lyPlain = ''; lyIdx = -2; var e = $('#lyCur'); if (e) { $('#lyWrap').hidden = true; } syncLyAdd(); }
   function paintLyrics() {
     var wrap = $('#lyWrap'); if (!wrap || !S.extras) return;
     if (lyLines.length) {
@@ -299,46 +315,39 @@
       wrap.hidden = !rows.length;
     } else wrap.hidden = true;
   }
+  /* Lyrics are local only: a .lrc you add yourself, an inline `lyrics` field
+     on the track, or a lyrics file that lives in your own repo. No lyric
+     service is ever called. */
+  var LRC_KEY = 'mb_lrc_';
+  function lrcSaved(id) { try { return localStorage.getItem(LRC_KEY + id) || ''; } catch (e) { return ''; } }
+  function lrcSave(id, txt) { try { localStorage.setItem(LRC_KEY + id, String(txt || '').slice(0, 60000)); } catch (e) {} }
+  function applyLyrics(txt) {
+    if (!txt) return;
+    if (/\[\d+:\d+/.test(txt)) {
+      lyLines = parseLrc(txt); lyPlain = ''; lyIdx = -2;
+      if (lyLines.length) paintLyrics();
+    } else {
+      lyPlain = String(txt).trim(); lyLines = []; lyIdx = -2; paintLyrics();
+    }
+  }
   function loadLyrics(t) {
     var token = ++lyToken;
     hideLyrics();
-    if (!S.extras || !t || !t.title) return;
-    var title = cleanTitle(t.title), artist = String(t.artist || '').split('·')[0].trim();
-    var dur = Math.round(t.duration || 0);
-    function ok() { if (token === lyToken) paintLyrics(); }
-    function plain() {
-      if (token !== lyToken) return;
-      fetch('https://api.lyrics.ovh/v1/' + encodeURIComponent(artist) + '/' + encodeURIComponent(title))
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (token !== lyToken) return;
-          if (d && d.lyrics && d.lyrics.trim()) { lyPlain = d.lyrics.trim(); lyIdx = -2; ok(); } else hideLyrics();
-        }).catch(function () { if (token === lyToken) hideLyrics(); });
+    if (!S.extras || !t) { syncLyAdd(); return; }
+    var raw = lrcSaved(t.id) || t.lyrics || '';
+    if (raw) { applyLyrics(raw); syncLyAdd(); return; }
+    if (t.lrc) {
+      fetch(t.lrc, { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (txt) { if (token === lyToken && txt) { applyLyrics(txt); syncLyAdd(); } })
+        .catch(function () {});
     }
-    function search() {
-      if (token !== lyToken) return;
-      fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(title + ' ' + artist))
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (arr) {
-          if (token !== lyToken) return;
-          var pick = null;
-          (arr || []).forEach(function (x) {
-            if (pick || !x || !x.syncedLyrics) return;
-            if (dur && x.duration && Math.abs(x.duration - dur) > 25) return;
-            pick = x;
-          });
-          if (pick) { lyLines = parseLrc(pick.syncedLyrics); if (lyLines.length) { ok(); return; } }
-          plain();
-        }).catch(function () { if (token === lyToken) plain(); });
-    }
-    fetch('https://lrclib.net/api/get?artist_name=' + encodeURIComponent(artist) +
-      '&track_name=' + encodeURIComponent(title) + (dur ? '&duration=' + dur : ''))
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (token !== lyToken) return;
-        if (d && d.syncedLyrics) { lyLines = parseLrc(d.syncedLyrics); if (lyLines.length) { ok(); return; } }
-        search();
-      }).catch(function () { if (token === lyToken) search(); });
+    syncLyAdd();
+  }
+  function syncLyAdd() {
+    var b = $('#lyAdd');
+    if (!b) return;
+    b.hidden = !(S.extras && S.current && !lyLines.length && !lyPlain);
   }
 
   /* ---------------- real visualiser ---------------- */
@@ -468,6 +477,7 @@
     var recent = DB.recentTracks(6), top = DB.topTracks(6);
     var quick = (recent.length ? recent : DB.allTracks().slice(0, 6));
     var html = '<h1 class="greet">' + (new Date().getHours() < 12 ? T('صباح الخير') : T('مساء الخير')) + '</h1>';
+    html += forYouBlock();
     if (!stats.tracks) {
       html += T('<div class="empty-state"><p class="es-t">مكتبتك فاضية</p>') +
         T('<p class="es-s">استورد بياناتك من Spotify أو ضيف ملفات صوت، وكل حاجة هتتجمع هنا.</p>') +
@@ -500,6 +510,26 @@
     }
     $('#view').innerHTML = html;
     setActiveTab('home');
+    if (window.Taste && Taste.confidence() !== 'cold') {
+      Taste.forYou(6).then(function (ids) {
+        var w = $('#fyRows');
+        if (!w) return;
+        var ts = ids.map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
+        w.innerHTML = ts.length ? ts.map(function (t, i) { return rowHTML(t, i); }).join('')
+          : T('<p class="hint">لسه محتاج أسمع منك أكتر.</p>');
+      });
+    }
+  }
+
+  function forYouBlock() {
+    if (!window.Taste) return '';
+    var conf = Taste.confidence();
+    if (conf === 'cold') {
+      var st = Taste.stat(), need = Math.max(0, 12 - (st.plays || 0));
+      return '<div class="foryou"><p class="fy-t">' + T('لسه بتعلّم ذوقك') + '</p>' +
+        '<p class="fy-s">' + T('استمع شوية وهبدأ أقترح عليك.') + (need ? ' ' + need + T(' تشغيل كمان.') : '') + '</p></div>';
+    }
+    return '<div class="sec-head">' + T('<h3>معمول لك</h3>') + '</div><div id="fyRows" class="rows">' + skeletonRows(3) + '</div>';
   }
 
   function renderSearch() {
@@ -565,7 +595,7 @@
 
   function renderLibrary() {
     var st = DB.stats();
-    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')]];
+    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['history', T('السجل')]];
     var html = T('<h1 class="greet">مكتبتي</h1><div class="seg">') + tabs.map(function (t) {
       return '<button class="seg-b' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -590,6 +620,8 @@
         return '<button class="trow" data-album="' + esc(a.id) + '">' + cover(a) +
           '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span><span class="th-a">' + esc(a.artist || '') + '</span></span></button>';
       }).join('') + '</div>' : emptyState(T('مفيش ألبومات لسه'), T('الألبومات بتظهر لوحدها لما تستورد بياناتك أو تضيف ملفات صوت.'), T('دوّر على أغنية'), 'search');
+    } else if (S.tab === 'history') {
+      html += '<div id="histWrap">' + skeletonRows(5) + '</div>';
     } else {
       var ar = DB.artists();
       html += ar.length ? '<div class="rows">' + ar.map(function (a) {
@@ -598,9 +630,61 @@
           '<span class="th-main"><span class="th-t">' + esc(a.name) + T('</span><span class="th-a">فنان</span></span></button>');
       }).join('') + '</div>' : emptyState(T('مفيش فنانين لسه'), T('الفنانين بيتجمعوا من أغانيك المستوردة أو المضافة.'), T('دوّر على أغنية'), 'search');
     }
-    html += '<p class="stats">' + st.tracks + T(' أغنية · ') + st.playlists + T(' قايمة · ') + st.likes + T(' إعجاب · ') + st.history + T(' تشغيل مسجّل</p>');
+    if (S.tab !== 'history') html += '<p class="stats">' + st.tracks + T(' أغنية · ') + st.playlists + T(' قايمة · ') + st.likes + T(' إعجاب · ') + st.history + T(' تشغيل مسجّل</p>');
     $('#view').innerHTML = html;
     setActiveTab('library');
+    if (S.tab === 'history') fillHistory();
+  }
+
+  function dayLabel(d) {
+    var t = new Date(), y = new Date(Date.now() - 86400000);
+    if (d.toDateString() === t.toDateString()) return T('النهارده');
+    if (d.toDateString() === y.toDateString()) return T('امبارح');
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function clock(ts) {
+    return new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function fillHistory() {
+    if (!window.Taste) { var w0 = $('#histWrap'); if (w0) w0.innerHTML = T('<p class="hint">السجل مش متاح على المتصفح ده.</p>'); return; }
+    Taste.recent(300, null).then(function (ev) {
+      var w = $('#histWrap');
+      if (!w) return;
+      var plays = (ev || []).filter(function (e) { return e.t && e.type !== 'search' && DB.D.tracks[e.t]; });
+      var searches = (ev || []).filter(function (e) { return e.type === 'search' && e.q; });
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('سمعت') + '</h3>' +
+        ((plays.length || searches.length) ? '<button class="link" data-clear-history="1">' + T('مسح السجل') + '</button>' : '') + '</div>';
+      if (!plays.length) html += T('<p class="hint">لسه مسمعتش حاجة. شغّل أي أغنية وأنا هسجّل.</p>');
+      var byDay = {}, order = [];
+      plays.forEach(function (e) {
+        var k = new Date(e.ts).toDateString();
+        if (!byDay[k]) { byDay[k] = []; order.push(k); }
+        byDay[k].push(e);
+      });
+      order.forEach(function (k) {
+        html += '<p class="hist-day">' + esc(dayLabel(new Date(k))) + '</p><div class="rows">';
+        html += byDay[k].slice(0, 40).map(function (e) {
+          var t = DB.D.tracks[e.t];
+          var tag = e.skipped ? T('اتخطت') : (e.type === 'complete' ? T('كاملة') : '');
+          return '<button class="trow" data-play="' + esc(t.id) + '">' + cover(t) +
+            '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
+            '<span class="th-a">' + esc(t.artist || '') + (tag ? ' · ' + tag : '') + '</span></span>' +
+            '<span class="hist-time">' + esc(clock(e.ts)) + '</span></button>';
+        }).join('') + '</div>';
+      });
+      html += '<div class="sec-head"><h3>' + T('دوّرت على') + '</h3></div>';
+      if (!searches.length) html += T('<p class="hint">مفيش بحث مسجّل لسه.</p>');
+      else {
+        var cnt = {};
+        searches.forEach(function (e) { cnt[e.q] = (cnt[e.q] || 0) + 1; });
+        html += '<div class="chips">' + Object.keys(cnt).slice(0, 24).map(function (q) {
+          return '<button class="chip" data-q="' + esc(q) + '">' + esc(q) +
+            (cnt[q] > 1 ? ' <b>' + cnt[q] + '</b>' : '') + '</button>';
+        }).join('') + '</div>';
+      }
+      w.innerHTML = html;
+    });
   }
 
   function artistTracks(id) {
@@ -636,6 +720,58 @@
     if (!ts.length && !albs.length) html += emptyState(T('مفيش أغاني للفنان ده'), T('المكتبة لسه مفيهاش تراكات ليه.'), T('دوّر على أغاني'), 'search');
     $('#view').innerHTML = html;
     setActiveTab('library');
+    if (S.tab === 'history') fillHistory();
+  }
+
+  function dayLabel(d) {
+    var t = new Date(), y = new Date(Date.now() - 86400000);
+    if (d.toDateString() === t.toDateString()) return T('النهارده');
+    if (d.toDateString() === y.toDateString()) return T('امبارح');
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function clock(ts) {
+    return new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function fillHistory() {
+    if (!window.Taste) { var w0 = $('#histWrap'); if (w0) w0.innerHTML = T('<p class="hint">السجل مش متاح على المتصفح ده.</p>'); return; }
+    Taste.recent(300, null).then(function (ev) {
+      var w = $('#histWrap');
+      if (!w) return;
+      var plays = (ev || []).filter(function (e) { return e.t && e.type !== 'search' && DB.D.tracks[e.t]; });
+      var searches = (ev || []).filter(function (e) { return e.type === 'search' && e.q; });
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('سمعت') + '</h3>' +
+        ((plays.length || searches.length) ? '<button class="link" data-clear-history="1">' + T('مسح السجل') + '</button>' : '') + '</div>';
+      if (!plays.length) html += T('<p class="hint">لسه مسمعتش حاجة. شغّل أي أغنية وأنا هسجّل.</p>');
+      var byDay = {}, order = [];
+      plays.forEach(function (e) {
+        var k = new Date(e.ts).toDateString();
+        if (!byDay[k]) { byDay[k] = []; order.push(k); }
+        byDay[k].push(e);
+      });
+      order.forEach(function (k) {
+        html += '<p class="hist-day">' + esc(dayLabel(new Date(k))) + '</p><div class="rows">';
+        html += byDay[k].slice(0, 40).map(function (e) {
+          var t = DB.D.tracks[e.t];
+          var tag = e.skipped ? T('اتخطت') : (e.type === 'complete' ? T('كاملة') : '');
+          return '<button class="trow" data-play="' + esc(t.id) + '">' + cover(t) +
+            '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
+            '<span class="th-a">' + esc(t.artist || '') + (tag ? ' · ' + tag : '') + '</span></span>' +
+            '<span class="hist-time">' + esc(clock(e.ts)) + '</span></button>';
+        }).join('') + '</div>';
+      });
+      html += '<div class="sec-head"><h3>' + T('دوّرت على') + '</h3></div>';
+      if (!searches.length) html += T('<p class="hint">مفيش بحث مسجّل لسه.</p>');
+      else {
+        var cnt = {};
+        searches.forEach(function (e) { cnt[e.q] = (cnt[e.q] || 0) + 1; });
+        html += '<div class="chips">' + Object.keys(cnt).slice(0, 24).map(function (q) {
+          return '<button class="chip" data-q="' + esc(q) + '">' + esc(q) +
+            (cnt[q] > 1 ? ' <b>' + cnt[q] + '</b>' : '') + '</button>';
+        }).join('') + '</div>';
+      }
+      w.innerHTML = html;
+    });
   }
 
   function renderAlbum(id) {
@@ -653,6 +789,58 @@
       : emptyState(T('مفيش تراكات للألبوم ده'), T('الألبوم متسجل من بياناتك بس من غير تراكات.'), T('دوّر على أغاني'), 'search');
     $('#view').innerHTML = html;
     setActiveTab('library');
+    if (S.tab === 'history') fillHistory();
+  }
+
+  function dayLabel(d) {
+    var t = new Date(), y = new Date(Date.now() - 86400000);
+    if (d.toDateString() === t.toDateString()) return T('النهارده');
+    if (d.toDateString() === y.toDateString()) return T('امبارح');
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function clock(ts) {
+    return new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function fillHistory() {
+    if (!window.Taste) { var w0 = $('#histWrap'); if (w0) w0.innerHTML = T('<p class="hint">السجل مش متاح على المتصفح ده.</p>'); return; }
+    Taste.recent(300, null).then(function (ev) {
+      var w = $('#histWrap');
+      if (!w) return;
+      var plays = (ev || []).filter(function (e) { return e.t && e.type !== 'search' && DB.D.tracks[e.t]; });
+      var searches = (ev || []).filter(function (e) { return e.type === 'search' && e.q; });
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('سمعت') + '</h3>' +
+        ((plays.length || searches.length) ? '<button class="link" data-clear-history="1">' + T('مسح السجل') + '</button>' : '') + '</div>';
+      if (!plays.length) html += T('<p class="hint">لسه مسمعتش حاجة. شغّل أي أغنية وأنا هسجّل.</p>');
+      var byDay = {}, order = [];
+      plays.forEach(function (e) {
+        var k = new Date(e.ts).toDateString();
+        if (!byDay[k]) { byDay[k] = []; order.push(k); }
+        byDay[k].push(e);
+      });
+      order.forEach(function (k) {
+        html += '<p class="hist-day">' + esc(dayLabel(new Date(k))) + '</p><div class="rows">';
+        html += byDay[k].slice(0, 40).map(function (e) {
+          var t = DB.D.tracks[e.t];
+          var tag = e.skipped ? T('اتخطت') : (e.type === 'complete' ? T('كاملة') : '');
+          return '<button class="trow" data-play="' + esc(t.id) + '">' + cover(t) +
+            '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
+            '<span class="th-a">' + esc(t.artist || '') + (tag ? ' · ' + tag : '') + '</span></span>' +
+            '<span class="hist-time">' + esc(clock(e.ts)) + '</span></button>';
+        }).join('') + '</div>';
+      });
+      html += '<div class="sec-head"><h3>' + T('دوّرت على') + '</h3></div>';
+      if (!searches.length) html += T('<p class="hint">مفيش بحث مسجّل لسه.</p>');
+      else {
+        var cnt = {};
+        searches.forEach(function (e) { cnt[e.q] = (cnt[e.q] || 0) + 1; });
+        html += '<div class="chips">' + Object.keys(cnt).slice(0, 24).map(function (q) {
+          return '<button class="chip" data-q="' + esc(q) + '">' + esc(q) +
+            (cnt[q] > 1 ? ' <b>' + cnt[q] + '</b>' : '') + '</button>';
+        }).join('') + '</div>';
+      }
+      w.innerHTML = html;
+    });
   }
 
   function renderLiked() {
@@ -700,6 +888,58 @@
       : emptyState(T('القايمة فاضية'), T('من أي أغنية، اضغط ⋯ ← أضف إلى بلاي ليست.'), T('افتح مكتبتك'), 'library');
     $('#view').innerHTML = html;
     setActiveTab('library');
+    if (S.tab === 'history') fillHistory();
+  }
+
+  function dayLabel(d) {
+    var t = new Date(), y = new Date(Date.now() - 86400000);
+    if (d.toDateString() === t.toDateString()) return T('النهارده');
+    if (d.toDateString() === y.toDateString()) return T('امبارح');
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function clock(ts) {
+    return new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  }
+  function fillHistory() {
+    if (!window.Taste) { var w0 = $('#histWrap'); if (w0) w0.innerHTML = T('<p class="hint">السجل مش متاح على المتصفح ده.</p>'); return; }
+    Taste.recent(300, null).then(function (ev) {
+      var w = $('#histWrap');
+      if (!w) return;
+      var plays = (ev || []).filter(function (e) { return e.t && e.type !== 'search' && DB.D.tracks[e.t]; });
+      var searches = (ev || []).filter(function (e) { return e.type === 'search' && e.q; });
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('سمعت') + '</h3>' +
+        ((plays.length || searches.length) ? '<button class="link" data-clear-history="1">' + T('مسح السجل') + '</button>' : '') + '</div>';
+      if (!plays.length) html += T('<p class="hint">لسه مسمعتش حاجة. شغّل أي أغنية وأنا هسجّل.</p>');
+      var byDay = {}, order = [];
+      plays.forEach(function (e) {
+        var k = new Date(e.ts).toDateString();
+        if (!byDay[k]) { byDay[k] = []; order.push(k); }
+        byDay[k].push(e);
+      });
+      order.forEach(function (k) {
+        html += '<p class="hist-day">' + esc(dayLabel(new Date(k))) + '</p><div class="rows">';
+        html += byDay[k].slice(0, 40).map(function (e) {
+          var t = DB.D.tracks[e.t];
+          var tag = e.skipped ? T('اتخطت') : (e.type === 'complete' ? T('كاملة') : '');
+          return '<button class="trow" data-play="' + esc(t.id) + '">' + cover(t) +
+            '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
+            '<span class="th-a">' + esc(t.artist || '') + (tag ? ' · ' + tag : '') + '</span></span>' +
+            '<span class="hist-time">' + esc(clock(e.ts)) + '</span></button>';
+        }).join('') + '</div>';
+      });
+      html += '<div class="sec-head"><h3>' + T('دوّرت على') + '</h3></div>';
+      if (!searches.length) html += T('<p class="hint">مفيش بحث مسجّل لسه.</p>');
+      else {
+        var cnt = {};
+        searches.forEach(function (e) { cnt[e.q] = (cnt[e.q] || 0) + 1; });
+        html += '<div class="chips">' + Object.keys(cnt).slice(0, 24).map(function (q) {
+          return '<button class="chip" data-q="' + esc(q) + '">' + esc(q) +
+            (cnt[q] > 1 ? ' <b>' + cnt[q] + '</b>' : '') + '</button>';
+        }).join('') + '</div>';
+      }
+      w.innerHTML = html;
+    });
   }
 
   /* ---------------- bottom bar + full player ---------------- */
@@ -806,6 +1046,7 @@
         label: DB.isLiked(trackId) ? T('♥ شيل من المعجب بها') : T('♡ أضف إلى المعجب بها'),
         run: function () {
           DB.like(trackId, !DB.isLiked(trackId)); DB.save();
+          if (window.Taste) Taste.log({ type: DB.isLiked(trackId) ? 'like' : 'unlike', t: trackId, view: S.view });
           toast(DB.isLiked(trackId) ? T('اتضافت للمعجب بها') : T('اتشالت من المعجب بها'));
           if (S.view === 'liked') renderLiked();
         }
@@ -1070,6 +1311,14 @@
         return;
       }
       if (el.dataset.clearRecents) { localStorage.removeItem('mb_searches'); renderSearch(); return; }
+      if (el.dataset.clearHistory) {
+        if (window.Taste) Taste.clear();
+        try { localStorage.removeItem('mb_searches'); } catch (e) {}
+        DB.D.history = []; DB.D.plays = []; DB.save(true);
+        fillHistory();
+        toast(T('اتمسح السجل'));
+        return;
+      }
       if (el.dataset.delq) {
         try {
           var rl = loadRecents().filter(function (x) { return normQ(x) !== normQ(el.dataset.delq); });
@@ -1139,6 +1388,7 @@
     $('#pLike').addEventListener('click', function () {
       if (!S.current) return;
       DB.like(S.current.id, !DB.isLiked(S.current.id)); DB.save();
+      if (window.Taste) Taste.log({ type: DB.isLiked(S.current.id) ? 'like' : 'unlike', t: S.current.id, view: 'player' });
       $('#pLike').classList.toggle('on', DB.isLiked(S.current.id));
     });
     $('#pShuffle').addEventListener('click', function () {
@@ -1174,6 +1424,29 @@
     $('#set').addEventListener('click', function (e) { if (e.target === $('#set')) $('#set').hidden = true; });
     $$('#set .th').forEach(function (b) { b.addEventListener('click', function () { applyTheme(b.dataset.th, true); }); });
     $('#exTg').addEventListener('click', function () { setExtras(!S.extras, true); });
+    var aq = $('#aqTg');
+    if (aq) aq.addEventListener('click', function () {
+      S.autoq = !S.autoq;
+      aq.setAttribute('aria-pressed', S.autoq ? 'true' : 'false');
+      try { localStorage.setItem('mb_autoq', S.autoq ? '1' : '0'); } catch (e) {}
+      toast(S.autoq ? T('الكيو الأوتوماتيك شغال') : T('الكيو الأوتوماتيك مقفول'));
+    });
+    var lyAdd = $('#lyAdd');
+    if (lyAdd) lyAdd.addEventListener('click', function () { var f = $('#lrcFile'); if (f) f.click(); });
+    var lrcFile = $('#lrcFile');
+    if (lrcFile) lrcFile.addEventListener('change', function () {
+      var f = this.files && this.files[0]; this.value = '';
+      if (!f || !S.current) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        lrcSave(S.current.id, String(fr.result || ''));
+        lyToken++;
+        loadLyrics(S.current);
+        toast(T('اتحفظت الكلمات'));
+      };
+      fr.readAsText(f);
+    });
+    window.addEventListener('pagehide', function () { if (window.Taste) Taste.end('unexpected', audio.currentTime || 0); });
 
     var qTimer = null;
     $('#q').addEventListener('input', function () {
@@ -1193,6 +1466,7 @@
     $('#qclear').addEventListener('click', function () { $('#q').value = ''; doSearch(''); });
 
     audio.addEventListener('timeupdate', function () {
+      if (window.Taste) Taste.tick(audio.currentTime || 0);
       var d = audio.duration || 0;
       if (!seeking && d) {
         $('#seek').value = String(Math.round(audio.currentTime / d * 1000));
@@ -1212,16 +1486,24 @@
       renderBar(); renderPlayer();
     });
     audio.addEventListener('play', function () {
+      if (window.Taste && S.current) Taste.begin(S.current, { reasonStart: 'clickrow', pos: audio.currentTime || 0 });
       renderBar(); renderPlayer(); vizStart();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
     });
     audio.addEventListener('pause', function () {
+      if (window.Taste) Taste.tick(audio.currentTime || 0);
       renderBar(); renderPlayer();
       if (vizTimer) { clearTimeout(vizTimer); vizTimer = 0; }
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     });
     audio.addEventListener('ended', function () {
+      if (window.Taste) Taste.end('trackdone', audio.duration || 0);
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
+      var atEnd = S.qi >= S.queue.length - 1;
+      if (atEnd && S.repeat === 'off' && S.autoq && window.Taste) {
+        autoExtend();
+        return;
+      }
       step(1);
     });
     audio.addEventListener('error', function () {
@@ -1281,6 +1563,7 @@
     list = list.filter(function (x) { return normQ(x) !== k; });
     list.unshift(q);
     saveRecents(pruneRecents(list));
+    if (window.Taste) Taste.log({ type: 'search', q: q, view: 'search' });
   }
 
   function doSearch(q) {
@@ -1325,10 +1608,14 @@
           return;
         }
         var added = DB.mergeImport(d.payload);
+        if (window.Taste && (d.payload.plays || []).length) {
+          Taste.importAll(d.payload.plays).catch(function () {});
+          try { localStorage.setItem('mb_taste_seeded', String((DB.D.plays || []).length)); } catch (e) {}
+        }
         $('#importBar').style.width = '100%';
         $('#importStatus').textContent = T('خلص');
         $('#importStats').textContent = T('اتضاف ') + added.tracks + T(' أغنية · ') + added.playlists + T(' قايمة · ') +
-          added.likes + T(' إعجاب · ') + added.history + T(' تشغيل');
+          added.likes + T(' إعجاب · ') + (added.plays || d.payload.plays && d.payload.plays.length || 0) + T(' تشغيل');
         toast(T('البيانات اتستوردت'));
         go('library');
       }
@@ -1446,6 +1733,13 @@
     $('#importClose').addEventListener('click', closeImport);
     var af = $('#audioFile');
     if (af) af.addEventListener('change', function () { addAudioFiles(this.files); this.value = ''; });
+    try {
+      var aq0 = localStorage.getItem('mb_autoq');
+      if (aq0 === '0') S.autoq = false;
+    } catch (e) {}
+    var aqBtn = $('#aqTg');
+    if (aqBtn) aqBtn.setAttribute('aria-pressed', S.autoq ? 'true' : 'false');
+    seedTaste();
     renderHome();
     renderBar();
     var now = null;
@@ -1474,6 +1768,22 @@
     loadDemoLibrary();
     setTimeout(hydrateDurations, 1200);
   }
+  /* any play record stored before the event log existed gets copied in once */
+  function seedTaste() {
+    if (!window.Taste) return;
+    var done = 0;
+    try { done = parseInt(localStorage.getItem('mb_taste_seeded') || '0', 10) || 0; } catch (e) {}
+    var plays = DB.D.plays || [];
+    if (plays.length <= done) return;
+    var slice = plays.slice(done);
+    Taste.importAll(slice.map(function (p) {
+      return { t: p.t, ts: p.ts, ms: p.ms, skipped: p.skipped, reasonStart: p.reasonStart,
+               reasonEnd: p.reasonEnd, offline: p.offline, platform: p.platform, source: p.source || 'app' };
+    })).then(function () {
+      try { localStorage.setItem('mb_taste_seeded', String(plays.length)); } catch (e) {}
+    }).catch(function () {});
+  }
+
   function loadDemoLibrary() {
     fetch('songs.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
       var songs = (d.songs || []).filter(function (s) { return s && s.id && s.file; });

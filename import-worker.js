@@ -8,7 +8,7 @@ function tid(artist, title) { return 't:' + norm(artist) + '|' + norm(title); }
 
 self.onmessage = function (e) {
   var files = e.data || [];
-  var out = { tracks: [], likes: [], playlists: [], history: [], artists: [], albums: [], files: 0 };
+  var out = { tracks: [], likes: [], playlists: [], history: [], plays: [], artists: [], albums: [], files: 0 };
   var seen = {};
 
   function pushTrack(artist, title, album) {
@@ -56,14 +56,23 @@ self.onmessage = function (e) {
         });
         out.playlists.push({ id: 'p:' + norm(p.name), name: p.name, desc: '', trackIds: ids });
       });
-    } else if (name.indexOf('streaminghistory') > -1 && name.indexOf('podcast') === -1) {
-      data.forEach(function (h) {
-        var title = h.master_metadata_track_name;
-        var artist = h.master_metadata_album_artist_name;
+    } else if ((name.indexOf('streaminghistory') > -1 || name.indexOf('streaming_history') > -1) && name.indexOf('podcast') === -1) {
+      (data || []).forEach(function (h) {
+        // old export: endTime / artistName / trackName / msPlayed
+        // new export: ts / master_metadata_* / reason_start / reason_end / skipped / offline / platform
+        var title = h.master_metadata_track_name || h.trackName || '';
+        var artist = h.master_metadata_album_artist_name || h.artistName || '';
         if (!title) return;
-        var id = pushTrack(artist, title, h.master_metadata_album_album_name);
-        var ts = Date.parse(h.ts || '') || 0;
-        if (id && ts) out.history.push({ t: id, ts: ts, ms: h.ms_played || 0 });
+        var id = pushTrack(artist, title, h.master_metadata_album_album_name || '');
+        var ts = Date.parse(h.ts || h.endTime || '') || 0;
+        if (!id || !ts) return;
+        out.plays.push({
+          t: id, ts: ts, ms: h.ms_played || h.msPlayed || 0,
+          skipped: !!h.skipped, reasonStart: h.reason_start || 'unknown',
+          reasonEnd: h.reason_end || 'unknown', offline: !!h.offline,
+          platform: h.platform || '', source: 'spotify', session: '',
+          incognito: !!h.incognito_mode, country: h.conn_country || ''
+        });
       });
     }
   }

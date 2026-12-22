@@ -4,11 +4,15 @@
   'use strict';
   var KEY = 'mb_data_v1';
   var MAX_HISTORY = 20000;
+  var SCHEMA = 2;
 
+  /* v2 adds `plays`: one record per listening segment, shaped as a superset of
+     Spotify's StreamingHistory rows (ms_played / skipped / reason_start /
+     reason_end / offline / platform), so an export lands on the same schema. */
   var D = {
-    v: 1,
+    v: SCHEMA,
     tracks: {}, artists: {}, albums: {}, playlists: {},
-    likes: [], history: [], searches: []
+    likes: [], history: [], searches: [], plays: []
   };
 
   function norm(s) {
@@ -23,7 +27,19 @@
       var raw = localStorage.getItem(KEY);
       if (raw) {
         var p = JSON.parse(raw);
-        if (p && p.v === 1) D = p;
+        if (p && (p.v === 1 || p.v === 2)) {
+          D = p;
+          if (p.v === 1) {
+            // v1 -> v2: old history entries become play records (no ms/skip info)
+            D.plays = (p.history || []).map(function (h) {
+              return { t: h.t, ts: h.ts, ms: h.ms || 0, skipped: false, reasonStart: 'unknown',
+                       reasonEnd: 'unknown', offline: false, platform: 'web', source: 'app', session: '' };
+            });
+            D.v = 2;
+            save(true);
+          }
+          if (!D.plays) D.plays = [];
+        }
       }
     } catch (e) {}
     return D;
@@ -110,6 +126,19 @@
     D.history.push({ t: trackId, ts: ts || Date.now() });
     if (D.history.length > MAX_HISTORY) D.history = D.history.slice(-MAX_HISTORY);
   }
+  function addPlay(rec) {
+    if (!rec || !rec.t) return null;
+    var r = {
+      t: rec.t, ts: rec.ts || Date.now(), ms: Math.round(rec.ms || 0),
+      skipped: !!rec.skipped, reasonStart: rec.reasonStart || 'unknown',
+      reasonEnd: rec.reasonEnd || 'unknown', offline: !!rec.offline,
+      platform: rec.platform || 'web', source: rec.source || 'app', session: rec.session || '',
+      pct: rec.pct == null ? null : rec.pct, replay: !!rec.replay
+    };
+    D.plays.push(r);
+    if (D.plays.length > MAX_HISTORY) D.plays = D.plays.slice(-MAX_HISTORY);
+    return r;
+  }
   function search(q) {
     q = String(q || '').trim();
     if (q.length < 2) return;
@@ -161,7 +190,7 @@
 
   /* ---------- import (Spotify export) ---------- */
   function mergeImport(payload) {
-    var added = { tracks: 0, playlists: 0, history: 0, likes: 0, artists: 0, albums: 0 };
+    var added = { tracks: 0, playlists: 0, history: 0, likes: 0, artists: 0, albums: 0, plays: 0 };
     (payload.artists || []).forEach(function (a) { if (addArtist(a)) added.artists++; });
     (payload.albums || []).forEach(function (a) { if (addAlbum(a)) added.albums++; });
     (payload.tracks || []).forEach(function (t) {
@@ -181,6 +210,14 @@
       var pl = addPlaylist({ id: p.id, name: p.name, desc: p.desc, cover: p.cover, trackIds: ids });
       if (pl && !before) added.playlists++;
     });
+    if (payload.plays && payload.plays.length) {
+      payload.plays.forEach(function (p) {
+        if (addPlay(p)) added.plays++;
+        if (p.ts) D.history.push({ t: p.t, ts: p.ts });
+      });
+      D.history.sort(function (a, b) { return a.ts - b.ts; });
+      if (D.history.length > MAX_HISTORY) D.history = D.history.slice(-MAX_HISTORY);
+    }
     (payload.history || []).forEach(function (h) { D.history.push(h); added.history++; });
     if (D.history.length > MAX_HISTORY) D.history = D.history.slice(-MAX_HISTORY);
     D.history.sort(function (a, b) { return a.ts - b.ts; });
@@ -241,19 +278,19 @@
     return true;
   }
 
-  function clearAll() { D = { v: 1, tracks: {}, artists: {}, albums: {}, playlists: {}, likes: [], history: [], searches: [] }; save(true); }
+  function clearAll() { D = { v: SCHEMA, tracks: {}, artists: {}, albums: {}, playlists: {}, likes: [], history: [], searches: [], plays: [] }; save(true); }
   function stats() {
     return {
       tracks: Object.keys(D.tracks).length, artists: Object.keys(D.artists).length,
       albums: Object.keys(D.albums).length, playlists: Object.keys(D.playlists).length,
-      likes: D.likes.length, history: D.history.length
+      likes: D.likes.length, history: D.history.length, plays: D.plays.length
     };
   }
 
   window.DB = {
     load: load, save: save, norm: norm, key: key,
     addTrack: addTrack, addArtist: addArtist, addAlbum: addAlbum, addPlaylist: addPlaylist,
-    like: like, isLiked: isLiked, play: play, search: search,
+    like: like, isLiked: isLiked, play: play, addPlay: addPlay, search: search,
     allTracks: allTracks, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
     playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
