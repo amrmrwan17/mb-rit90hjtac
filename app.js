@@ -154,9 +154,15 @@
   }
   function saveState() {
     try {
+      var prev = null;
+      try { prev = JSON.parse(localStorage.getItem('mb_now') || 'null'); } catch (e) {}
+      // never wipe a saved track/queue just because nothing is loaded yet in this session
+      var keep = !S.current && prev && prev.id;
       localStorage.setItem('mb_now', JSON.stringify({
-        id: S.current && S.current.id, t: audio.currentTime || 0,
-        qi: S.qi, q: S.queue.slice(0, 200).map(function (x) { return x.id; }),
+        id: keep ? prev.id : (S.current && S.current.id) || null,
+        t: keep ? (prev.t || 0) : (audio.currentTime || 0),
+        qi: keep ? prev.qi : S.qi,
+        q: keep ? (prev.q || []) : S.queue.slice(0, 200).map(function (x) { return x.id; }),
         view: S.view === 'search' ? 'search' : (S.view === 'library' || INNER[S.view]) ? 'library' : 'home',
         ltab: S.tab
       }));
