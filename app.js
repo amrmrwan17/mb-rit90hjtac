@@ -152,6 +152,13 @@
     loadTrack(S.queue[S.qi], true);
     openPlayer();
   }
+  function miniTrack(t) {
+    if (!t) return null;
+    return {
+      id: t.id, title: t.title, artist: t.artist || '', album: t.album || '', cover: t.cover || '',
+      duration: t.duration || 0, file: t.file || '', stream: t.stream || '', src: t.src || ''
+    };
+  }
   function saveState() {
     try {
       var prev = null;
@@ -163,6 +170,8 @@
         t: keep ? (prev.t || 0) : (audio.currentTime || 0),
         qi: keep ? prev.qi : S.qi,
         q: keep ? (prev.q || []) : S.queue.slice(0, 200).map(function (x) { return x.id; }),
+        cur: keep ? (prev.cur || null) : miniTrack(S.current),
+        qlist: keep ? (prev.qlist || []) : S.queue.slice(0, 120).map(miniTrack),
         view: S.view === 'search' ? 'search' : (S.view === 'library' || INNER[S.view]) ? 'library' : 'home',
         ltab: S.tab
       }));
@@ -1405,18 +1414,17 @@
     renderBar();
     var now = null;
     try { now = JSON.parse(localStorage.getItem('mb_now') || 'null'); } catch (e) {}
-    if (now && now.id && DB.D.tracks[now.id]) {
-      S.current = DB.D.tracks[now.id];
-      if (now.q && now.q.length) {
-        S.queue = now.q.map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
+    var savedCur = now && (now.cur || (now.id ? DB.D.tracks[now.id] : null));
+    if (savedCur) {
+      S.current = DB.D.tracks[savedCur.id] || savedCur;
+      var savedQ = now.qlist && now.qlist.length
+        ? now.qlist.map(function (x) { return DB.D.tracks[x.id] || x; })
+        : (now.q || []).map(function (id) { return DB.D.tracks[id]; });
+      if (savedQ && savedQ.length) {
+        S.queue = savedQ.filter(Boolean);
         S.qi = Math.min(Math.max(0, now.qi || 0), Math.max(0, S.queue.length - 1));
       }
       pendingSeek = now.t > 0 ? now.t : null;
-      resolveUrl(S.current).then(function (u) {
-        if (!u) return;
-        try { audio.crossOrigin = (corsClass(S.current) && !localUrl(u)) ? 'anonymous' : null; } catch (e) {}
-        audio.src = u;
-      });
       setMeta(S.current);
       renderBar();
     }
