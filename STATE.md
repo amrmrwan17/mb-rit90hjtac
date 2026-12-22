@@ -120,3 +120,22 @@ navigated library -> home -> search -> back, same track still playing at 9.7s wi
 Verified at 390x844: created "عربي هادي", added Fake Love + Blinding Lights from two row menus, renamed to "عربي هادي ٢",
 removed a track, reordered "ليل هادي" by drag (Blinding Lights/Tamally Maak swapped), deleted a throwaway playlist
 with confirm, and after a full reload the playlist kept its name and its 1 track.
+
+## 2026-12-22 ~07:14 (v=71) - UX pass
+Navigation: navStack + history.pushState/popstate; #backBtn in the header (chevron) shows on playlist/artist/album/liked/all
+and on search results; back restores the previous view AND its #view scrollTop. go() persists the active tab.
+Empty states: emptyState(title, sub, label, go) used for liked/albums/artists/playlist/all/artist/album/search-no-results;
+every one has a next action. No blank screens.
+Feedback: skeletonRows(6) while a search loads; audio 'error' toast names the track; worker.onerror and an empty-parse
+branch explain a bad import.
+Touch: rmenu/drag/ghost-btn 44px, chip/seg-b/tab min-height 44px; destructive actions live in the sheet, never next to a row tap.
+Search: 350ms debounce, removable recent chips (.chipwrap/.chipx), "امسح البحث" in the no-results state.
+Layout: .view padding-bottom calc(168px + safe-area), dock already had safe-area, artwork initials sit under the <img>
+so a slow/broken cover never shows a blank tile.
+Persistence: mb_now stores cur + qlist (full track metadata, capped at 120) so remote tracks and the queue survive a reload;
+saveState() keeps the previous entry when nothing is loaded yet; last tab restored on boot; boot does not preload the stream.
+Gestures: swipe down on the now-playing body closes it (>100px), horizontal swipe on a row adds to queue, long-press (450ms)
+opens the row menu; a suppressUntil timestamp stops the synthetic click after a gesture.
+Themes: paper theme greys lifted (--mu #565b6b, --dim #6b7280).
+Fixes found during the pass: now-playing artwork collapsed to 0 height (flex child shrink) -> .player>*{flex:0 0 auto} and an
+explicit height; header art placeholder sizing.
