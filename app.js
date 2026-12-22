@@ -1037,6 +1037,7 @@
     if (vw) { vw.classList.remove('anim'); void vw.offsetWidth; vw.classList.add('anim'); vw.scrollTop = 0; }
     renderView(view);
     updateBack();
+    if (!INNER[view]) saveState();
   }
   function onBack() {
     if (navStack.length) { try { history.back(); return; } catch (e) {} }
