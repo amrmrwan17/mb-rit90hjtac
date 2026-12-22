@@ -15,10 +15,46 @@
     likes: [], history: [], searches: [], plays: []
   };
 
+  /* Arabic-aware folding: strip harakat/tatweel first (they are marks, not
+     letters, so dropping non-letters first would split words apart), then unify
+     alef/ya/ta-marbuta/hamza seats, lowercase, collapse spaces. */
   function norm(s) {
     return String(s || '').toLowerCase()
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
       .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
       .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function lev1(a, b) {
+    if (a === b) return true;
+    var la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    var i = 0, j = 0, diff = 0;
+    while (i < la && j < lb) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++diff > 1) return false;
+      if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
+    }
+    return diff + (la - i) + (lb - j) <= 1;
+  }
+  function tokens(s) { var n = norm(s); return n ? n.split(' ') : []; }
+  /* every query word must hit somewhere in the target text */
+  function hits(textN, qTokens) {
+    if (!qTokens.length) return 0;
+    var tt = textN ? textN.split(' ') : [];
+    var score = 0;
+    for (var i = 0; i < qTokens.length; i++) {
+      var q = qTokens[i], best = 0;
+      for (var j = 0; j < tt.length; j++) {
+        if (tt[j] === q) { best = Math.max(best, 3); break; }
+        if (tt[j].indexOf(q) === 0) { best = Math.max(best, 2); }
+        else if (tt[j].indexOf(q) > -1) { best = Math.max(best, 1); }
+        else if (q.length >= 4 && tt[j].length >= 4 && lev1(tt[j], q)) { best = Math.max(best, 1); }
+      }
+      if (!best) return -1;
+      score += best;
+    }
+    return score;
   }
   function key(a, b) { return norm(a) + '|' + norm(b); }
 
@@ -179,16 +215,68 @@
     var p = D.playlists[id]; if (!p) return [];
     return p.trackIds.map(function (t) { return D.tracks[t]; }).filter(Boolean);
   }
+  /* Partial, order-independent search. Every word of the query must appear
+     somewhere in the track's title / artist / album (or in an artist, album,
+     playlist name), with a single-letter tolerance on longer words.
+     Ranking: title starts with the whole query > title starts with the first
+     word > title contains it > artist > album. */
   function find(q) {
-    var n = norm(q), out = { tracks: [], artists: [], albums: [], playlists: [] };
-    if (!n) return out;
+    var qt = tokens(q), out = { tracks: [], artists: [], albums: [], playlists: [] };
+    if (!qt.length) return out;
+    var full = norm(q);
+    var scored = [];
     allTracks().forEach(function (t) {
-      if (norm(t.title).indexOf(n) > -1 || norm(t.artist).indexOf(n) > -1) out.tracks.push(t);
+      var ti = norm(t.title), ar = norm(t.artist || ''), al = norm(t.album || '');
+      var st = hits(ti, qt), sa = hits(ar, qt), sl = al ? hits(al, qt) : -1;
+      var ok = (st > -1) || (sa > -1) || (sl > -1);
+      if (!ok) {
+        // words may be split across title and artist ("weeknd wake")
+        if (hits(ti + ' ' + ar, qt) < 0) return;
+        st = st > -1 ? st : 0; sa = sa > -1 ? sa : 0;
+      }
+      var rank;
+      if (ti === full) rank = 1000;
+      else if (ti.indexOf(full) === 0) rank = 900;
+      else if (st > 0) rank = 600 + st * 10;
+      else if (sa > 0) rank = 400 + sa * 5;
+      else if (sl > 0) rank = 300 + sl * 5;
+      else rank = 200;
+      scored.push([rank, t]);
     });
-    artists().forEach(function (a) { if (norm(a.name).indexOf(n) > -1) out.artists.push(a); });
-    albums().forEach(function (a) { if (norm(a.name).indexOf(n) > -1) out.albums.push(a); });
-    playlists().forEach(function (p) { if (norm(p.name).indexOf(n) > -1) out.playlists.push(p); });
-    out.tracks.sort(function (a, b) { return (a.title.length - b.title.length); });
+    scored.sort(function (a, b) { return b[0] - a[0] || a[1].title.length - b[1].title.length; });
+    out.tracks = scored.map(function (x) { return x[1]; });
+
+    /* nothing at all? loosen up: trim trailing letters off each word (Arabic
+       endings like ة/ه/ات vary) and look for it as a substring. */
+    if (!out.tracks.length) {
+      var loose = [];
+      allTracks().forEach(function (t) {
+        var hay = norm(t.title) + ' ' + norm(t.artist || '');
+        var okAll = qt.every(function (w) {
+          var s = w;
+          while (s.length > 3) { if (hay.indexOf(s) > -1) return true; s = s.slice(0, -1); }
+          return hay.indexOf(s) > -1;
+        });
+        if (okAll) loose.push(t);
+      });
+      loose.sort(function (a, b) { return a.title.length - b.title.length; });
+      out.tracks = loose;
+    }
+
+    var rankList = function (list, nameOf) {
+      var arr = [];
+      list.forEach(function (x) {
+        var n = norm(nameOf(x));
+        var s = hits(n, qt);
+        if (s < 0) return;
+        arr.push([n.indexOf(full) === 0 ? 900 + s : 500 + s, x]);
+      });
+      arr.sort(function (a, b) { return b[0] - a[0]; });
+      return arr.map(function (y) { return y[1]; });
+    };
+    out.artists = rankList(artists(), function (a) { return a.name; });
+    out.albums = rankList(albums(), function (a) { return a.name + ' ' + (a.artist || ''); });
+    out.playlists = rankList(playlists(), function (p) { return p.name; });
     return out;
   }
 
