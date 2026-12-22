@@ -443,8 +443,7 @@
     return '<div class="trow' + on + na + '">' +
       '<button class="tmain" data-play="' + esc(t.id) + '" data-i="' + i + '">' + cover(t) +
       '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
-      '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') +
-        (playable(t) ? '' : '<em class="na-tag">' + T('بدون صوت لحد ما نضيفه') + '</em>') + '</span></span>' +
+      '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
       '<span class="th-d">' + (playable(t) ? fmt(t.duration) : '—') + '</span></button>' +
       (opts.drag ? '<button class="drag" data-drag="' + i + T('" aria-label="اسحب">≡</button>') : '') +
       '<button class="rmenu" data-menu="' + esc(t.id) + '"' +
@@ -461,6 +460,11 @@
   function newCard() {
     return '<button class="plcard" data-newpl="1"><span class="plcard-art new">＋</span>' +
       T('<span class="plcard-t">بلاي ليست جديدة</span><span class="plcard-s">ابدأ من الأول</span></button>');
+  }
+  function noAudioNote(list) {
+    var n = (list || []).filter(function (t) { return !playable(t); }).length;
+    if (!n) return '';
+    return '<p class="na-note">' + n + T(' أغنية من غير ملف صوت لحد ما نضيفه') + '</p>';
   }
   function sectionHTML(title, items, more) {
     if (!items.length) return '';
@@ -610,7 +614,7 @@
         '<span class="cv" style="' + artStyle(T('كل الأغاني')) + '">♪</span>' +
         T('<span class="th-main"><span class="th-t">كل الأغاني</span>') +
         '<span class="th-a">' + st.tracks + T(' أغنية في مكتبتك</span></span></button></div>');
-      html += l.length ? '<div class="rows">' + l.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
+      html += l.length ? noAudioNote(l) + '<div class="rows">' + l.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
         : emptyState(T('مفيش أغاني معجب بها'), T('اضغط القلب في شاشة التشغيل أو من قائمة ⋯ على أي أغنية.'), T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'playlists') {
       var ps = DB.playlists();
@@ -1028,7 +1032,7 @@
       T('<button class="btn ghost" data-shuffle-play="1">عشوائي</button>') +
       T('<button class="iconbtn" data-pl-menu="1" aria-label="خيارات القايمة">⋯</button></div>');
     html += list.length
-      ? '<div class="rows">' + list.map(function (t, i) { return rowHTML(t, i, { drag: true, pl: p.id }); }).join('') + '</div>'
+      ? noAudioNote(list) + '<div class="rows">' + list.map(function (t, i) { return rowHTML(t, i, { drag: true, pl: p.id }); }).join('') + '</div>'
       : emptyState(T('القايمة فاضية'), T('من أي أغنية، اضغط ⋯ ← أضف إلى بلاي ليست.'), T('افتح مكتبتك'), 'library');
     $('#view').innerHTML = html;
     setActiveTab('library');

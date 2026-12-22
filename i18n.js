@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var EN = {
+    " أغنية من غير ملف صوت لحد ما نضيفه": " songs have no audio file yet — add the files and they play",
     "بدون صوت لحد ما نضيفه": "no audio yet",
     "التراك ده لسه من غير ملف صوت — ضيف الملف وهو يشتغل": "This track has no audio file yet — add the file and it will play",
     "ذوقك": "Your taste",

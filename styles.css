@@ -331,3 +331,5 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .na-tag{display:inline-block;margin-inline-start:6px;font-size:10.5px;font-style:normal;letter-spacing:.02em;
   color:var(--mu);border:1px solid var(--ln);border-radius:8px;padding:1px 6px;vertical-align:1px}
 .trow.noaudio .th-d{color:var(--mu)}
+
+.na-note{margin:6px 16px 10px;font-size:12px;color:var(--mu);line-height:1.5}
