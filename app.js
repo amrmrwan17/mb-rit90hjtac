@@ -556,8 +556,7 @@
     var q = S.query.trim();
     var html = '';
     if (!q) {
-      var rec = [];
-      try { rec = JSON.parse(localStorage.getItem('mb_searches') || '[]'); } catch (e) {}
+      var rec = pruneRecents(loadRecents());
       html = T('<h1 class="greet">دوّر</h1>');
       if (rec.length) {
         html += T('<div class="sec-head"><h3>بحثت قبل كده</h3><button class="link" data-clear-recents="1">مسح</button></div>');
@@ -1127,9 +1126,8 @@
       if (el.dataset.clearRecents) { localStorage.removeItem('mb_searches'); renderSearch(); return; }
       if (el.dataset.delq) {
         try {
-          var rl = JSON.parse(localStorage.getItem('mb_searches') || '[]');
-          rl = rl.filter(function (x) { return x !== el.dataset.delq; });
-          localStorage.setItem('mb_searches', JSON.stringify(rl));
+          var rl = loadRecents().filter(function (x) { return normQ(x) !== normQ(el.dataset.delq); });
+          saveRecents(rl);
         } catch (e) {}
         renderSearch();
         return;
@@ -1296,27 +1294,45 @@
   function saveRecents(list) {
     try { localStorage.setItem('mb_searches', JSON.stringify(list.slice(0, 10))); } catch (e) {}
   }
+  function cleanQ(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+  function normQ(s) {
+    // DB.norm lowercases, unifies Arabic letter shapes and strips punctuation
+    return DB.norm(cleanQ(s));
+  }
   function pruneRecents(list) {
-    // drop any entry that is just a prefix of a longer one
-    return list.filter(function (x, i) {
-      var lx = String(x).toLowerCase();
-      return !list.some(function (y, j) {
-        var ly = String(y).toLowerCase();
-        return j !== i && ly.length > lx.length && ly.indexOf(lx) === 0;
+    var seen = {}, out = [];
+    (list || []).forEach(function (x) {
+      var v = cleanQ(x);
+      if (v.length < 2) return;
+      var k = normQ(v);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      out.push(v);
+    });
+    return out.filter(function (x) {
+      var k = normQ(x);
+      return !out.some(function (y) {
+        var ky = normQ(y);
+        return ky.length > k.length && ky.indexOf(k) === 0;
       });
     });
   }
   function commitSearch(q) {
-    q = String(q || '').trim();
+    q = cleanQ(q);
     if (q.length < 2) return;
-    var lq = q.toLowerCase();
+    var k = normQ(q);
     var list = pruneRecents(loadRecents());
-    // a longer entry already covers this prefix: don't add a fragment
-    if (list.some(function (x) { return String(x).toLowerCase().indexOf(lq) === 0; })) {
+    // a longer stored entry already starts with this query: don't add a fragment
+    if (list.some(function (x) {
+      var kx = normQ(x);
+      return kx.length > k.length && kx.indexOf(k) === 0;
+    })) {
       saveRecents(list);
       return;
     }
-    list = list.filter(function (x) { return String(x).toLowerCase() !== lq; });
+    list = list.filter(function (x) { return normQ(x) !== k; });
     list.unshift(q);
     saveRecents(pruneRecents(list));
   }
