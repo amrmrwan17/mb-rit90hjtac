@@ -215,39 +215,82 @@
     var p = D.playlists[id]; if (!p) return [];
     return p.trackIds.map(function (t) { return D.tracks[t]; }).filter(Boolean);
   }
-  /* Partial, order-independent search. Every word of the query must appear
-     somewhere in the track's title / artist / album (or in an artist, album,
-     playlist name), with a single-letter tolerance on longer words.
-     Ranking: title starts with the whole query > title starts with the first
-     word > title contains it > artist > album. */
-  function find(q) {
-    var qt = tokens(q), out = { tracks: [], artists: [], albums: [], playlists: [] };
-    if (!qt.length) return out;
-    var full = norm(q);
-    var scored = [];
-    allTracks().forEach(function (t) {
-      var ti = norm(t.title), ar = norm(t.artist || ''), al = norm(t.album || '');
-      var st = hits(ti, qt), sa = hits(ar, qt), sl = al ? hits(al, qt) : -1;
-      var ok = (st > -1) || (sa > -1) || (sl > -1);
-      if (!ok) {
-        // words may be split across title and artist ("weeknd wake")
-        if (hits(ti + ' ' + ar, qt) < 0) return;
-        st = st > -1 ? st : 0; sa = sa > -1 ? sa : 0;
+  /* Partial, order-independent search.
+     - every word that matters (3+ letters) must land, or at least 70% of them
+     - Arabic is folded hard: harakat, tatweel, alef/ya/ta-marbuta/hamza seats,
+       and a word-final ه/ة is treated as ا (كده = كدا, حلوه = حلوا) because that
+       is how people actually type Egyptian.
+     - if nothing lands, retry with one word dropped, then with each word
+       dropped in turn, then with trailing letters trimmed. */
+  function wordKey(w) {
+    return w.replace(/[هة]$/, 'ا');
+  }
+  function tokens(s) {
+    var n = norm(s);
+    return n ? n.split(' ').map(wordKey) : [];
+  }
+  function hits(textN, qTokens) {
+    if (!qTokens.length) return 0;
+    var tt = textN ? textN.split(' ').map(wordKey) : [];
+    var need = 0, got = 0, short = 0, score = 0;
+    for (var i = 0; i < qTokens.length; i++) {
+      var q = qTokens[i];
+      var counts = q.length > 2;
+      if (counts) need++;
+      var best = 0;
+      for (var j = 0; j < tt.length; j++) {
+        if (tt[j] === q) { best = 3; break; }
+        if (tt[j].indexOf(q) === 0) { if (best < 2) best = 2; }
+        else if (tt[j].indexOf(q) > -1) { if (best < 1) best = 1; }
+        else if (q.length >= 4 && tt[j].length >= 4 && lev1(tt[j], q)) { if (best < 1) best = 1; }
       }
-      var rank;
-      if (ti === full) rank = 1000;
-      else if (ti.indexOf(full) === 0) rank = 900;
-      else if (st > 0) rank = 600 + st * 10;
-      else if (sa > 0) rank = 400 + sa * 5;
-      else if (sl > 0) rank = 300 + sl * 5;
-      else rank = 200;
-      scored.push([rank, t]);
-    });
+      if (best) { score += best; if (counts) got++; else short++; }
+    }
+    if (!need) return short ? score : -1;            // only tiny words: any hit is enough
+    return got >= Math.ceil(need * 0.7) ? score : -1;
+  }
+  function trackScore(t, qt) {
+    var ti = norm(t.title), ar = norm(t.artist || ''), al = norm(t.album || '');
+    var st = hits(ti, qt), sa = hits(ar, qt), sl = al ? hits(al, qt) : -1;
+    if (st < 0 && sa < 0 && sl < 0) {
+      // words may be split across title and artist ("weeknd wake")
+      if (hits(ti + ' ' + ar, qt) < 0) return -1;
+      st = Math.max(st, 0); sa = Math.max(sa, 0);
+    }
+    var full = qt.join(' ');
+    if (ti === full) return 1000;
+    if (ti.indexOf(full) === 0) return 900;
+    if (st > 0) return 600 + st * 10;
+    if (sa > 0) return 400 + sa * 5;
+    if (sl > 0) return 300 + sl * 5;
+    return 200;
+  }
+  function find(q) {
+    var qt0 = tokens(q), out = { tracks: [], artists: [], albums: [], playlists: [] };
+    if (!qt0.length) return out;
+    var sets = [qt0], i;
+    if (qt0.length > 1) {
+      sets.push(qt0.slice(0, qt0.length - 1));
+      for (i = 0; i < qt0.length && sets.length < 6; i++) {
+        var s2 = qt0.slice(0, i).concat(qt0.slice(i + 1));
+        if (s2.length) sets.push(s2);
+      }
+    }
+    var qt = qt0, scored = [], si;
+    for (si = 0; si < sets.length; si++) {
+      scored = [];
+      (function (toks, pen) {
+        allTracks().forEach(function (t) {
+          var r = trackScore(t, toks);
+          if (r >= 0) scored.push([r - pen, t]);
+        });
+      })(sets[si], si * 5);
+      if (scored.length) { qt = sets[si]; break; }
+    }
     scored.sort(function (a, b) { return b[0] - a[0] || a[1].title.length - b[1].title.length; });
     out.tracks = scored.map(function (x) { return x[1]; });
 
-    /* nothing at all? loosen up: trim trailing letters off each word (Arabic
-       endings like ة/ه/ات vary) and look for it as a substring. */
+    /* still nothing? trim trailing letters off each word and look for it inside */
     if (!out.tracks.length) {
       var loose = [];
       allTracks().forEach(function (t) {
@@ -263,6 +306,7 @@
       out.tracks = loose;
     }
 
+    var full = qt.join(' ');
     var rankList = function (list, nameOf) {
       var arr = [];
       list.forEach(function (x) {

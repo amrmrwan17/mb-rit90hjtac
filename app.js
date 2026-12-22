@@ -44,8 +44,9 @@
     var ini = esc(initials(label));
     var st = artStyle(label || 'x');
     if (t && t.cover) {
+      var set = t.cover64 ? ' srcset="' + esc(t.cover64) + ' 64w, ' + esc(t.cover) + ' 300w" sizes="' + (c === 'cv' ? '56px' : '300px') + '"' : '';
       return '<span class="' + c + '" style="' + st + '">' + ini +
-        '<img src="' + esc(t.cover) + '" alt="" loading="lazy" data-ini="' + ini + '" data-st="' + esc(st) + '"></span>';
+        '<img src="' + esc(t.cover) + '"' + set + ' alt="" loading="lazy" decoding="async" data-ini="' + ini + '" data-st="' + esc(st) + '"></span>';
     }
     return '<span class="' + c + '" style="' + st + '">' + ini + '</span>';
   }
@@ -120,6 +121,7 @@
     var raw = trackUrl(t);
     if (!raw) { setMeta(t); renderBar(); renderPlayer(); toast(T('التراك ده لسه من غير ملف صوت — ضيف الملف وهو يشتغل')); return; }
     setMeta(t);
+    ensureAhead(4);
     DB.play(t.id);
     accentFromArt(t.cover);
     if (S.extras) loadLyrics(t);
@@ -223,6 +225,21 @@
     pool.forEach(function (t) { S.queue.push(miniTrack(t)); });
     saveState();
     if (!$('#player').hidden) renderPlayer();
+    return pool.length;
+  }
+  /* whatever is playing, keep suggestions ready behind it: if fewer than
+     `min` tracks are left, top the queue up right away. */
+  function ensureAhead(min) {
+    if (!S.autoq || !S.queue.length) return 0;
+    min = min || 4;
+    var left = S.queue.length - 1 - S.qi;
+    if (left >= min) return 0;
+    var excl = S.queue.map(function (x) { return x.id; });
+    var seeds = S.queue.slice(Math.max(0, S.qi - 1), S.qi + 1).map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean);
+    if (seeds.length < 2) seeds = seeds.concat(S.queue.slice(-3).map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean));
+    var pool = fillerPool(seeds, excl, Math.max(5, min - left + 2));
+    pool.forEach(function (t) { S.queue.push(miniTrack(t)); });
+    if (pool.length) saveState();
     return pool.length;
   }
   function autoExtend() {
@@ -1245,7 +1262,7 @@
     if (!t) { closePlayer(); return; }
     $('#pArt').innerHTML = '<span class="ph" style="' + artStyle(t.title) + ';width:100%;height:100%;display:grid;place-items:center">' +
       esc(initials(t.title)) + '</span>' +
-      (t.cover ? '<img src="' + esc(t.cover) + '" alt="" data-ini="' + esc(initials(t.title)) + '">' : '');
+      (t.cover ? '<img src="' + esc(t.cover) + '"' + (t.cover64 ? ' srcset="' + esc(t.cover64) + ' 64w, ' + esc(t.cover) + ' 300w" sizes="300px"' : '') + ' alt="" decoding="async" data-ini="' + esc(initials(t.title)) + '">' : '');
     $('#pTitle').textContent = t.title;
     $('#pSub').textContent = (t.artist || '') + (t.album ? ' · ' + t.album : '');
     $('#pPlay').innerHTML = '<svg class="ic"><use href="#i-' + (audio.paused ? 'play' : 'pause') + '"/></svg>';
