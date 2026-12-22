@@ -39,9 +39,25 @@
   }
   function cover(t, cls) {
     var c = cls || 'cv';
-    if (t && t.cover) return '<span class="' + c + '"><img src="' + esc(t.cover) + '" alt="" loading="lazy"></span>';
-    return '<span class="' + c + '" style="' + artStyle((t && (t.title || t.name)) || 'x') + '">' + esc(initials((t && (t.title || t.name)) || '')) + '</span>';
+    var label = (t && (t.title || t.name)) || '';
+    var ini = esc(initials(label));
+    var st = artStyle(label || 'x');
+    if (t && t.cover) {
+      return '<span class="' + c + '" style="' + st + '"><img src="' + esc(t.cover) + '" alt="" loading="lazy"' +
+        ' data-ini="' + ini + '" data-st="' + esc(st) + '"></span>';
+    }
+    return '<span class="' + c + '" style="' + st + '">' + ini + '</span>';
   }
+  // broken artwork falls back to the initials tile instead of a broken-image icon
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset || !img.dataset.ini) return;
+    var p = img.parentNode;
+    var ini = img.dataset.ini, st = img.dataset.st || '';
+    img.remove();
+    p.textContent = ini;
+    p.setAttribute('style', st);
+  }, true);
   function toast(msg) {
     var el = $('#toast');
     el.textContent = msg; el.classList.add('on');
