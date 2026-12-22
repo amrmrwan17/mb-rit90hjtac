@@ -630,8 +630,8 @@
         return '<button class="trow" data-album="' + esc(a.id) + '">' + cover(a) +
           '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span><span class="th-a">' + esc(a.artist || '') + '</span></span></button>';
       };
-      html += alFull.length ? T('<div class="sec-head"><h3>ألبومات</h3></div>') + '<div class="rows">' + alFull.map(albRow).join('') + '</div>' : '';
-      html += alSingles.length ? T('<div class="sec-head"><h3>سينجلز</h3></div>') + '<div class="rows">' + alSingles.map(albRow).join('') + '</div>' : '';
+      html += alFull.length ? '<div class="sec-head"><h3>' + T('ألبومات') + '</h3></div>' + '<div class="rows">' + alFull.map(albRow).join('') + '</div>' : '';
+      html += alSingles.length ? '<div class="sec-head"><h3>' + T('سينجلز') + '</h3></div>' + '<div class="rows">' + alSingles.map(albRow).join('') + '</div>' : '';
       if (!al.length) html += emptyState(T('مفيش ألبومات لسه'), T('الألبومات بتظهر لوحدها لما تستورد بياناتك أو تضيف ملفات صوت.'), T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'taste') {
       html += '<div id="tasteWrap">' + skeletonRows(4) + '</div>';
