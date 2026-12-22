@@ -598,7 +598,7 @@
 
   function renderLibrary() {
     var st = DB.stats();
-    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['history', T('السجل')]];
+    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['history', T('السجل')], ['taste', T('ذوقك')]];
     var html = T('<h1 class="greet">مكتبتي</h1><div class="seg">') + tabs.map(function (t) {
       return '<button class="seg-b' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -623,6 +623,8 @@
         return '<button class="trow" data-album="' + esc(a.id) + '">' + cover(a) +
           '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span><span class="th-a">' + esc(a.artist || '') + '</span></span></button>';
       }).join('') + '</div>' : emptyState(T('مفيش ألبومات لسه'), T('الألبومات بتظهر لوحدها لما تستورد بياناتك أو تضيف ملفات صوت.'), T('دوّر على أغنية'), 'search');
+    } else if (S.tab === 'taste') {
+      html += '<div id="tasteWrap">' + skeletonRows(4) + '</div>';
     } else if (S.tab === 'history') {
       html += '<div id="histWrap">' + skeletonRows(5) + '</div>';
     } else {
@@ -637,6 +639,52 @@
     $('#view').innerHTML = html;
     setActiveTab('library');
     if (S.tab === 'history') fillHistory();
+    if (S.tab === 'taste') fillTaste();
+  }
+
+  function fillTaste() {
+    var w = $('#tasteWrap');
+    if (!w || !window.Taste) return;
+    Taste.compute(true).then(function (p) {
+      var st = Taste.stat(), conf = Taste.confidence();
+      var arts = Object.keys(p.artists).map(function (k) {
+        return { id: k, w: p.artists[k].w, n: p.artists[k].n, name: (DB.D.artists[k] || {}).name || k };
+      }).filter(function (a) { return a.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 8);
+      var topTracks = Object.keys(p.tracks).map(function (k) {
+        return { id: k, w: p.tracks[k].w, t: DB.D.tracks[k] };
+      }).filter(function (x) { return x.t && x.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 6);
+      var hourMax = Math.max.apply(null, p.hours.concat([0.0001]));
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('ملخص') + '</h3></div>';
+      html += '<div class="taste-stats">' +
+        '<span><b>' + st.plays + '</b>' + T(' تشغيل') + '</span>' +
+        '<span><b>' + st.distinct + '</b>' + T(' أغنية') + '</span>' +
+        '<span><b>' + st.likes + '</b>' + T(' إعجاب') + '</span>' +
+        '<span><b>' + (conf === 'cold' ? T('لسه') : conf === 'warming' ? T('بدأ يفهم') : T('واضح')) + '</b></span>' +
+        '</div>';
+      if (conf === 'cold') {
+        html += '<p class="hint">' + T('استمع شوية وهبدأ أقترح عليك.') + '</p>';
+      }
+      if (arts.length) {
+        html += '<div class="sec-head"><h3>' + T('فنانينك') + '</h3></div><div class="rows">';
+        html += arts.map(function (a) {
+          return '<button class="trow" data-artist="' + esc(a.id) + '">' +
+            '<span class="cv round" style="' + artStyle(a.name) + '">' + esc(initials(a.name)) + '</span>' +
+            '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span>' +
+            '<span class="th-a">' + a.n + T(' تشغيل') + '</span></span></button>';
+        }).join('') + '</div>';
+      }
+      if (topTracks.length) {
+        html += '<div class="sec-head"><h3>' + T('أكتر حاجة بتسمعها') + '</h3></div><div class="rows">';
+        html += topTracks.map(function (x, i) { return rowHTML(x.t, i); }).join('') + '</div>';
+      }
+      html += '<div class="sec-head"><h3>' + T('بتسمع امتى') + '</h3></div>';
+      html += '<div class="clock">' + p.hours.map(function (h, i) {
+        var pct = Math.round(Math.max(0, h) / hourMax * 100);
+        return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
+      }).join('') + '</div>';
+      w.innerHTML = html;
+    });
   }
 
   function dayLabel(d) {
@@ -724,6 +772,52 @@
     $('#view').innerHTML = html;
     setActiveTab('library');
     if (S.tab === 'history') fillHistory();
+    if (S.tab === 'taste') fillTaste();
+  }
+
+  function fillTaste() {
+    var w = $('#tasteWrap');
+    if (!w || !window.Taste) return;
+    Taste.compute(true).then(function (p) {
+      var st = Taste.stat(), conf = Taste.confidence();
+      var arts = Object.keys(p.artists).map(function (k) {
+        return { id: k, w: p.artists[k].w, n: p.artists[k].n, name: (DB.D.artists[k] || {}).name || k };
+      }).filter(function (a) { return a.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 8);
+      var topTracks = Object.keys(p.tracks).map(function (k) {
+        return { id: k, w: p.tracks[k].w, t: DB.D.tracks[k] };
+      }).filter(function (x) { return x.t && x.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 6);
+      var hourMax = Math.max.apply(null, p.hours.concat([0.0001]));
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('ملخص') + '</h3></div>';
+      html += '<div class="taste-stats">' +
+        '<span><b>' + st.plays + '</b>' + T(' تشغيل') + '</span>' +
+        '<span><b>' + st.distinct + '</b>' + T(' أغنية') + '</span>' +
+        '<span><b>' + st.likes + '</b>' + T(' إعجاب') + '</span>' +
+        '<span><b>' + (conf === 'cold' ? T('لسه') : conf === 'warming' ? T('بدأ يفهم') : T('واضح')) + '</b></span>' +
+        '</div>';
+      if (conf === 'cold') {
+        html += '<p class="hint">' + T('استمع شوية وهبدأ أقترح عليك.') + '</p>';
+      }
+      if (arts.length) {
+        html += '<div class="sec-head"><h3>' + T('فنانينك') + '</h3></div><div class="rows">';
+        html += arts.map(function (a) {
+          return '<button class="trow" data-artist="' + esc(a.id) + '">' +
+            '<span class="cv round" style="' + artStyle(a.name) + '">' + esc(initials(a.name)) + '</span>' +
+            '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span>' +
+            '<span class="th-a">' + a.n + T(' تشغيل') + '</span></span></button>';
+        }).join('') + '</div>';
+      }
+      if (topTracks.length) {
+        html += '<div class="sec-head"><h3>' + T('أكتر حاجة بتسمعها') + '</h3></div><div class="rows">';
+        html += topTracks.map(function (x, i) { return rowHTML(x.t, i); }).join('') + '</div>';
+      }
+      html += '<div class="sec-head"><h3>' + T('بتسمع امتى') + '</h3></div>';
+      html += '<div class="clock">' + p.hours.map(function (h, i) {
+        var pct = Math.round(Math.max(0, h) / hourMax * 100);
+        return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
+      }).join('') + '</div>';
+      w.innerHTML = html;
+    });
   }
 
   function dayLabel(d) {
@@ -793,6 +887,52 @@
     $('#view').innerHTML = html;
     setActiveTab('library');
     if (S.tab === 'history') fillHistory();
+    if (S.tab === 'taste') fillTaste();
+  }
+
+  function fillTaste() {
+    var w = $('#tasteWrap');
+    if (!w || !window.Taste) return;
+    Taste.compute(true).then(function (p) {
+      var st = Taste.stat(), conf = Taste.confidence();
+      var arts = Object.keys(p.artists).map(function (k) {
+        return { id: k, w: p.artists[k].w, n: p.artists[k].n, name: (DB.D.artists[k] || {}).name || k };
+      }).filter(function (a) { return a.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 8);
+      var topTracks = Object.keys(p.tracks).map(function (k) {
+        return { id: k, w: p.tracks[k].w, t: DB.D.tracks[k] };
+      }).filter(function (x) { return x.t && x.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 6);
+      var hourMax = Math.max.apply(null, p.hours.concat([0.0001]));
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('ملخص') + '</h3></div>';
+      html += '<div class="taste-stats">' +
+        '<span><b>' + st.plays + '</b>' + T(' تشغيل') + '</span>' +
+        '<span><b>' + st.distinct + '</b>' + T(' أغنية') + '</span>' +
+        '<span><b>' + st.likes + '</b>' + T(' إعجاب') + '</span>' +
+        '<span><b>' + (conf === 'cold' ? T('لسه') : conf === 'warming' ? T('بدأ يفهم') : T('واضح')) + '</b></span>' +
+        '</div>';
+      if (conf === 'cold') {
+        html += '<p class="hint">' + T('استمع شوية وهبدأ أقترح عليك.') + '</p>';
+      }
+      if (arts.length) {
+        html += '<div class="sec-head"><h3>' + T('فنانينك') + '</h3></div><div class="rows">';
+        html += arts.map(function (a) {
+          return '<button class="trow" data-artist="' + esc(a.id) + '">' +
+            '<span class="cv round" style="' + artStyle(a.name) + '">' + esc(initials(a.name)) + '</span>' +
+            '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span>' +
+            '<span class="th-a">' + a.n + T(' تشغيل') + '</span></span></button>';
+        }).join('') + '</div>';
+      }
+      if (topTracks.length) {
+        html += '<div class="sec-head"><h3>' + T('أكتر حاجة بتسمعها') + '</h3></div><div class="rows">';
+        html += topTracks.map(function (x, i) { return rowHTML(x.t, i); }).join('') + '</div>';
+      }
+      html += '<div class="sec-head"><h3>' + T('بتسمع امتى') + '</h3></div>';
+      html += '<div class="clock">' + p.hours.map(function (h, i) {
+        var pct = Math.round(Math.max(0, h) / hourMax * 100);
+        return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
+      }).join('') + '</div>';
+      w.innerHTML = html;
+    });
   }
 
   function dayLabel(d) {
@@ -892,6 +1032,52 @@
     $('#view').innerHTML = html;
     setActiveTab('library');
     if (S.tab === 'history') fillHistory();
+    if (S.tab === 'taste') fillTaste();
+  }
+
+  function fillTaste() {
+    var w = $('#tasteWrap');
+    if (!w || !window.Taste) return;
+    Taste.compute(true).then(function (p) {
+      var st = Taste.stat(), conf = Taste.confidence();
+      var arts = Object.keys(p.artists).map(function (k) {
+        return { id: k, w: p.artists[k].w, n: p.artists[k].n, name: (DB.D.artists[k] || {}).name || k };
+      }).filter(function (a) { return a.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 8);
+      var topTracks = Object.keys(p.tracks).map(function (k) {
+        return { id: k, w: p.tracks[k].w, t: DB.D.tracks[k] };
+      }).filter(function (x) { return x.t && x.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 6);
+      var hourMax = Math.max.apply(null, p.hours.concat([0.0001]));
+      var html = '';
+      html += '<div class="sec-head"><h3>' + T('ملخص') + '</h3></div>';
+      html += '<div class="taste-stats">' +
+        '<span><b>' + st.plays + '</b>' + T(' تشغيل') + '</span>' +
+        '<span><b>' + st.distinct + '</b>' + T(' أغنية') + '</span>' +
+        '<span><b>' + st.likes + '</b>' + T(' إعجاب') + '</span>' +
+        '<span><b>' + (conf === 'cold' ? T('لسه') : conf === 'warming' ? T('بدأ يفهم') : T('واضح')) + '</b></span>' +
+        '</div>';
+      if (conf === 'cold') {
+        html += '<p class="hint">' + T('استمع شوية وهبدأ أقترح عليك.') + '</p>';
+      }
+      if (arts.length) {
+        html += '<div class="sec-head"><h3>' + T('فنانينك') + '</h3></div><div class="rows">';
+        html += arts.map(function (a) {
+          return '<button class="trow" data-artist="' + esc(a.id) + '">' +
+            '<span class="cv round" style="' + artStyle(a.name) + '">' + esc(initials(a.name)) + '</span>' +
+            '<span class="th-main"><span class="th-t">' + esc(a.name) + '</span>' +
+            '<span class="th-a">' + a.n + T(' تشغيل') + '</span></span></button>';
+        }).join('') + '</div>';
+      }
+      if (topTracks.length) {
+        html += '<div class="sec-head"><h3>' + T('أكتر حاجة بتسمعها') + '</h3></div><div class="rows">';
+        html += topTracks.map(function (x, i) { return rowHTML(x.t, i); }).join('') + '</div>';
+      }
+      html += '<div class="sec-head"><h3>' + T('بتسمع امتى') + '</h3></div>';
+      html += '<div class="clock">' + p.hours.map(function (h, i) {
+        var pct = Math.round(Math.max(0, h) / hourMax * 100);
+        return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
+      }).join('') + '</div>';
+      w.innerHTML = html;
+    });
   }
 
   function dayLabel(d) {

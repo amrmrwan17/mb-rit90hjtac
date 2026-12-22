@@ -2,6 +2,17 @@
 (function () {
   'use strict';
   var EN = {
+    "ذوقك": "Your taste",
+    "ملخص": "Summary",
+    " تشغيل": " plays",
+    " أغنية": " songs",
+    " إعجاب": " likes",
+    "لسه": "warming up",
+    "بدأ يفهم": "learning",
+    "واضح": "clear",
+    "فنانينك": "Your artists",
+    "أكتر حاجة بتسمعها": "On repeat",
+    "بتسمع امتى": "When you listen",
     "لسه بتعلّم ذوقك": "Still learning your taste",
     "استمع شوية وهبدأ أقترح عليك.": "Listen a bit and I'll start suggesting.",
     " تشغيل كمان.": " more plays.",
