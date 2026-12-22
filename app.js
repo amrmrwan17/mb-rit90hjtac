@@ -156,7 +156,7 @@
     if (!S.queue.length) return;
     if (window.Taste) Taste.end(d > 0 ? 'fwdbtn' : 'backbtn', audio.currentTime || 0);
     var i = S.qi + d;
-    if (i >= S.queue.length && d > 0 && S.autoq && S.repeat !== 'one') extendSync(8);
+    if (i >= S.queue.length && d > 0 && S.repeat !== 'one') extendSync(8);
     if (i < 0) i = S.repeat === 'off' ? 0 : S.queue.length - 1;
     if (i >= S.queue.length) i = S.repeat === 'off' ? S.queue.length - 1 : 0;
     S.qi = i;
@@ -204,11 +204,14 @@
   /* build the queue as: 2 from what he picked, 1 suggestion, repeat, then all
      suggestions. So the queue never dead-ends on a short list. */
   function mixQueue(list) {
-    if (!list.length || !S.autoq) return list.slice();
+    if (!list.length) return list.slice();
+    /* the toggle only decides whether suggestions are interleaved (on) or
+       appended after the list (off). It can never stop the queue growing. */
     var ids = list.map(function (t) { return t.id; });
     var want = Math.max(4, Math.ceil(list.length / 2) + 4);
     var pool = fillerPool(list.slice(0, 12), ids, want);
     if (!pool.length) return list.slice();
+    if (!S.autoq) return list.concat(pool);
     var out = [], pi = 0;
     for (var i = 0; i < list.length; i++) {
       out.push(list[i]);
@@ -230,7 +233,7 @@
   /* whatever is playing, keep suggestions ready behind it: if fewer than
      `min` tracks are left, top the queue up right away. */
   function ensureAhead(min) {
-    if (!S.autoq || !S.queue.length) return 0;
+    if (!S.queue.length) return 0;
     min = min || 4;
     var left = S.queue.length - 1 - S.qi;
     if (left >= min) return 0;
@@ -1263,6 +1266,8 @@
     $('#pArt').innerHTML = '<span class="ph" style="' + artStyle(t.title) + ';width:100%;height:100%;display:grid;place-items:center">' +
       esc(initials(t.title)) + '</span>' +
       (t.cover ? '<img src="' + esc(t.cover) + '"' + (t.cover64 ? ' srcset="' + esc(t.cover64) + ' 64w, ' + esc(t.cover) + ' 300w" sizes="300px"' : '') + ' alt="" decoding="async" data-ini="' + esc(initials(t.title)) + '">' : '');
+    var qc = $('#qCount');
+    if (qc) qc.textContent = S.queue.length ? (T('الكيو · ') + S.queue.length) : '';
     $('#pTitle').textContent = t.title;
     $('#pSub').textContent = (t.artist || '') + (t.album ? ' · ' + t.album : '');
     $('#pPlay').innerHTML = '<svg class="ic"><use href="#i-' + (audio.paused ? 'play' : 'pause') + '"/></svg>';
@@ -1796,7 +1801,7 @@
       if (window.Taste) Taste.end('trackdone', audio.duration || 0);
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
       var atEnd = S.qi >= S.queue.length - 1;
-      if (atEnd && S.repeat === 'off' && S.autoq) {
+      if (atEnd && S.repeat === 'off') {
         autoExtend();
         return;
       }
@@ -2039,8 +2044,13 @@
     var af = $('#audioFile');
     if (af) af.addEventListener('change', function () { addAudioFiles(this.files); this.value = ''; });
     try {
-      var aq0 = localStorage.getItem('mb_autoq');
-      if (aq0 === '0') S.autoq = false;
+      /* one-time cleanup: an old stored '0' used to switch the whole
+         suggestion engine off and left people with a one-track queue */
+      if (!localStorage.getItem('mb_autoq_v2')) {
+        localStorage.removeItem('mb_autoq');
+        localStorage.setItem('mb_autoq_v2', '1');
+      }
+      if (localStorage.getItem('mb_autoq') === '0') S.autoq = false;
     } catch (e) {}
     var aqBtn = $('#aqTg');
     if (aqBtn) aqBtn.setAttribute('aria-pressed', S.autoq ? 'true' : 'false');
