@@ -43,8 +43,8 @@
     var ini = esc(initials(label));
     var st = artStyle(label || 'x');
     if (t && t.cover) {
-      return '<span class="' + c + '" style="' + st + '"><img src="' + esc(t.cover) + '" alt="" loading="lazy"' +
-        ' data-ini="' + ini + '" data-st="' + esc(st) + '"></span>';
+      return '<span class="' + c + '" style="' + st + '">' + ini +
+        '<img src="' + esc(t.cover) + '" alt="" loading="lazy" data-ini="' + ini + '" data-st="' + esc(st) + '"></span>';
     }
     return '<span class="' + c + '" style="' + st + '">' + ini + '</span>';
   }
@@ -759,7 +759,11 @@
   /* ---------------- bottom bar + full player ---------------- */
   function renderBar() {
     var t = S.current;
-    $('#barArt').innerHTML = t ? (t.cover ? '<img src="' + esc(t.cover) + '" alt="">' : '<span class="ph" style="' + artStyle(t.title) + '">' + esc(initials(t.title)) + '</span>') : '';
+    $('#barArt').innerHTML = t
+      ? '<span class="ph" style="' + artStyle(t.title) + ';width:100%;height:100%;display:grid;place-items:center">' +
+        esc(initials(t.title)) + '</span>' +
+        (t.cover ? '<img src="' + esc(t.cover) + '" alt="" data-ini="' + esc(initials(t.title)) + '">' : '')
+      : '';
     $('#barTitle').textContent = t ? t.title : 'اختار أغنية';
     $('#barSub').textContent = t ? (t.artist || '') : '';
     $('#barPlay').innerHTML = '<svg class="ic"><use href="#i-' + (audio.paused ? 'play' : 'pause') + '"/></svg>';
@@ -774,8 +778,9 @@
     if ($('#player').hidden) return;
     var t = S.current;
     if (!t) { closePlayer(); return; }
-    $('#pArt').innerHTML = t.cover ? '<img src="' + esc(t.cover) + '" alt="">'
-      : '<span class="ph" style="' + artStyle(t.title) + '">' + esc(initials(t.title)) + '</span>';
+    $('#pArt').innerHTML = '<span class="ph" style="' + artStyle(t.title) + ';width:100%;height:100%;display:grid;place-items:center">' +
+      esc(initials(t.title)) + '</span>' +
+      (t.cover ? '<img src="' + esc(t.cover) + '" alt="" data-ini="' + esc(initials(t.title)) + '">' : '');
     $('#pTitle').textContent = t.title;
     $('#pSub').textContent = (t.artist || '') + (t.album ? ' · ' + t.album : '');
     $('#pPlay').innerHTML = '<svg class="ic"><use href="#i-' + (audio.paused ? 'play' : 'pause') + '"/></svg>';
