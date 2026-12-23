@@ -208,7 +208,14 @@
       .map(function (id) { return D.tracks[id]; });
   }
   function likedTracks() { return D.likes.map(function (id) { return D.tracks[id]; }).filter(Boolean); }
-  function playlists() { return Object.keys(D.playlists).map(function (k) { return D.playlists[k]; }); }
+  /* the ride playlist is pinned first everywhere playlists are listed */
+  var PINNED = { 'p:wheel': 1 };
+  function playlists() {
+    var all = Object.keys(D.playlists).map(function (k) { return D.playlists[k]; });
+    var pin = all.filter(function (p) { return PINNED[p.id]; });
+    var rest = all.filter(function (p) { return !PINNED[p.id]; });
+    return pin.concat(rest);
+  }
   function albums() { return Object.keys(D.albums).map(function (k) { return D.albums[k]; }); }
   function artists() { return Object.keys(D.artists).map(function (k) { return D.artists[k]; }); }
   function playlistTracks(id) {
