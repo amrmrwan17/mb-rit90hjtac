@@ -351,7 +351,8 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 #pFlag{font-size:16px}
 
 /* ---------- volume ---------- */
-.volrow{display:flex;align-items:center;gap:10px;margin:10px 6px 2px}
+.volrow{display:flex;align-items:center;gap:10px;margin:10px 6px 2px;max-width:420px}
+@media (max-width:700px){.volrow{max-width:none}}
 .volrow .iconbtn{flex:0 0 auto;width:34px;height:34px}
 .vol{-webkit-appearance:none;appearance:none;flex:1;height:26px;background:transparent;margin:0}
 .vol::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:rgba(255,255,255,.18)}
