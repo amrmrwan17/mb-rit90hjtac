@@ -209,10 +209,11 @@
   }
   function likedTracks() { return D.likes.map(function (id) { return D.tracks[id]; }).filter(Boolean); }
   /* the ride playlist is pinned first everywhere playlists are listed */
-  var PINNED = { 'p:wheel': 1 };
+  var PINNED = { 'p:wheel': 1, 'p:boost': 2 };
   function playlists() {
     var all = Object.keys(D.playlists).map(function (k) { return D.playlists[k]; });
-    var pin = all.filter(function (p) { return PINNED[p.id]; });
+    var pin = all.filter(function (p) { return PINNED[p.id]; })
+      .sort(function (a, b) { return PINNED[a.id] - PINNED[b.id]; });
     var rest = all.filter(function (p) { return !PINNED[p.id]; });
     return pin.concat(rest);
   }
