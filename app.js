@@ -11,7 +11,7 @@
     view: 'home', tab: 'liked', query: '', results: null,
     playlistId: null, artistId: null, albumId: null, allKind: 'recent',
     queue: [], qi: -1, current: null, playing: false,
-    shuffle: false, repeat: 'off', theme: 'night', extras: false, autoq: true,
+    shuffle: false, repeat: 'off', theme: 'night', extras: false, autoq: true, vol: 1, muted: false,
     recents: []
   };
 
@@ -175,6 +175,20 @@
       document.body.appendChild(ta); ta.select(); document.execCommand('copy');
       document.body.removeChild(ta);
     } catch (e) {}
+  }
+
+  function applyVolume() {
+    try { audio.volume = S.vol; audio.muted = !!S.muted; } catch (e) {}
+    var el = $('#pVol');
+    if (el) el.value = String(Math.round(S.vol * 100));
+    var n = $('#pVolN');
+    if (n) n.textContent = S.muted ? '0' : String(Math.round(S.vol * 100));
+    var m = $('#pMute');
+    if (m) {
+      m.classList.toggle('on', !!S.muted);
+      m.innerHTML = '<svg class="ic"><use href="#i-' + (S.muted ? 'volx' : 'vol') + '"/></svg>';
+      m.setAttribute('aria-pressed', S.muted ? 'true' : 'false');
+    }
   }
 
   function loadTrack(t, autoplay, startAt) {
@@ -1825,6 +1839,29 @@
       });
       $('#pFlag').addEventListener('click', function () { if (S.current) openFlag(S.current.id); });
     }
+    /* volume: audio element only, saved so it survives reloads */
+    try {
+      var v0 = parseFloat(localStorage.getItem('mb_vol'));
+      if (!isNaN(v0)) S.vol = Math.max(0, Math.min(1, v0));
+      S.muted = localStorage.getItem('mb_mute') === '1';
+    } catch (e) {}
+    applyVolume();
+    var volEl = $('#pVol');
+    if (volEl) {
+      volEl.addEventListener('input', function () {
+        S.vol = Math.max(0, Math.min(1, (parseFloat(this.value) || 0) / 100));
+        if (S.vol > 0) S.muted = false;
+        applyVolume();
+        try { localStorage.setItem('mb_vol', String(S.vol)); localStorage.setItem('mb_mute', S.muted ? '1' : '0'); } catch (e) {}
+      });
+    }
+    var muteEl = $('#pMute');
+    if (muteEl) muteEl.addEventListener('click', function () {
+      S.muted = !S.muted;
+      applyVolume();
+      try { localStorage.setItem('mb_mute', S.muted ? '1' : '0'); } catch (e) {}
+      toast(S.muted ? T('الصوت مكتوم') : T('الصوت رجع'));
+    });
     var aq = $('#aqTg');
     if (aq) aq.addEventListener('click', function () {
       S.autoq = !S.autoq;

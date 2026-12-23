@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=139">
+<link rel="stylesheet" href="styles.css?v=140">
 </head>
 <body>
 
@@ -22,6 +22,8 @@
   <symbol id="i-repeat1" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 014-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 01-4 4H3"/><path d="M12 10v5" stroke-linecap="round"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-9-8.6A5 5 0 0112 6a5 5 0 019 5.4C19 15.7 12 20 12 20z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7"/><path d="M19 6a8.5 8.5 0 010 12"/></symbol>
+  <symbol id="i-volx" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
@@ -96,6 +98,11 @@
     <div class="p-seek">
       <input id="pSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم">
       <div class="p-times"><span id="pCur">0:00</span><span id="pDur">0:00</span></div>
+    </div>
+    <div class="volrow">
+      <button id="pMute" class="iconbtn" aria-label="كتم" data-en-al="Mute"><svg class="ic"><use href="#i-vol"/></svg></button>
+      <input id="pVol" class="vol" type="range" min="0" max="100" step="1" value="100" aria-label="مستوى الصوت" data-en-al="Volume">
+      <span id="pVolN" class="voln">100</span>
     </div>
     <div class="p-controls">
       <button id="pShuffle" class="iconbtn" aria-label="عشوائي" data-en-al="Shuffle"><svg class="ic"><use href="#i-shuffle"/></svg></button>
@@ -198,11 +205,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=139"></script>
-<script src="i18n.js?v=139"></script>
-<script src="data.js?v=139"></script>
-<script src="taste.js?v=139"></script>
-<script src="app.js?v=139"></script>
+<script src="files.js?v=140"></script>
+<script src="i18n.js?v=140"></script>
+<script src="data.js?v=140"></script>
+<script src="taste.js?v=140"></script>
+<script src="app.js?v=140"></script>
 <script>window.__v="87";</script>
 </body>
 </html>
