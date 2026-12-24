@@ -7,7 +7,7 @@
    - audio from the worker is passed through; a full (non-Range) fetch such as a
      download is copied into the media cache, and later Range requests are served
      from that copy so a downloaded track plays offline. */
-var VERSION = '164';
+var VERSION = '165';
 var SHELL = 'mb-shell-' + VERSION;
 var STATIC = 'mb-static-' + VERSION;
 var MEDIA = 'mb-media-v1';
@@ -77,12 +77,30 @@ async function audioFetch(request) {
   return res;
 }
 
+/* A plain fetch() inside a service worker still obeys the browser's HTTP cache,
+   and GitHub Pages serves HTML with max-age=600. That is how an installed app
+   could keep reloading into the same old index.html after an update. So a
+   navigation asks the network with cache:'no-store', and only falls back to the
+   cached shell when the network is slow or gone. */
 async function networkFirst(request) {
+  var cache = null;
+  var cached = function () {
+    return caches.open(SHELL).then(function (c) {
+      cache = c;
+      return c.match(request, { ignoreSearch: true });
+    }).then(function (hit) {
+      return hit || cache.match('./index.html', { ignoreSearch: true }) || cache.match('./');
+    });
+  };
   try {
-    return await fetch(request);
+    var res = await Promise.race([
+      fetch(request, { cache: 'no-store' }),
+      new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 4500); })
+    ]);
+    if (res && res.ok) return res;
+    throw new Error('bad response');
   } catch (e) {
-    var cache = await caches.open(SHELL);
-    var hit = (await cache.match(request)) || (await cache.match('./index.html')) || (await cache.match('./'));
+    var hit = await cached();
     if (hit) return hit;
     throw e;
   }
