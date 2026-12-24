@@ -243,6 +243,66 @@
     if (DB.isLiked(id)) { try { serverLyrics(DB.D.tracks[id], lyToken); } catch (e) {} }
     return DB.isLiked(id);
   }
+  function likeCurrent() {
+    var t = S.current;
+    if (!t) return;
+    var nowLiked = true;
+    try { nowLiked = !DB.isLiked(t.id); } catch (e) { nowLiked = true; }
+    try { DB.like(t.id, nowLiked); } catch (e) {
+      try { DB.D.likes = []; DB.like(t.id, nowLiked); } catch (e2) { toast(T('مش قادر أعدّل الإعجاب — جرّب تاني')); return; }
+    }
+    var saved = true;
+    try { DB.save(); } catch (e) { saved = false; }
+    paintLike(t.id);
+    if (!saved) toast(T('مساحة التخزين مليانة — الأغنية مش هتتحفظ'));
+    try { if (window.Taste) Taste.log({ type: DB.isLiked(t.id) ? 'like' : 'unlike', t: t.id, view: 'player' }); } catch (e) {}
+    try { if (DB.isLiked(t.id)) serverLyrics(t, lyToken, function () { if (lyrSheetT && lyrSheetT.id === t.id) renderLyrSheet(); }); } catch (e) {}
+  }
+  function paintLike(id) {
+    var on = false;
+    try { on = DB.isLiked(id); } catch (e) { on = false; }
+    $$('[data-like]').forEach(function (b) {
+      if (b.dataset.like !== id) return;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var pf = $('#pLike');
+    if (pf && S.current && S.current.id === id) {
+      pf.classList.toggle('on', on);
+      pf.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  /* the player controls and the row hearts are delegated on document and bound
+     before anything else, so a throw anywhere later in the init chain can never
+     leave the heart (or play/next/prev/close) dead. */
+  function bindCritical() {
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var b = t.closest('#pLike, #pPlay, #pNext, #pPrev, #pClose, #pFlag, #pLyr, [data-like]');
+      if (!b) return;
+      if (b.id === 'pLike') { likeCurrent(); return; }
+      if (b.id === 'pFlag') { if (S.current) openFlag(S.current.id); return; }
+      if (b.id === 'pLyr') { openLyrSheet(); return; }
+      if (b.id === 'pPlay') { togglePlay(); return; }
+      if (b.id === 'pNext') { step(1); return; }
+      if (b.id === 'pPrev') { step(-1); return; }
+      if (b.id === 'pClose') { closePlayer(); return; }
+      if (b.dataset && b.dataset.like) { toggleLike(b.dataset.like); }
+    }, true);
+  }
+  function safe(label, fn) {
+    try { fn(); } catch (e) { logErr('init:' + label, e); }
+  }
+  function logErr(label, e) {
+    var msg = label + ': ' + String((e && e.message) || e);
+    try {
+      var log = JSON.parse(localStorage.getItem('mb_errlog') || '[]');
+      log.unshift({ t: Date.now(), m: msg.slice(0, 220), b: window.BUILD || 0 });
+      localStorage.setItem('mb_errlog', JSON.stringify(log.slice(0, 5)));
+    } catch (e2) {}
+    try { if (window.__showErr) window.__showErr(msg); } catch (e3) {}
+  }
   var flagTarget = null;
   function openFlag(id) {
     var t = DB.D.tracks[id];
@@ -1642,6 +1702,7 @@ w.innerHTML = html;
 
   var rp = null;
   function bindRowGestures() {
+    throw new Error('scratch: bindRowGestures deliberately broken');
     var v = $('#view');
     v.addEventListener('pointerdown', function (e) {
       if (e.target.closest('[data-drag],.rmenu')) return;
@@ -1825,7 +1886,6 @@ w.innerHTML = html;
       if (el.dataset.newpl) { openEdit(T('اسم البلاي ليست'), '', 'create', null); return; }
       if (el.dataset.menu) { rowMenu(el.dataset.menu, el.dataset.plctx || null); return; }
       if (el.dataset.plMenu) { playlistMenu(); return; }
-      if (el.dataset.like) { toggleLike(el.dataset.like); return; }
       if (el.dataset.flag) { openFlag(el.dataset.flag); return; }
       if (el.dataset.issuesSync) { flagSyncDown(); return; }
       if (el.dataset.copytaste) { copyTaste(); return; }
@@ -1929,29 +1989,7 @@ w.innerHTML = html;
       }
     });
     $('#editInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#editSave').click(); });
-    bindDrag();
-    bindRowGestures();
-    bindPlayerSwipe();
     $('#backBtn').addEventListener('click', onBack);
-    $('#pClose').addEventListener('click', closePlayer);
-    $('#pPlay').addEventListener('click', togglePlay);
-    $('#pNext').addEventListener('click', function () { step(1); });
-    $('#pPrev').addEventListener('click', function () { step(-1); });
-    $('#pLike').addEventListener('click', function () {
-      if (!S.current) return;
-      var nowLiked = true;
-      try { nowLiked = !DB.isLiked(S.current.id); } catch (e) { nowLiked = true; }
-      try { DB.like(S.current.id, nowLiked); } catch (e) {
-        try { DB.D.likes = []; DB.like(S.current.id, nowLiked); } catch (e2) { toast(T('مش قادر أعدّل الإعجاب — جرّب تاني')); return; }
-      }
-      var saved = false;
-      try { DB.save(); saved = true; } catch (e) { saved = false; }
-      // paint first: a failed save must never leave the button looking dead
-      $('#pLike').classList.toggle('on', DB.isLiked(S.current.id));
-      if (!saved) toast(T('مساحة التخزين مليانة — الأغنية مش هتتحفظ'));
-      try { if (window.Taste) Taste.log({ type: DB.isLiked(S.current.id) ? 'like' : 'unlike', t: S.current.id, view: 'player' }); } catch (e) {}
-      try { if (DB.isLiked(S.current.id)) serverLyrics(S.current, lyToken, function () { if (lyrSheetT && lyrSheetT.id === S.current.id) renderLyrSheet(); }); } catch (e) {}
-    });
     $('#pShuffle').addEventListener('click', function () {
       S.shuffle = !S.shuffle; if (S.shuffle) shuffleQueue(); renderPlayer();
     });
@@ -1997,8 +2035,6 @@ w.innerHTML = html;
         if (flagTarget) { flagSet(flagTarget, null); toast(T('شيلنا العلامة')); }
         closeFlag();
       });
-      $('#pFlag').addEventListener('click', function () { if (S.current) openFlag(S.current.id); });
-      var pl = $('#pLyr'); if (pl) pl.addEventListener('click', openLyrSheet);
       var lc = $('#lyrClose'); if (lc) lc.addEventListener('click', closeLyrSheet);
       var lr = $('#lyrReqBtn'); if (lr) lr.addEventListener('click', requestLyrics);
       audio.addEventListener('timeupdate', highlightLyr);
@@ -2339,11 +2375,17 @@ w.innerHTML = html;
     applyTheme(savedTheme, false);
     setExtras(savedExtras === '1', false);
     initMediaSession();
-    bind();
-    $('#importFile').addEventListener('change', function () { runImport(this.files); });
-    $('#importClose').addEventListener('click', closeImport);
-    var af = $('#audioFile');
-    if (af) af.addEventListener('change', function () { addAudioFiles(this.files); this.value = ''; });
+    safe('critical', bindCritical);
+    safe('drag', bindDrag);
+    safe('rowGestures', bindRowGestures);
+    safe('playerSwipe', bindPlayerSwipe);
+    safe('bind', bind);
+    safe('importFile', function () { $('#importFile').addEventListener('change', function () { runImport(this.files); }); });
+    safe('importClose', function () { $('#importClose').addEventListener('click', closeImport); });
+    safe('audioFile', function () {
+      var af = $('#audioFile');
+      if (af) af.addEventListener('change', function () { addAudioFiles(this.files); this.value = ''; });
+    });
     try {
       /* one-time cleanup: an old stored '0' used to switch the whole
          suggestion engine off and left people with a one-track queue */

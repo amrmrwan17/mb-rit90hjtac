@@ -16,13 +16,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MRWAN">
-<link rel="stylesheet" href="styles.css?v=169">
+<link rel="stylesheet" href="styles.css?v=171">
 <script>
 /* the link he opens never changes: this build stamp is baked into the HTML and
    compared with a tiny no-store version.json, so a cached page still notices a
    newer deploy and picks it up without him touching the URL. */
 (function () {
-  var BUILD = 169;
+  var BUILD = 171;
   window.BUILD = BUILD;
   var LOADED = Date.now(), tries = 0, bar = null;
   try { tries = parseInt(sessionStorage.getItem('mb_upd_tries') || '0', 10) || 0; } catch (e) {}
@@ -77,6 +77,31 @@
       })
       .catch(function () {});
   }
+  /* anything that throws on the device shows a small dismissible line with the
+     build number, so a screenshot is enough to know what broke. */
+  window.__errs = [];
+  window.__showErr = function (msg) {
+    try {
+      var box = document.getElementById('errLine');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'errLine';
+        box.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(6px + env(safe-area-inset-top));z-index:99998;background:#2a1012;color:#ffe2e2;border:1px solid #ff6b6b;border-radius:12px;padding:8px 12px;font:12px/1.45 system-ui,sans-serif;direction:ltr;text-align:left;cursor:pointer';
+        box.onclick = function () { box.remove(); };
+        (document.body || document.documentElement).appendChild(box);
+      }
+      box.textContent = '\u26a0 v' + BUILD + ' \u00b7 ' + String(msg).slice(0, 170);
+      window.__errs.push(String(msg).slice(0, 170));
+    } catch (e) {}
+  };
+  window.addEventListener('error', function (e) {
+    var m = (e && (e.message || (e.error && e.error.message))) || 'error';
+    window.__showErr(m);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    window.__showErr('async: ' + ((r && (r.message || r)) || 'promise'));
+  });
   window.__checkBuild = check;
   setTimeout(check, 900);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
@@ -296,11 +321,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=169"></script>
-<script src="i18n.js?v=169"></script>
-<script src="data.js?v=169"></script>
-<script src="taste.js?v=169"></script>
-<script src="app.js?v=169"></script>
+<script src="files.js?v=171"></script>
+<script src="i18n.js?v=171"></script>
+<script src="data.js?v=171"></script>
+<script src="taste.js?v=171"></script>
+<script src="app.js?v=171"></script>
 <script>window.__v="87";</script>
 <script>
 if ('serviceWorker' in navigator) {
