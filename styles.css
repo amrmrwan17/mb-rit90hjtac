@@ -367,8 +367,8 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .syncst.ok{color:var(--g);border-color:var(--g)}
 .syncst.off{color:var(--a);border-color:var(--a)}
 .syncst.syncing{color:var(--mu);opacity:.8}
-.lyr-panel{max-height:80vh;display:flex;flex-direction:column}
-.lyr-body{overflow:auto;max-height:50vh;padding:4px 6px 12px;line-height:1.9;font-size:15px;color:var(--mu)}
+.lyr-panel{max-height:86vh;display:flex;flex-direction:column}
+.lyr-body{overflow:auto;max-height:44vh;padding:4px 6px 12px;line-height:1.9;font-size:15px;color:var(--mu)}
 .lyr-body.rtl{direction:rtl;text-align:right}
 .lyr-body.ltr{direction:ltr;text-align:left}
 .lyr-line{margin:0;padding:3px 8px;border-radius:8px;color:var(--mu)}
