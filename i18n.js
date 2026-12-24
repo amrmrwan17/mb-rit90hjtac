@@ -3,6 +3,12 @@
   'use strict';
   var EN = {
     "انسخ ذوقي": "Copy my taste",
+    "كلمات": "Lyrics",
+    "مفيش كلمات لسه — اكتب اسم الأغنية تحت واطلبها.": "No lyrics yet — type the song name below and request it.",
+    "وصل الطلب — هتجهز قريب": "Request received",
+    "مقدرتش أبعت الطلب": "Could not send the request",
+    "اكتب اسم الأغنية": "Type a song name",
+    "شغّل تراك الأول": "Play a track first",
     "متزامن ✓": "Synced ✓",
     "بيتزامن…": "Syncing…",
     "مش متزامن — محفوظ على الجهاز": "Not synced — saved on this device",

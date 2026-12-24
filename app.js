@@ -577,7 +577,85 @@
         .then(function (txt) { if (token === lyToken && txt) { applyLyrics(txt); syncLyAdd(); } })
         .catch(function () {});
     }
+    serverLyrics(t, token);
     syncLyAdd();
+  }
+  /* lyrics come from the worker cache (LRCLIB behind it), so a phone never
+     refetches and the words survive a device change */
+  var LYR_API = 'https://mb-audio.amrmrwan17.workers.dev/l/haxc86pz5ptip3q4cefp462chg5jcbyn/';
+  var LYR_REQ = 'https://mb-audio.amrmrwan17.workers.dev/r/haxc86pz5ptip3q4cefp462chg5jcbyn';
+  function lyrCacheGet(id) { try { return localStorage.getItem('mb_lyr_' + id) || ''; } catch (e) { return ''; } }
+  function lyrCachePut(id, txt) { try { localStorage.setItem('mb_lyr_' + id, String(txt || '').slice(0, 60000)); } catch (e) {} }
+  function serverLyrics(t, token, cb) {
+    if (!t || !t.id) { if (cb) cb(''); return; }
+    var c = lyrCacheGet(t.id);
+    if (c) { if (cb) cb(c); return; }
+    var q = '?t=' + encodeURIComponent(t.title || '') + '&a=' + encodeURIComponent(t.artist || '') + '&d=' + Math.round(t.duration || 0);
+    fetch(LYR_API + encodeURIComponent(t.id) + q, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var raw = (j && j.ok && j.lyrics) ? (j.lyrics.synced || j.lyrics.plain || '') : '';
+        if (raw) lyrCachePut(t.id, raw);
+        if (cb) cb(raw);
+        if (token === lyToken && raw && S.current && S.current.id === t.id) { applyLyrics(raw); syncLyAdd(); }
+      })
+      .catch(function () { if (cb) cb(''); });
+  }
+  var lyrSheetT = null;
+  function openLyrSheet() {
+    var t = S.current;
+    if (!t) { toast(T('شغّل تراك الأول')); return; }
+    lyrSheetT = t;
+    $('#lyrSheet').hidden = false;
+    $('#lyrSub').textContent = t.title + ' — ' + (t.artist || '');
+    var inp = $('#lyrReqText');
+    if (inp && !inp.value) inp.value = t.title + ' — ' + (t.artist || '');
+    renderLyrSheet();
+    serverLyrics(t, lyToken, function () { renderLyrSheet(); });
+  }
+  function closeLyrSheet() { var el = $('#lyrSheet'); if (el) el.hidden = true; lyrSheetT = null; }
+  function renderLyrSheet() {
+    var t = lyrSheetT, body = $('#lyrBody');
+    if (!t || !body) return;
+    var raw = lrcSaved(t.id) || lyrCacheGet(t.id) || t.lyrics || '';
+    var isAr = /[\u0600-\u06FF]/.test(raw);
+    body.className = 'lyr-body ' + (isAr ? 'rtl' : 'ltr');
+    if (!raw) { body.innerHTML = '<p class="hint">' + T('مفيش كلمات لسه — اكتب اسم الأغنية تحت واطلبها.') + '</p>'; return; }
+    var lines = /\[\d+:\d+/.test(raw) ? parseLrc(raw) : [];
+    if (lines.length) {
+      body.innerHTML = lines.map(function (l) { return '<p class="lyr-line" data-lt="' + l.t + '">' + esc(l.s) + '</p>'; }).join('');
+      highlightLyr();
+    } else {
+      body.innerHTML = String(raw).split(/\n/).filter(function (x) { return x.trim(); })
+        .map(function (x) { return '<p class="lyr-line">' + esc(x) + '</p>'; }).join('');
+    }
+  }
+  function highlightLyr() {
+    var body = $('#lyrBody');
+    if (!body || !lyrSheetT || $('#lyrSheet').hidden) return;
+    var nodes = body.querySelectorAll('[data-lt]');
+    if (!nodes.length) return;
+    var t0 = audio.currentTime || 0, idx = 0;
+    for (var i = 0; i < nodes.length; i++) { if (+nodes[i].dataset.lt <= t0 + .25) idx = i; else break; }
+    var changed = false;
+    for (var k = 0; k < nodes.length; k++) {
+      var on = k === idx;
+      if (nodes[k].classList.contains('on') !== on) { nodes[k].classList.toggle('on', on); changed = true; }
+    }
+    if (changed) { try { nodes[idx].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+  }
+  function requestLyrics() {
+    var t = lyrSheetT || S.current;
+    var inp = $('#lyrReqText');
+    var text = inp ? String(inp.value || '').trim() : '';
+    if (!text) { toast(T('اكتب اسم الأغنية')); return; }
+    fetch(LYR_REQ, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, trackId: t ? t.id : '', title: t ? t.title : '', artist: t ? (t.artist || '') : '', dur: t ? Math.round(t.duration || 0) : 0 })
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { toast(j && j.ok ? T('وصل الطلب — هتجهز قريب') : T('مقدرتش أبعت الطلب')); })
+      .catch(function () { toast(T('مقدرتش أبعت الطلب')); });
   }
   function syncLyAdd() {
     var b = $('#lyAdd');
@@ -1801,6 +1879,8 @@ w.innerHTML = html;
       DB.like(S.current.id, !DB.isLiked(S.current.id)); DB.save();
       if (window.Taste) Taste.log({ type: DB.isLiked(S.current.id) ? 'like' : 'unlike', t: S.current.id, view: 'player' });
       $('#pLike').classList.toggle('on', DB.isLiked(S.current.id));
+      // a track he likes gets its lyrics pulled in automatically
+      if (DB.isLiked(S.current.id)) serverLyrics(S.current, lyToken, function () { if (lyrSheetT && lyrSheetT.id === S.current.id) renderLyrSheet(); });
     });
     $('#pShuffle').addEventListener('click', function () {
       S.shuffle = !S.shuffle; if (S.shuffle) shuffleQueue(); renderPlayer();
@@ -1848,6 +1928,10 @@ w.innerHTML = html;
         closeFlag();
       });
       $('#pFlag').addEventListener('click', function () { if (S.current) openFlag(S.current.id); });
+      var pl = $('#pLyr'); if (pl) pl.addEventListener('click', openLyrSheet);
+      var lc = $('#lyrClose'); if (lc) lc.addEventListener('click', closeLyrSheet);
+      var lr = $('#lyrReqBtn'); if (lr) lr.addEventListener('click', requestLyrics);
+      audio.addEventListener('timeupdate', highlightLyr);
     }
     /* volume: audio element only, saved so it survives reloads */
     try {
