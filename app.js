@@ -831,6 +831,75 @@
     if (S.tab === 'taste') fillTaste();
   }
 
+  /* read-only dump of everything the taste engine knows, for pasting in chat */
+  function copyTaste() {
+    if (!window.Taste) { toast(T('\u0627\u0644\u0633\u062c\u0644 \u0645\u0634 \u0645\u062a\u0627\u062d \u0639\u0644\u0649 \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u062f\u0647.')); return; }
+    var st = Taste.stat(), conf = Taste.confidence();
+    Taste.compute(true).then(function (p) {
+      var L = [];
+      var label = conf === 'cold' ? 'cold (\u0644\u0633\u0647)' : conf === 'warming' ? 'warming (\u0628\u062f\u0623 \u064a\u0641\u0647\u0645)' : 'ok (\u0648\u0627\u0636\u062d)';
+      L.push('MRWAN.AI \u2014 \u0645\u0644\u062e\u0635 \u0630\u0648\u0642\u064a');
+      L.push('\u0627\u0644\u0645\u0633\u062a\u0648\u0649: ' + label);
+      L.push('\u062a\u0634\u063a\u064a\u0644\u0627\u062a: ' + (st.plays || 0) + ' \u00b7 \u0623\u063a\u0627\u0646\u064a \u0645\u062e\u062a\u0644\u0641\u0629: ' + (st.distinct || 0) + ' \u00b7 \u0625\u0639\u062c\u0627\u0628\u0627\u062a: ' + (st.likes || 0));
+      var nameOf = function (id) {
+        var t = DB.D.tracks[id];
+        return t ? (t.title + ' \u2014 ' + (t.artist || '')) : id;
+      };
+      var arts = Object.keys(p.artists || {}).map(function (k) {
+        var a = p.artists[k];
+        return { name: (DB.D.artists[k] || {}).name || k, w: a.w || 0, n: a.n || 0 };
+      }).filter(function (a) { return a.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 10);
+      L.push('');
+      L.push('\u0623\u0641\u0636\u0644 \u0661\u0660 \u0641\u0646\u0627\u0646\u064a\u0646:');
+      arts.forEach(function (a, i) { L.push((i + 1) + '. ' + a.name + ' \u2014 \u0648\u0632\u0646 ' + a.w.toFixed(1) + ' (' + a.n + ' \u062a\u0634\u063a\u064a\u0644)'); });
+      var trs = Object.keys(p.tracks || {}).map(function (k) {
+        var t = p.tracks[k];
+        return { id: k, w: t.w || 0, n: t.n || 0, skip: t.skip || 0 };
+      }).filter(function (x) { return x.w > 0 && DB.D.tracks[x.id]; })
+        .sort(function (a, b) { return b.w - a.w; }).slice(0, 10);
+      L.push('');
+      L.push('\u0623\u0641\u0636\u0644 \u0661\u0660 \u062a\u0631\u0627\u0643\u0627\u062a:');
+      trs.forEach(function (x, i) { L.push((i + 1) + '. ' + nameOf(x.id) + ' \u2014 \u0648\u0632\u0646 ' + x.w.toFixed(1) + ' (' + x.n + ' \u062a\u0634\u063a\u064a\u0644)'); });
+      var all = Object.keys(p.tracks || {}).map(function (k) {
+        var t = p.tracks[k];
+        return { id: k, n: t.n || 0, skip: t.skip || 0 };
+      }).filter(function (x) { return x.n >= 2 && DB.D.tracks[x.id]; });
+      var skipped = all.slice().sort(function (a, b) { return (b.skip / b.n) - (a.skip / a.n); }).filter(function (x) { return x.skip > 0; }).slice(0, 5);
+      var finished = all.slice().sort(function (a, b) { return (a.skip / a.n) - (b.skip / b.n) || b.n - a.n; }).slice(0, 5);
+      if (skipped.length) {
+        L.push('');
+        L.push('\u0623\u0643\u062a\u0631 \u062d\u0627\u062c\u0627\u062a \u0628\u062a\u062a\u062e\u0637\u0627\u0647\u0627:');
+        skipped.forEach(function (x) { L.push('- ' + nameOf(x.id) + ' \u2014 ' + x.skip + ' \u0645\u0646 ' + x.n + ' (' + Math.round(100 * x.skip / x.n) + '%)'); });
+      }
+      if (finished.length) {
+        L.push('');
+        L.push('\u0623\u0643\u062a\u0631 \u062d\u0627\u062c\u0627\u062a \u0628\u062a\u0643\u0645\u0644\u0647\u0627:');
+        finished.forEach(function (x) { L.push('- ' + nameOf(x.id) + ' \u2014 ' + x.n + ' \u062a\u0634\u063a\u064a\u0644\u060c \u062a\u062e\u0637\u064a ' + x.skip); });
+      }
+      var moodKeys = [['slowed', 'slowed'], ['sped up', 'sped up'], ['speed up', 'sped up'], ['phonk', 'phonk'],
+                      ['montagem', 'montagem'], ['funk', 'funk'], ['live', 'live'], ['remix', 'remix'],
+                      ['instrumental', 'instrumental'], ['nightcore', 'nightcore']];
+      var moods = {};
+      trs.forEach(function (x) {
+        var ti = DB.norm(DB.D.tracks[x.id].title || '');
+        moodKeys.forEach(function (m) { if (ti.indexOf(m[0]) > -1) moods[m[1]] = (moods[m[1]] || 0) + 1; });
+      });
+      var mk = Object.keys(moods);
+      L.push('');
+      L.push('\u0645\u0632\u0627\u062c \u0639\u0627\u0645 (\u062a\u0642\u0631\u064a\u0628\u064a \u0645\u0646 \u0639\u0646\u0627\u0648\u064a\u0646 \u0623\u0643\u062a\u0631 \u0661\u0660 \u062a\u0631\u0627\u0643\u0627\u062a): ' + (mk.length ? mk.map(function (k) { return k + ' \u00d7' + moods[k]; }).join(' \u00b7 ') : '\u0645\u0641\u064a\u0634 \u0643\u0644\u0645\u0627\u062a \u062f\u0627\u0644\u0629'));
+      var rec = [];
+      try { rec = JSON.parse(localStorage.getItem('mb_searches') || '[]') || []; } catch (e) {}
+      L.push('');
+      L.push('\u0622\u062e\u0631 \u0639\u0645\u0644\u064a\u0627\u062a \u0628\u062d\u062b: ' + (rec.length ? rec.slice(0, 10).join(' \u00b7 ') : '\u0645\u0641\u064a\u0634'));
+      var hours = p.hours || [];
+      var hs = hours.map(function (v, i) { return { h: i, v: v || 0 }; }).filter(function (x) { return x.v > 0; })
+        .sort(function (a, b) { return b.v - a.v; }).slice(0, 4);
+      L.push('');
+      L.push('\u0623\u0643\u062a\u0631 \u0633\u0627\u0639\u0627\u062a \u0627\u0644\u0627\u0633\u062a\u0645\u0627\u0639: ' + (hs.length ? hs.map(function (x) { return x.h + ':00 (' + x.v.toFixed(1) + ')'; }).join(' \u00b7 ') : '\u0645\u0641\u064a\u0634 \u0628\u064a\u0627\u0646\u0627\u062a'));
+      copyText(L.join('\n'), function () { toast(T('\u0627\u062a\u0646\u0633\u062e \u2014 \u0627\u0644\u0635\u0642\u0647 \u0641\u064a \u0627\u0644\u0634\u0627\u062a')); });
+    }).catch(function () { toast(T('\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0642\u0631\u0627 \u0627\u0644\u0630\u0648\u0642 \u062f\u0644\u0648\u0642\u062a\u064a')); });
+  }
+
   function fillTaste() {
     var w = $('#tasteWrap');
     if (!w || !window.Taste) return;
@@ -872,7 +941,8 @@
         var pct = Math.round(Math.max(0, h) / hourMax * 100);
         return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
       }).join('') + '</div>';
-      w.innerHTML = html;
+            html += '<button class="btn ghost copytaste" data-copytaste="1">' + T('انسخ ذوقي') + '</button>';
+w.innerHTML = html;
     });
   }
 
@@ -1005,7 +1075,8 @@
         var pct = Math.round(Math.max(0, h) / hourMax * 100);
         return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
       }).join('') + '</div>';
-      w.innerHTML = html;
+            html += '<button class="btn ghost copytaste" data-copytaste="1">' + T('انسخ ذوقي') + '</button>';
+w.innerHTML = html;
     });
   }
 
@@ -1120,7 +1191,8 @@
         var pct = Math.round(Math.max(0, h) / hourMax * 100);
         return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
       }).join('') + '</div>';
-      w.innerHTML = html;
+            html += '<button class="btn ghost copytaste" data-copytaste="1">' + T('انسخ ذوقي') + '</button>';
+w.innerHTML = html;
     });
   }
 
@@ -1278,7 +1350,8 @@
         var pct = Math.round(Math.max(0, h) / hourMax * 100);
         return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
       }).join('') + '</div>';
-      w.innerHTML = html;
+            html += '<button class="btn ghost copytaste" data-copytaste="1">' + T('انسخ ذوقي') + '</button>';
+w.innerHTML = html;
     });
   }
 
@@ -1678,6 +1751,7 @@
       if (el.dataset.menu) { rowMenu(el.dataset.menu, el.dataset.plctx || null); return; }
       if (el.dataset.plMenu) { playlistMenu(); return; }
       if (el.dataset.flag) { openFlag(el.dataset.flag); return; }
+      if (el.dataset.copytaste) { copyTaste(); return; }
       if (el.dataset.copyflags) {
         var lines = flaggedTracks().map(function (x) { return x.t.title + ' — ' + (x.t.artist || '') + ' — ' + (x.note || ''); });
         copyText(lines.join('\n'), function () { toast(T('اتنسخت — الصقها في الشات')); });

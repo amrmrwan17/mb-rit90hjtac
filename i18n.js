@@ -2,6 +2,9 @@
 (function () {
   'use strict';
   var EN = {
+    "انسخ ذوقي": "Copy my taste",
+    "اتنسخ — الصقه في الشات": "Copied — paste it in the chat",
+    "مش قادر أقرا الذوق دلوقتي": "Can't read your taste right now",
     "فيها مشكلة": "Has a problem",
     "من غير ملاحظة": "no note",
     "اتسجلت المشكلة": "Problem saved",
