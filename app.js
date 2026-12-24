@@ -1702,7 +1702,6 @@ w.innerHTML = html;
 
   var rp = null;
   function bindRowGestures() {
-    throw new Error('scratch: bindRowGestures deliberately broken');
     var v = $('#view');
     v.addEventListener('pointerdown', function (e) {
       if (e.target.closest('[data-drag],.rmenu')) return;
