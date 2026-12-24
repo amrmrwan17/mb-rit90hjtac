@@ -1113,7 +1113,7 @@
         '<span><b>' + (conf === 'cold' ? T('لسه') : conf === 'warming' ? T('بدأ يفهم') : T('واضح')) + '</b></span>' +
         '</div>';
       html += '<button class="btn ghost copytaste" data-copytaste="1">' + T('انسخ ذوقي') + '</button>';
-      html += '<p class="hint verline">' + T('النسخة') + ' v' + (window.BUILD || '?') + '</p>';
+      html += '<p class="hint verline" id="verLine">' + T('النسخة') + ' v' + (window.BUILD || '?') + '</p>';
       if (conf === 'cold') {
         html += '<p class="hint">' + T('استمع شوية وهبدأ أقترح عليك.') + '</p>';
       }
@@ -1136,6 +1136,25 @@
         return '<span class="cb"><i style="height:' + Math.max(3, pct) + '%"></i><u>' + i + '</u></span>';
       }).join('') + '</div>';
 w.innerHTML = html;
+      var vl = $('#verLine');
+      if (vl) {
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (!j || !j.v) return;
+            var el = $('#verLine');
+            if (!el) return;
+            if (j.v > (window.BUILD || 0)) {
+              el.textContent = T('إنت على') + ' v' + window.BUILD + ' · ' + T('آخر نسخة') + ' v' + j.v + ' — ' + T('اضغط للتحديث');
+              el.style.color = 'var(--g)';
+              el.style.cursor = 'pointer';
+              el.onclick = function () { location.replace(location.pathname + '?b=' + Date.now()); };
+            } else {
+              el.textContent = T('النسخة') + ' v' + window.BUILD + ' · ' + T('آخر نسخة');
+            }
+          })
+          .catch(function () {});
+      }
     });
   }
 

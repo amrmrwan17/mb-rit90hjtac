@@ -3,6 +3,9 @@
   'use strict';
   var EN = {
     "انسخ ذوقي": "Copy my taste",
+    "إنت على": "You are on",
+    "آخر نسخة": "latest",
+    "اضغط للتحديث": "tap to update",
     "النسخة": "Build",
     "مش قادر أعدّل الإعجاب — جرّب تاني": "Could not change the like — try again",
     "مساحة التخزين مليانة — الأغنية مش هتتحفظ": "Storage is full — this track will not be saved",
