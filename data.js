@@ -156,12 +156,20 @@
     };
     return D.playlists[id];
   }
-  function like(trackId, on) {
-    var i = D.likes.indexOf(trackId);
-    if (on === false) { if (i > -1) D.likes.splice(i, 1); }
-    else if (i === -1) D.likes.push(trackId);
+  /* the likes array is the one piece of state a broken/partial restore could
+     leave in a bad shape, and every like control calls these two. Coerce instead
+     of throwing, so a damaged store can never make the heart look dead. */
+  function likeList() {
+    if (!Array.isArray(D.likes)) D.likes = [];
+    return D.likes;
   }
-  function isLiked(trackId) { return D.likes.indexOf(trackId) > -1; }
+  function like(trackId, on) {
+    var L = likeList();
+    var i = L.indexOf(trackId);
+    if (on === false) { if (i > -1) L.splice(i, 1); }
+    else if (i === -1) L.push(trackId);
+  }
+  function isLiked(trackId) { return likeList().indexOf(trackId) > -1; }
   function play(trackId, ts) {
     D.history.push({ t: trackId, ts: ts || Date.now() });
     if (D.history.length > MAX_HISTORY) D.history = D.history.slice(-MAX_HISTORY);
@@ -207,7 +215,7 @@
       .sort(function (a, b) { return c[b] - c[a]; }).slice(0, n || 10)
       .map(function (id) { return D.tracks[id]; });
   }
-  function likedTracks() { return D.likes.map(function (id) { return D.tracks[id]; }).filter(Boolean); }
+  function likedTracks() { return likeList().map(function (id) { return D.tracks[id]; }).filter(Boolean); }
   /* the ride playlist is pinned first everywhere playlists are listed */
   var PINNED = { 'p:wheel': 1, 'p:boost': 2 };
   function playlists() {

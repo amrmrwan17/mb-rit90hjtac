@@ -224,8 +224,11 @@
      extra (taste log, lyrics fetch) can never make the control look dead */
   function toggleLike(id) {
     if (!id) return;
-    var nowLiked = !DB.isLiked(id);
-    DB.like(id, nowLiked);
+    var nowLiked = true;
+    try { nowLiked = !DB.isLiked(id); } catch (e) { nowLiked = true; }
+    try { DB.like(id, nowLiked); } catch (e) {
+      try { DB.D.likes = []; DB.like(id, nowLiked); } catch (e2) { toast(T('مش قادر أعدّل الإعجاب — جرّب تاني')); return; }
+    }
     var saved = true;
     try { DB.save(); } catch (e) { saved = false; }
     $$('[data-like]').forEach(function (b) {
@@ -1110,6 +1113,7 @@
         '<span><b>' + (conf === 'cold' ? T('لسه') : conf === 'warming' ? T('بدأ يفهم') : T('واضح')) + '</b></span>' +
         '</div>';
       html += '<button class="btn ghost copytaste" data-copytaste="1">' + T('انسخ ذوقي') + '</button>';
+      html += '<p class="hint verline">' + T('النسخة') + ' v' + (window.BUILD || '?') + '</p>';
       if (conf === 'cold') {
         html += '<p class="hint">' + T('استمع شوية وهبدأ أقترح عليك.') + '</p>';
       }
@@ -1916,8 +1920,11 @@ w.innerHTML = html;
     $('#pPrev').addEventListener('click', function () { step(-1); });
     $('#pLike').addEventListener('click', function () {
       if (!S.current) return;
-      var nowLiked = !DB.isLiked(S.current.id);
-      DB.like(S.current.id, nowLiked);
+      var nowLiked = true;
+      try { nowLiked = !DB.isLiked(S.current.id); } catch (e) { nowLiked = true; }
+      try { DB.like(S.current.id, nowLiked); } catch (e) {
+        try { DB.D.likes = []; DB.like(S.current.id, nowLiked); } catch (e2) { toast(T('مش قادر أعدّل الإعجاب — جرّب تاني')); return; }
+      }
       var saved = false;
       try { DB.save(); saved = true; } catch (e) { saved = false; }
       // paint first: a failed save must never leave the button looking dead

@@ -378,3 +378,4 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .lyr-req .btn{height:40px;padding:0 14px;white-space:nowrap}
 .likebtn{background:transparent;border:0;color:var(--dim);font-size:14px;line-height:1;padding:0 6px;height:34px;min-width:26px;cursor:pointer}
 .likebtn.on{color:var(--g)}
+.verline{margin:10px 16px 0;font-family:var(--mono);font-size:11px;letter-spacing:.06em;opacity:.55}
