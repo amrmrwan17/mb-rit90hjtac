@@ -95,11 +95,21 @@
   window.__audio = audio;
   var seeking = false, pendingSeek = null;
 
+  /* a replaced audio file keeps the same /a/<id> path, and that path is served
+     with an immutable cache header, so a phone would keep playing the old
+     bytes. Bumping the rev for that id makes the browser fetch it fresh. */
+  var AUDIO_REV = {
+    'sp:3aR3hSjA1Vw0GXYmngsJS6': 2, 'sp:0VjIjW4GlUZAMYd2vXMi3b': 2, 'sp:04948IGlqY1vSh7AHbueiQ': 2,
+    'sp:0BxE4FqsDD1Ot4YuBXwAPp': 2, 'sp:AL1796590499_1': 2, 'sp:AL1793826116_1': 2
+  };
   function trackUrl(t) {
     if (!t) return '';
-    if (t.file) return t.file;                 // idb:<id> local file, or a hosted path
-    if (t.stream) return t.stream;
-    return '';
+    var u = t.file || t.stream || '';
+    if (!u) return '';
+    if (localUrl(u)) return u;
+    var r = AUDIO_REV[t.id];
+    if (r && u.indexOf('?') < 0) return u + '?r=' + r;
+    return u;
   }
   function localUrl(u) { return u.indexOf('idb:') === 0 || u.indexOf('blob:') === 0; }
   function corsClass(t) {
