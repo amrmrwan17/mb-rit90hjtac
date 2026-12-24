@@ -118,23 +118,85 @@
      Kept in its own localStorage key so a library.json refresh can never wipe
      them. Shape: { trackId: { note, ts } } */
   var FLAG_KEY = 'mb_flags_v1';
+  /* mirrored to the private worker store so the list survives a device change.
+     Shape: { trackId: { note, ts, d? } } — d:1 is a tombstone, so an old
+     device cannot bring a removed flag back. */
+  var FLAG_API = 'https://mb-audio.amrmrwan17.workers.dev/f/haxc86pz5ptip3q4cefp462chg5jcbyn';
+  var FLAG_SYNC = 'idle';
   function flagsAll() { try { return JSON.parse(localStorage.getItem(FLAG_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function flagGet(id) { var f = flagsAll(); return f[id] || null; }
+  function flagsSave(f) { try { localStorage.setItem(FLAG_KEY, JSON.stringify(f)); } catch (e) {} }
+  function flagsMerge(a, b) {
+    var out = {}, k;
+    a = a || {}; b = b || {};
+    for (k in a) if (Object.prototype.hasOwnProperty.call(a, k)) out[k] = a[k];
+    for (k in b) if (Object.prototype.hasOwnProperty.call(b, k)) {
+      var x = out[k], y = b[k] || {};
+      if (!x || (Number(y.ts) || 0) > (Number(x.ts) || 0)) out[k] = y;
+    }
+    return out;
+  }
+  function flagGet(id) { var v = flagsAll()[id]; return (v && !v.d) ? v : null; }
+  function syncLabel() {
+    return FLAG_SYNC === 'ok' ? T('\u0645\u062a\u0632\u0627\u0645\u0646 \u2713')
+      : FLAG_SYNC === 'syncing' ? T('\u0628\u064a\u062a\u0632\u0627\u0645\u0646\u2026')
+      : FLAG_SYNC === 'off' ? T('\u0645\u0634 \u0645\u062a\u0632\u0627\u0645\u0646 \u2014 \u0645\u062d\u0641\u0648\u0638 \u0639\u0644\u0649 \u0627\u0644\u062c\u0647\u0627\u0632')
+      : T('\u0645\u062d\u0641\u0648\u0638 \u0639\u0644\u0649 \u0627\u0644\u062c\u0647\u0627\u0632');
+  }
+  function setSyncState(st) {
+    FLAG_SYNC = st;
+    var el = $('#flagSync');
+    if (el) { el.textContent = syncLabel(); el.className = 'syncst ' + st; }
+  }
+  var flagTimer = null, flagBusy = false;
+  function flagSyncSoon() {
+    if (flagTimer) clearTimeout(flagTimer);
+    flagTimer = setTimeout(function () { flagTimer = null; flagSyncUp(); }, 1400);
+  }
+  function flagAdopt(remote) {
+    var local = flagsAll(), merged = flagsMerge(local, remote || {});
+    if (JSON.stringify(merged) !== JSON.stringify(local)) {
+      flagsSave(merged);
+      if (S.current) paintFlag(S.current.id);
+      if (S.view === 'library' && S.tab === 'issues') renderLibrary();
+    }
+  }
+  function flagSyncUp() {
+    if (flagBusy) { flagSyncSoon(); return; }
+    flagBusy = true;
+    setSyncState('syncing');
+    fetch(FLAG_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flags: flagsAll() }) })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) { if (!j || !j.ok) throw new Error('bad'); flagBusy = false; flagAdopt(j.flags); setSyncState('ok'); })
+      .catch(function () { flagBusy = false; setSyncState('off'); });
+  }
+  function flagSyncDown() {
+    if (flagBusy) return;
+    setSyncState(FLAG_SYNC === 'ok' ? 'ok' : 'syncing');
+    fetch(FLAG_API, { method: 'GET', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) { if (!j || !j.ok) throw new Error('bad'); flagAdopt(j.flags); setSyncState('ok'); })
+      .catch(function () { setSyncState('off'); });
+  }
   function flaggedTracks() {
     var f = flagsAll(), out = [];
     Object.keys(f).forEach(function (id) {
-      var t = DB.D.tracks[id];
-      if (t) out.push({ t: t, note: (f[id] && f[id].note) || '', ts: (f[id] && f[id].ts) || 0 });
+      var v = f[id] || {}, t = DB.D.tracks[id];
+      if (t && !v.d) out.push({ t: t, note: v.note || '', ts: v.ts || 0 });
     });
     out.sort(function (a, b) { return b.ts - a.ts; });
     return out;
   }
   function flagSet(id, note) {
     var f = flagsAll();
-    if (note === null) delete f[id];
+    if (note === null) f[id] = { d: 1, ts: Date.now() };
     else f[id] = { note: String(note || '').slice(0, 300), ts: Date.now() };
-    try { localStorage.setItem(FLAG_KEY, JSON.stringify(f)); } catch (e) {}
-    var on = !!f[id];
+    flagsSave(f);
+    paintFlag(id);
+    if (S.view === 'library' && S.tab === 'issues') renderLibrary();
+    flagSyncSoon();
+  }
+  function paintFlag(id) {
+    var on = !!flagGet(id);
     $$('[data-flag]').forEach(function (b) {
       if (b.dataset.flag !== id) return;
       b.classList.toggle('on', on);
@@ -147,7 +209,6 @@
       if (pf) { pf.classList.toggle('on', on); pf.setAttribute('aria-pressed', on ? 'true' : 'false'); }
       $('#pTitle').textContent = (on ? '\u2691 ' : '') + S.current.title;
     }
-    if (S.view === 'library' && S.tab === 'issues') renderLibrary();
   }
   var flagTarget = null;
   function openFlag(id) {
@@ -802,6 +863,7 @@
       if (!al.length) html += emptyState(T('مفيش ألبومات لسه'), T('الألبومات بتظهر لوحدها لما تستورد بياناتك أو تضيف ملفات صوت.'), T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'issues') {
       var fl2 = flaggedTracks();
+      html += '<p class="flag-sync"><span id="flagSync" data-issues-sync="1" class="syncst ' + (FLAG_SYNC || 'idle') + '">' + syncLabel() + '</span></p>';
       if (fl2.length) {
         html += '<div class="sec-head"><h3>' + T('فيها مشكلة') + '</h3><span class="hint">' + fl2.length + T(' أغنية') + '</span></div>';
         html += '<div class="rows">' + fl2.map(function (x, i) {
@@ -1614,6 +1676,7 @@ w.innerHTML = html;
       if (el.dataset.menu) { rowMenu(el.dataset.menu, el.dataset.plctx || null); return; }
       if (el.dataset.plMenu) { playlistMenu(); return; }
       if (el.dataset.flag) { openFlag(el.dataset.flag); return; }
+      if (el.dataset.issuesSync) { flagSyncDown(); return; }
       if (el.dataset.copytaste) { copyTaste(); return; }
       if (el.dataset.copyflags) {
         var lines = flaggedTracks().map(function (x) { return x.t.title + ' — ' + (x.t.artist || '') + ' — ' + (x.note || ''); });
@@ -2157,6 +2220,8 @@ w.innerHTML = html;
     loadDemoLibrary();
     setTimeout(loadLibraryData, 400);
     setTimeout(hydrateDurations, 1200);
+    setTimeout(flagSyncDown, 900);
+    try { window.addEventListener('online', function () { flagSyncDown(); }); } catch (e) {}
   }
   /* the full library ships as one JSON file and loads after the first paint,
      so the app opens fast even with hundreds of tracks */

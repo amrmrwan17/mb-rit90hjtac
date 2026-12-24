@@ -3,6 +3,10 @@
   'use strict';
   var EN = {
     "انسخ ذوقي": "Copy my taste",
+    "متزامن ✓": "Synced ✓",
+    "بيتزامن…": "Syncing…",
+    "مش متزامن — محفوظ على الجهاز": "Not synced — saved on this device",
+    "محفوظ على الجهاز": "Saved on this device",
     "اتنسخ — الصقه في الشات": "Copied — paste it in the chat",
     "مش قادر أقرا الذوق دلوقتي": "Can't read your taste right now",
     "فيها مشكلة": "Has a problem",

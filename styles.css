@@ -362,3 +362,8 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--tx)}
 .voln{font-family:var(--mono);font-size:10px;color:var(--dim);min-width:26px;text-align:end}
 #pMute.on{color:var(--acc)}
+.flag-sync{margin:4px 16px 10px;font-size:12.5px}
+.syncst{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:12px;border:1px solid var(--ln);background:var(--surface-2);color:var(--mu);cursor:pointer;font-size:12px}
+.syncst.ok{color:var(--g);border-color:var(--g)}
+.syncst.off{color:var(--a);border-color:var(--a)}
+.syncst.syncing{color:var(--mu);opacity:.8}
