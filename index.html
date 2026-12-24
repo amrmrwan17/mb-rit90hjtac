@@ -8,7 +8,73 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=156">
+<link rel="stylesheet" href="styles.css?v=157">
+<script>
+/* the link he opens never changes: this build stamp is baked into the HTML and
+   compared with a tiny no-store version.json, so a cached page still notices a
+   newer deploy and picks it up without him touching the URL. */
+(function () {
+  var BUILD = 157;
+  window.BUILD = BUILD;
+  var LOADED = Date.now(), tries = 0, bar = null;
+  try { tries = parseInt(sessionStorage.getItem('mb_upd_tries') || '0', 10) || 0; } catch (e) {}
+  function clean() {
+    try {
+      var q = location.search.replace(/^\?/, '');
+      if (!q) return;
+      var parts = q.split('&').filter(Boolean);
+      var keep = parts.filter(function (p) { return !/^(b|v)=\d+$/.test(p); });
+      if (keep.length === parts.length) return;
+      history.replaceState(null, '', location.pathname + (keep.length ? '?' + keep.join('&') : '') + location.hash);
+    } catch (e) {}
+  }
+  clean();
+  function playing() { try { var a = window.__audio; return !!(a && !a.paused && !a.ended && a.currentTime > 0); } catch (e) { return false; } }
+  function modalOpen() {
+    try {
+      return ['#flagSheet', '#sheet', '#menu'].some(function (s) {
+        var el = document.querySelector(s);
+        return el && !el.hidden;
+      });
+    } catch (e) { return false; }
+  }
+  function go() {
+    try { sessionStorage.setItem('mb_upd_tries', String(tries + 1)); } catch (e) {}
+    location.replace(location.pathname + '?b=' + Date.now());
+  }
+  function showBar() {
+    if (bar) return;
+    bar = document.createElement('button');
+    bar.id = 'updBar';
+    bar.type = 'button';
+    bar.textContent = 'فيه تحديث جديد — اضغط للتحديث';
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:9999;height:44px;border-radius:22px;border:0;background:#3dff9a;color:#050806;font:700 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45)';
+    bar.onclick = go;
+    (document.body || document.documentElement).appendChild(bar);
+  }
+  function check() {
+    if (!navigator.onLine) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.v) return;
+        if (j.v <= BUILD) {
+          tries = 0;
+          try { sessionStorage.setItem('mb_upd_tries', '0'); } catch (e) {}
+          if (bar) { bar.remove(); bar = null; }
+          return;
+        }
+        if (Date.now() - LOADED < 12000 && !playing() && !modalOpen() && tries < 2) { go(); return; }
+        showBar();
+      })
+      .catch(function () {});
+  }
+  window.__checkBuild = check;
+  setTimeout(check, 900);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+  setInterval(function () { if (document.visibilityState === 'visible') check(); }, 90000);
+})();
+</script>
 </head>
 <body>
 
@@ -205,11 +271,11 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=156"></script>
-<script src="i18n.js?v=156"></script>
-<script src="data.js?v=156"></script>
-<script src="taste.js?v=156"></script>
-<script src="app.js?v=156"></script>
+<script src="files.js?v=157"></script>
+<script src="i18n.js?v=157"></script>
+<script src="data.js?v=157"></script>
+<script src="taste.js?v=157"></script>
+<script src="app.js?v=157"></script>
 <script>window.__v="87";</script>
 </body>
 </html>
