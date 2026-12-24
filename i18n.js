@@ -3,6 +3,7 @@
   'use strict';
   var EN = {
     "انسخ ذوقي": "Copy my taste",
+    "مساحة التخزين مليانة — الأغنية مش هتتحفظ": "Storage is full — this track will not be saved",
     "كلمات": "Lyrics",
     "مفيش كلمات لسه — اكتب اسم الأغنية تحت واطلبها.": "No lyrics yet — type the song name below and request it.",
     "وصل الطلب — هتجهز قريب": "Request received",

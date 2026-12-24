@@ -7,7 +7,7 @@
    - audio from the worker is passed through; a full (non-Range) fetch such as a
      download is copied into the media cache, and later Range requests are served
      from that copy so a downloaded track plays offline. */
-var VERSION = '163';
+var VERSION = '164';
 var SHELL = 'mb-shell-' + VERSION;
 var STATIC = 'mb-static-' + VERSION;
 var MEDIA = 'mb-media-v1';
@@ -108,5 +108,10 @@ self.addEventListener('fetch', function (event) {
   }
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') { event.respondWith(networkFirst(req)); return; }
+  // library data changes without a version bump: never freeze it in the cache
+  if (/\/(library|songs|playlists|albums-batch|manual-batch|next-batch|probe-batch)\.json$/.test(url.pathname)) {
+    event.respondWith(networkFirst(req));
+    return;
+  }
   event.respondWith(cacheFirst(req));
 });

@@ -220,6 +220,26 @@
       $('#pTitle').textContent = (on ? '\u2691 ' : '') + S.current.title;
     }
   }
+  /* one like path for the player heart and the row hearts, so a failure in any
+     extra (taste log, lyrics fetch) can never make the control look dead */
+  function toggleLike(id) {
+    if (!id) return;
+    var nowLiked = !DB.isLiked(id);
+    DB.like(id, nowLiked);
+    var saved = true;
+    try { DB.save(); } catch (e) { saved = false; }
+    $$('[data-like]').forEach(function (b) {
+      if (b.dataset.like !== id) return;
+      b.classList.toggle('on', DB.isLiked(id));
+      b.setAttribute('aria-pressed', DB.isLiked(id) ? 'true' : 'false');
+    });
+    var pf = $('#pLike');
+    if (pf && S.current && S.current.id === id) pf.classList.toggle('on', DB.isLiked(id));
+    if (!saved) toast(T('مساحة التخزين مليانة — الأغنية مش هتتحفظ'));
+    try { if (window.Taste) Taste.log({ type: DB.isLiked(id) ? 'like' : 'unlike', t: id, view: S.view }); } catch (e) {}
+    if (DB.isLiked(id)) { try { serverLyrics(DB.D.tracks[id], lyToken); } catch (e) {} }
+    return DB.isLiked(id);
+  }
   var flagTarget = null;
   function openFlag(id) {
     var t = DB.D.tracks[id];
@@ -584,8 +604,25 @@
      refetches and the words survive a device change */
   var LYR_API = 'https://mb-audio.amrmrwan17.workers.dev/l/haxc86pz5ptip3q4cefp462chg5jcbyn/';
   var LYR_REQ = 'https://mb-audio.amrmrwan17.workers.dev/r/haxc86pz5ptip3q4cefp462chg5jcbyn';
+  var LYR_CAP = 200;
+  function lyrIdx() { try { return JSON.parse(localStorage.getItem('mb_lyr_idx') || '[]') || []; } catch (e) { return []; } }
+  function lyrIdxSave(a) { try { localStorage.setItem('mb_lyr_idx', JSON.stringify(a.slice(0, LYR_CAP))); } catch (e) {} }
   function lyrCacheGet(id) { try { return localStorage.getItem('mb_lyr_' + id) || ''; } catch (e) { return ''; } }
-  function lyrCachePut(id, txt) { try { localStorage.setItem('mb_lyr_' + id, String(txt || '').slice(0, 60000)); } catch (e) {} }
+  function lyrCachePut(id, txt) {
+    var body = String(txt || '').slice(0, 20000);
+    var idx = lyrIdx().filter(function (x) { return x.id !== id; });
+    idx.unshift({ id: id, ts: Date.now() });
+    while (idx.length > LYR_CAP) {
+      var drop = idx.pop();
+      try { localStorage.removeItem('mb_lyr_' + drop.id); } catch (e) {}
+    }
+    try { localStorage.setItem('mb_lyr_' + id, body); lyrIdxSave(idx); } catch (e) {
+      // out of room: free the oldest half and try once more
+      var half = idx.slice(0, Math.floor(idx.length / 2));
+      idx.slice(Math.floor(idx.length / 2)).forEach(function (x) { try { localStorage.removeItem('mb_lyr_' + x.id); } catch (e2) {} });
+      try { localStorage.setItem('mb_lyr_' + id, body); lyrIdxSave(half.concat([{ id: id, ts: Date.now() }])); } catch (e3) {}
+    }
+  }
   function serverLyrics(t, token, cb) {
     if (!t || !t.id) { if (cb) cb(''); return; }
     var c = lyrCacheGet(t.id);
@@ -760,6 +797,7 @@
       '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
       '<span class="th-d">' + (playable(t) && t.duration ? fmt(t.duration) : '—') + '</span></button>' +
       (opts.drag ? '<button class="drag" data-drag="' + i + T('" aria-label="اسحب">≡</button>') : '') +
+      '<button class="likebtn' + (DB.isLiked(t.id) ? ' on' : '') + '" data-like="' + esc(t.id) + '" aria-pressed="' + (DB.isLiked(t.id) ? 'true' : 'false') + '"' + T(' aria-label="إعجاب">♥</button>') +
       '<button class="flagbtn' + (fl ? ' on' : '') + '" data-flag="' + esc(t.id) + '" aria-pressed="' + (fl ? 'true' : 'false') + '"' + T(' aria-label="فيها مشكلة">⚑</button>') +
       '<button class="rmenu" data-menu="' + esc(t.id) + '"' +
       (opts.pl ? ' data-plctx="' + esc(opts.pl) + '"' : '') + T(' aria-label="خيارات">⋯</button></div>');
@@ -1526,8 +1564,9 @@ w.innerHTML = html;
       items.push({
         label: DB.isLiked(trackId) ? T('♥ شيل من المعجب بها') : T('♡ أضف إلى المعجب بها'),
         run: function () {
-          DB.like(trackId, !DB.isLiked(trackId)); DB.save();
-          if (window.Taste) Taste.log({ type: DB.isLiked(trackId) ? 'like' : 'unlike', t: trackId, view: S.view });
+          DB.like(trackId, !DB.isLiked(trackId));
+          try { DB.save(); } catch (e) { toast(T('مساحة التخزين مليانة — الأغنية مش هتتحفظ')); }
+          try { if (window.Taste) Taste.log({ type: DB.isLiked(trackId) ? 'like' : 'unlike', t: trackId, view: S.view }); } catch (e) {}
           toast(DB.isLiked(trackId) ? T('اتضافت للمعجب بها') : T('اتشالت من المعجب بها'));
           if (S.view === 'liked') renderLiked();
         }
@@ -1763,6 +1802,7 @@ w.innerHTML = html;
       if (el.dataset.newpl) { openEdit(T('اسم البلاي ليست'), '', 'create', null); return; }
       if (el.dataset.menu) { rowMenu(el.dataset.menu, el.dataset.plctx || null); return; }
       if (el.dataset.plMenu) { playlistMenu(); return; }
+      if (el.dataset.like) { toggleLike(el.dataset.like); return; }
       if (el.dataset.flag) { openFlag(el.dataset.flag); return; }
       if (el.dataset.issuesSync) { flagSyncDown(); return; }
       if (el.dataset.copytaste) { copyTaste(); return; }
@@ -1876,11 +1916,15 @@ w.innerHTML = html;
     $('#pPrev').addEventListener('click', function () { step(-1); });
     $('#pLike').addEventListener('click', function () {
       if (!S.current) return;
-      DB.like(S.current.id, !DB.isLiked(S.current.id)); DB.save();
-      if (window.Taste) Taste.log({ type: DB.isLiked(S.current.id) ? 'like' : 'unlike', t: S.current.id, view: 'player' });
+      var nowLiked = !DB.isLiked(S.current.id);
+      DB.like(S.current.id, nowLiked);
+      var saved = false;
+      try { DB.save(); saved = true; } catch (e) { saved = false; }
+      // paint first: a failed save must never leave the button looking dead
       $('#pLike').classList.toggle('on', DB.isLiked(S.current.id));
-      // a track he likes gets its lyrics pulled in automatically
-      if (DB.isLiked(S.current.id)) serverLyrics(S.current, lyToken, function () { if (lyrSheetT && lyrSheetT.id === S.current.id) renderLyrSheet(); });
+      if (!saved) toast(T('مساحة التخزين مليانة — الأغنية مش هتتحفظ'));
+      try { if (window.Taste) Taste.log({ type: DB.isLiked(S.current.id) ? 'like' : 'unlike', t: S.current.id, view: 'player' }); } catch (e) {}
+      try { if (DB.isLiked(S.current.id)) serverLyrics(S.current, lyToken, function () { if (lyrSheetT && lyrSheetT.id === S.current.id) renderLyrSheet(); }); } catch (e) {}
     });
     $('#pShuffle').addEventListener('click', function () {
       S.shuffle = !S.shuffle; if (S.shuffle) shuffleQueue(); renderPlayer();
