@@ -3,6 +3,11 @@ KEY = os.environ.get("UPLOAD_KEY", "")
 BATCH = int(os.environ.get("BATCH", "20"))
 BASE = "https://mb-audio.amrmrwan17.workers.dev"
 LIB = "https://amrmrwan17.github.io/mb-rit90hjtac/library.json"
+CK = ""
+if os.environ.get("COOKIES_B64"):
+    import base64
+    open("/tmp/cookies.txt","wb").write(base64.b64decode(os.environ["COOKIES_B64"]))
+    CK = "/tmp/cookies.txt"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 TR = {"\u0623":"\u0627","\u0625":"\u0627","\u0622":"\u0627","\u0649":"\u064a","\u0626":"\u064a","\u0624":"\u0648","\u0629":"\u0647"}
 BAD = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|instrumental|karaoke|8d|mashup|reaction)", re.I)
@@ -39,7 +44,7 @@ def probe(p):
 
 def search(q):
     r = subprocess.run(["yt-dlp","--no-warnings","--flat-playlist","--print","%(id)s\t%(duration)s\t%(title)s\t%(channel)s",
-                        "ytsearch12:" + q], capture_output=True, text=True, timeout=120)
+                        "ytsearch12:" + q] + (["--cookies", CK] if CK else []), capture_output=True, text=True, timeout=120)
     out = []
     for line in r.stdout.splitlines():
         f = line.split("\t")
@@ -93,7 +98,7 @@ for t in todo[:BATCH]:
     p = "/tmp/o.mp3"
     if os.path.exists(p): os.remove(p)
     dl = ["yt-dlp","--no-warnings","-f","bestaudio","-x","--audio-format","mp3","--audio-quality","160k",
-          "-o","/tmp/o.%(ext)s","https://youtu.be/" + best["id"]]
+          "-o","/tmp/o.%(ext)s","https://youtu.be/" + best["id"]] + (["--cookies", CK] if CK else [])
     r = subprocess.run(dl, capture_output=True, text=True, timeout=300)
     if not os.path.exists(p) and "bot" in (r.stderr or "").lower():
         time.sleep(30)

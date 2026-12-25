@@ -33,6 +33,7 @@ jobs:
           echo "summary=ok$(grep -c '^OK\|^EXISTS' run.log || true)-nomatch$(grep -c NOMATCH run.log || true)-dlfail$(grep -c DLFAIL run.log || true)-len$(grep -c '^LEN' run.log || true)-upfail$(grep -c UPFAIL run.log || true)" >> "$GITHUB_OUTPUT"
         env:
           UPLOAD_KEY: ${{ secrets.UPLOAD_KEY }}
+          COOKIES_B64: ${{ secrets.COOKIES_B64 }}
       - name: "RESULT ${{ steps.run.outputs.summary }}"
         run: echo done
       - name: save progress
