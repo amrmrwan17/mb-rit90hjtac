@@ -1,4 +1,4 @@
-import json, os, re, subprocess, sys, unicodedata, urllib.request, urllib.parse
+import json, os, random, re, subprocess, sys, time, unicodedata, urllib.request, urllib.parse
 KEY = os.environ.get("UPLOAD_KEY", "")
 BATCH = int(os.environ.get("BATCH", "20"))
 BASE = "https://mb-audio.amrmrwan17.workers.dev"
@@ -78,9 +78,13 @@ for t in todo[:BATCH]:
             if not c["dur"]: continue
             if not reqbad and BAD.search(c["title"]): continue
             blob = norm(c["title"] + " " + c["ch"]).replace(" ", "")
-            if not (nac and nac in blob): continue
-            if abs(c["dur"] - want) > 5.0: continue
-            good.append(c)
+            art_ok = bool(nac) and nac in blob
+            nct = norm(c["title"])
+            ntt = norm(title)
+            title_ok = bool(ntt) and (ntt == nct or (len(ntt) > 6 and ntt in nct))
+            d = abs(c["dur"] - want)
+            if (d <= 2.0 and title_ok) or (d <= 5.0 and art_ok):
+                good.append(c)
         if good: break
     if not good:
         print("NOMATCH", title[:30], want); bad += 1; continue
@@ -88,8 +92,14 @@ for t in todo[:BATCH]:
     best = good[0]
     p = "/tmp/o.mp3"
     if os.path.exists(p): os.remove(p)
-    subprocess.run(["yt-dlp","--no-warnings","-f","bestaudio","-x","--audio-format","mp3","--audio-quality","160k",
-                    "-o","/tmp/o.%(ext)s","https://youtu.be/" + best["id"]], capture_output=True, text=True, timeout=300)
+    dl = ["yt-dlp","--no-warnings","-f","bestaudio","-x","--audio-format","mp3","--audio-quality","160k",
+          "-o","/tmp/o.%(ext)s","https://youtu.be/" + best["id"]]
+    r = subprocess.run(dl, capture_output=True, text=True, timeout=300)
+    if not os.path.exists(p) and "bot" in (r.stderr or "").lower():
+        time.sleep(30)
+        subprocess.run(dl + ["--extractor-args","youtube:player_client=web_creator,tv"],
+                       capture_output=True, text=True, timeout=300)
+    time.sleep(random.uniform(3, 8))
     if not os.path.exists(p):
         print("DLFAIL", title[:30]); bad += 1; continue
     got = probe(p)
