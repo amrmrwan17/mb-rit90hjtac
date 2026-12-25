@@ -58,8 +58,12 @@ def upload(slug, path):
     except urllib.error.HTTPError as e: return e.code
     except Exception: return 0
 
+DONE = set()
+if os.path.exists("gha-done.txt"):
+    DONE = set(x.strip() for x in open("gha-done.txt") if x.strip())
+
 d = get(LIB + "?cb=1")
-todo = [t for t in d["tracks"] if not t.get("file")]
+todo = [t for t in d["tracks"] if not t.get("file") and t["id"] not in DONE]
 todo.sort(key=lambda t: -(t.get("plays") or 0))
 ok = bad = dlok = 0
 for t in todo[:BATCH]:
@@ -94,8 +98,12 @@ for t in todo[:BATCH]:
     dlok += 1
     slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
     code = upload(slug, p)
-    print("OK" if code == 200 else "UPFAIL", code, title[:34])
-    ok += 1 if code == 200 else 0
-    bad += 0 if code == 200 else 1
+    print("OK" if code == 200 else ("EXISTS" if code == 409 else "UPFAIL"), code, title[:34])
+    if code in (200, 409):
+        ok += 1
+        with open("gha-done.txt", "a") as fh:
+            fh.write(t["id"] + "\n")
+    else:
+        bad += 1
 print("BATCH DONE ok", ok, "bad", bad)
 print("SUMMARY dl=%d up=%d bad=%d" % (dlok, ok, bad))
