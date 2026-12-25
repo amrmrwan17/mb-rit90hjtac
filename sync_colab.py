@@ -45,7 +45,9 @@ def upload(slug, path):
     except Exception:
         return 0
 
-d = json.load(urllib.request.urlopen(LIB))
+_r = urllib.request.Request(LIB + "?cb=" + str(int(time.time())),
+                            headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": UA})
+d = json.load(urllib.request.urlopen(_r))
 todo = [t for t in d["tracks"] if not t.get("file")]
 todo.sort(key=lambda t: -(t.get("plays") or 0))
 _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
