@@ -50,7 +50,7 @@ todo = [t for t in d["tracks"] if not t.get("file")]
 todo.sort(key=lambda t: -(t.get("plays") or 0))
 _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
 done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
-SKIP = ("ok", "upload_fail", "verify_fail", "dlfail")
+SKIP = ("ok", "verify_fail", "dlfail")
 todo = [t for t in todo if done.get(t["id"]) not in SKIP]
 print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
