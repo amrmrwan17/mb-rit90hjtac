@@ -57,47 +57,58 @@ ok = bad = 0
 t0 = time.time()
 for t in todo[:BATCH]:
     want = float(t.get("duration") or 0)
-    q = (t.get("artist") or "") + " " + (t.get("title") or "")
-    out, err = yt(["--flat-playlist", "--print", "%(id)s\t%(title)s\t%(duration)s", "ytsearch5:" + q], 90)
-    c = []
-    for line in out.splitlines():
-        f = line.split("\t")
-        if len(f) < 3:
-            continue
-        try:
-            dd = float(f[2])
-        except Exception:
-            dd = 0
-        c.append((f[0], f[1], dd))
-    if not c:
-        done[t["id"]] = "nosrch"; bad += 1; print("NOSRCH", t["title"][:30]); continue
-    def sc(x):
-        s = 0
-        if want and x[2]:
-            s -= abs(x[2] - want) / max(4.0, want * 0.03)
-        nt = norm(x[1]); tt = norm(t["title"])
-        if tt and tt in nt:
-            s += 3
-        elif tt and any(w in nt for w in tt.split() if len(w) > 3):
-            s += 1
-        na = norm((t.get("artist") or "").split(",")[0])
-        if na and na in nt:
-            s += 1.5
-        return s
-    c.sort(key=sc, reverse=True)
-    vid, vt, vd = c[0]
-    fixed = False
-    if want and (not vd or abs(vd - want) > 5.0):
-        tt = norm(t["title"]); na = norm((t.get("artist") or "").split(",")[0])
-        # stored durations can come from a partial play, so a real track is never shorter:
-        # only accept a longer (or equal) candidate with an exact title + artist match.
-        exact = [x for x in c if (norm(x[1]) == tt or (tt and tt in norm(x[1])))
-                 and (not want or (x[2] and want - 5.0 <= x[2] <= want * 2.5 + 90))]
-        if exact:
-            vid, vt, vd = exact[0]; fixed = True
-            print("FIXLEN", t["title"][:26], vd, want)
-        else:
-            done[t["id"]] = "len"; bad += 1; print("LEN", t["title"][:26], vd, want); continue
+    artist = (t.get("artist") or "").split(",")[0].strip()
+    title = (t.get("title") or "").strip()
+    tt = norm(title); na = norm(artist); nac = na.replace(" ", "")
+    unreliable = (not want) or want < 45
+    BAD = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|speed\s*up|instrumental|karaoke|8d audio|mashup|reaction|\u0631\u064a\u0645\u0643\u0633|\u0644\u0627\u064a\u0641|\u0643\u0648\u0641\u0631|\u0643\u0627\u0631\u064a\u0648\u0643\u064a)", re.I)
+    BADCH = re.compile(r"(cover|karaoke|instrumental)", re.I)
+
+    def fetch(qs):
+        out, err = yt(["--flat-playlist", "--print",
+                       "%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(uploader)s", "ytsearch6:" + qs], 90)
+        res = []
+        for line in out.splitlines():
+            f = line.split("\t")
+            if len(f) < 3:
+                continue
+            try:
+                dd = float(f[2])
+            except Exception:
+                dd = 0
+            ch = ((f[3] if len(f) > 3 else "") + " " + (f[4] if len(f) > 4 else "")).strip()
+            res.append((f[0], f[1], dd, ch))
+        return res
+
+    def ok_cand(x):
+        vid_, vt_, vd_, ch_ = x
+        nvt = norm(vt_); nch = norm(ch_)
+        if BAD.search(vt_) or BADCH.search(ch_):
+            return False
+        if not na:
+            return False
+        if not (nac in (nvt + " " + nch).replace(" ", "") or na in (nvt + " " + nch)):
+            return False
+        if unreliable:
+            return bool(tt) and tt in nvt
+        return bool(vd_) and abs(vd_ - want) <= 5.0
+
+    good = []
+    for qs in [artist + " " + title, title + " " + artist + " audio"]:
+        cand = fetch(qs)
+        good = [x for x in cand if ok_cand(x)]
+        if good:
+            break
+    if not good:
+        if not cand:
+            done[t["id"]] = "nosrch"; bad += 1; print("NOSRCH", title[:30]); continue
+        done[t["id"]] = "len"; bad += 1
+        print("LEN", title[:26], (cand[0][2] if cand else 0), want); continue
+    good.sort(key=lambda x: abs((x[2] or 0) - (want or (x[2] or 0))))
+    vid, vt, vd, _ch = good[0]
+    fixed = unreliable
+    if fixed:
+        print("FIXLEN", title[:26], vd, want)
     for f in os.listdir("/content"):
         if f.endswith(".mp3"):
             os.remove("/content/" + f)
