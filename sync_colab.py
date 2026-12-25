@@ -84,8 +84,15 @@ for t in todo[:BATCH]:
         return s
     c.sort(key=sc, reverse=True)
     vid, vt, vd = c[0]
+    fixed = False
     if want and (not vd or abs(vd - want) > 5.0):
-        done.add(t["id"]); bad += 1; print("LEN", t["title"][:26], vd, want); continue
+        tt = norm(t["title"]); na = norm((t.get("artist") or "").split(",")[0])
+        exact = [x for x in c if (norm(x[1]) == tt or (tt and tt in norm(x[1]))) and (not na or na in norm(x[1]))]
+        if exact:
+            vid, vt, vd = exact[0]; fixed = True
+            print("FIXLEN", t["title"][:26], vd, want)
+        else:
+            done.add(t["id"]); bad += 1; print("LEN", t["title"][:26], vd, want); continue
     for f in os.listdir("/content"):
         if f.endswith(".mp3"):
             os.remove("/content/" + f)
@@ -94,7 +101,7 @@ for t in todo[:BATCH]:
     if not os.path.exists("/content/o.mp3"):
         done.add(t["id"]); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
     dur = probe("/content/o.mp3")
-    if want and dur and abs(dur - want) > 5.0:
+    if want and dur and abs(dur - want) > 5.0 and not fixed:
         os.remove("/content/o.mp3"); done.add(t["id"]); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
