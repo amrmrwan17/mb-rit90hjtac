@@ -44,7 +44,8 @@
     var ini = esc(initials(label));
     var st = artStyle(label || 'x');
     if (t && t.cover) {
-      var set = t.cover64 ? ' srcset="' + esc(t.cover64) + ' 64w, ' + esc(t.cover) + ' 300w" sizes="' + (c === 'cv' ? '56px' : '300px') + '"' : '';
+      var c64 = t.cover64 || (String(t.cover).indexOf('-300') > -1 ? String(t.cover).replace('-300', '-64') : '');
+      var set = c64 ? ' srcset="' + esc(c64) + ' 64w, ' + esc(t.cover) + ' 300w" sizes="' + (c === 'cv' ? '56px' : '300px') + '"' : '';
       return '<span class="' + c + '" style="' + st + '">' + ini +
         '<img src="' + esc(t.cover) + '"' + set + ' alt="" loading="lazy" decoding="async" data-ini="' + ini + '" data-st="' + esc(st) + '"></span>';
     }
@@ -902,7 +903,9 @@
     var quick = (recent.length ? recent : DB.allTracks().slice(0, 6));
     if (!quick.some(playable)) quick = DB.allTracks().filter(playable).slice(0, 6);
     var html = '<h1 class="greet">' + (new Date().getHours() < 12 ? T('صباح الخير') : T('مساء الخير')) + '</h1>';
-    html += forYouBlock();
+    html += '<div class="chips"><button class="chip" data-go="stats">▦ ' + T('رقمك') + ' · 405.7' + T(' ساعة') + '</button>' +
+      '<button class="chip" data-go="discover">✦ ' + T('اقتراحاتك') + '</button></div>';
+    if (!recRows().length) html += forYouBlock();
     if (!stats.tracks) {
       html += T('<div class="empty-state"><p class="es-t">مكتبتك فاضية</p>') +
         T('<p class="es-s">استورد بياناتك من Spotify أو ضيف ملفات صوت، وكل حاجة هتتجمع هنا.</p>') +
@@ -933,6 +936,7 @@
         html += '<div class="cards">' + pls.map(plCard).join('') + '</div>';
       }
     }
+    html += recHomeBlock();
     $('#view').innerHTML = html;
     setActiveTab('home');
     if (window.Taste && Taste.confidence() !== 'cold') {
@@ -955,6 +959,99 @@
         '<p class="fy-s">' + T('استمع شوية وهبدأ أقترح عليك.') + (need ? ' ' + need + T(' تشغيل كمان.') : '') + '</p></div>';
     }
     return '<div class="sec-head">' + T('<h3>معمول لك</h3>') + '</div><div id="fyRows" class="rows">' + skeletonRows(3) + '</div>';
+  }
+
+
+  /* ---------------- recommendations & stats (precomputed from the Spotify log) ---------------- */
+  function recRows() { return (window.LIBREC && window.LIBREC.length) ? window.LIBREC : []; }
+  function todBucket() {
+    var h = new Date().getHours();
+    return h < 6 ? 'late' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+  }
+  function fmtNum(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function recSection(row, n) {
+    var ids = (row.ids || []).slice(0, n || 6);
+    var ts = ids.map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
+    if (!ts.length) return '';
+    var naN = ts.filter(function (t) { return !playable(t); }).length;
+    return '<div class="sec-head"><h3>' + esc(row.title) + '</h3>' +
+      (row.ids.length > ids.length ? '<button class="link" data-go="discover">' + T('الكل') + '</button>' : '') +
+      '</div>' +
+      (naN && naN === ts.length ? T('<p class="hint">كل اللي في القايمة دي لسه من غير صوت.</p>') : '') +
+      '<div class="rows">' + ts.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
+  }
+  function recHomeBlock() {
+    var rows = recRows(); if (!rows.length) return '';
+    var out = '', tb = todBucket();
+    var rep = rows.filter(function (r) { return r.k === 'repeat'; })[0];
+    if (rep) out += recSection(rep, 5);
+    rows.filter(function (r) { return r.k === 'because'; }).slice(0, 2).forEach(function (r) { out += recSection(r, 5); });
+    var tod = rows.filter(function (r) { return r.k === 'tod' && r.bucket === tb; })[0];
+    if (tod) out += recSection(tod, 5);
+    var fg = rows.filter(function (r) { return r.k === 'forgot'; })[0];
+    if (fg) out += recSection(fg, 5);
+    return out;
+  }
+  function renderDiscover() {
+    var rows = recRows(), tb = todBucket();
+    var html = T('<h1 class="greet">لك</h1>');
+    if (!rows.length) {
+      html += T('<p class="hint">لسه بحسب ذوقك… استنى لحظة وافتح الصفحة تاني.</p>');
+    } else {
+      var rank = function (r) {
+        if (r.k === 'repeat') return 0;
+        if (r.k === 'because') return 1;
+        if (r.k === 'forgot') return 2;
+        if (r.k === 'tod') return r.bucket === tb ? 3 : 7;
+        if (r.k === 'new') return 4;
+        return 5;
+      };
+      rows.slice().sort(function (a, b) { return rank(a) - rank(b); })
+        .forEach(function (r) { html += recSection(r, 12); });
+    }
+    $('#view').innerHTML = html;
+    setActiveTab('discover');
+    updateBack();
+  }
+  function srow(name, val, max, label) {
+    return '<div class="srow"><span class="st">' + esc(name) + '</span>' +
+      '<span class="sbar"><i style="width:' + Math.max(3, Math.round(val / max * 100)) + '%"></i></span>' +
+      '<span class="sv">' + esc(label) + '</span></div>';
+  }
+  function renderStats() {
+    var st = window.LIBSTATS;
+    var html = T('<h1 class="greet">رقمك</h1>');
+    if (!st || !st.totals) {
+      html += T('<p class="hint">بحسب… افتح الصفحة تاني بعد لحظة.</p>');
+      $('#view').innerHTML = html; setActiveTab('discover'); return;
+    }
+    var t = st.totals;
+    html += '<div class="big4">' +
+      '<div class="big"><b>' + t.hours + '</b><span>' + T('ساعة سماع') + '</span></div>' +
+      '<div class="big"><b>' + fmtNum(t.plays) + '</b><span>' + T('مرة تشغيل') + '</span></div>' +
+      '<div class="big"><b>' + fmtNum(t.tracks) + '</b><span>' + T('تراك مختلف') + '</span></div>' +
+      '<div class="big"><b>' + fmtNum(t.artists) + '</b><span>' + T('فنان') + '</span></div></div>';
+    html += T('<p class="hint">من ') + t.first + T(' لـ ') + t.last + '</p>';
+    var maxM = Math.max.apply(null, st.months.map(function (m) { return m.p; }));
+    html += T('<div class="sec-head"><h3>الشهور</h3></div><div class="bars">') +
+      st.months.map(function (m) {
+        return '<div class="bcol" title="' + m.m + ' · ' + m.p + '"><i style="height:' + Math.max(4, Math.round(m.p / maxM * 100)) + '%"></i><span class="bl">' + m.m.slice(5) + '</span></div>';
+      }).join('') + '</div>';
+    var maxH = Math.max.apply(null, st.hours);
+    html += T('<div class="sec-head"><h3>بتسمع امتى</h3></div><div class="bars clock">') +
+      st.hours.map(function (v, i) {
+        return '<div class="bcol"><i style="height:' + Math.max(3, Math.round(v / maxH * 100)) + '%"></i><span class="bl">' + (i % 3 === 0 ? i : '') + '</span></div>';
+      }).join('') + '</div>';
+    var maxA = st.topArtists.length ? st.topArtists[0].h : 1;
+    html += T('<div class="sec-head"><h3>أكتر فنانين</h3></div>') +
+      st.topArtists.slice(0, 12).map(function (x) { return srow(x.a, x.h, maxA, x.h + T(' ساعة')); }).join('');
+    var maxT = st.topTracks.length ? st.topTracks[0].p : 1;
+    html += T('<div class="sec-head"><h3>أكتر تراكات</h3></div>') +
+      st.topTracks.slice(0, 12).map(function (x) { return srow(x.t + ' — ' + x.a, x.p, maxT, x.p + '×'); }).join('');
+    html += '<p class="stats">' + T('الأرقام دي من إكسبورت سبوتيفاي: ') + t.plays + T(' تشغيل لحد ') + t.last + '</p>';
+    $('#view').innerHTML = html;
+    setActiveTab('discover');
+    updateBack();
   }
 
   function renderSearch() {
@@ -1831,6 +1928,8 @@ w.innerHTML = html;
     else if (view === 'album') renderAlbum(S.albumId);
     else if (view === 'all') renderAll(S.allKind);
     else if (view === 'liked') renderLiked();
+    else if (view === 'discover') renderDiscover();
+    else if (view === 'stats') renderStats();
   }
   function applySnap(s) {
     S.playlistId = s.playlistId;
@@ -2120,6 +2219,9 @@ w.innerHTML = html;
     });
     audio.addEventListener('loadedmetadata', function () {
       $('#tDur').textContent = fmt(audio.duration);
+      try {
+        if (S.current && !S.current.duration && audio.duration > 5) { S.current.duration = Math.round(audio.duration); DB.save(); }
+      } catch (e) {}
       if (pendingSeek != null) { try { audio.currentTime = Math.min(pendingSeek, (audio.duration || pendingSeek) - 1); } catch (e) {} pendingSeek = null; }
       renderBar(); renderPlayer();
     });
@@ -2436,6 +2538,13 @@ w.innerHTML = html;
       .then(function (d) {
         if (!d || !d.tracks || !d.tracks.length) return;
         var added = DB.mergeImport({ tracks: d.tracks, playlists: d.playlists || [] });
+        window.LIBSTATS = d.stats || null;
+        window.LIBREC = d.rec || null;
+        (d.tracks || []).forEach(function (t) {
+          var cur = DB.D.tracks[t.id];
+          if (!cur) return;
+          if (t.plays) { cur.plays = t.plays; cur.ms = t.ms; cur.last = t.last; }
+        });
         /* refresh media fields on tracks this browser already stored, so a new
            library.json (new cover hosts, new audio URLs) reaches old visitors */
         var upd = 0;
@@ -2449,13 +2558,13 @@ w.innerHTML = html;
           if (changed) upd++;
         });
         DB.save(true);
-        if (added.tracks || added.playlists) {
-          if (S.view === 'home') renderHome();
-          else if (S.view === 'library') renderLibrary();
-          else if (S.view === 'playlist') renderPlaylist();
-          else if (S.view === 'search' && S.query) renderSearch();
-        }
-      }).catch(function () {});
+        if (S.view === 'home') renderHome();
+        else if (S.view === 'library') renderLibrary();
+        else if (S.view === 'discover') renderDiscover();
+        else if (S.view === 'stats') renderStats();
+        else if (S.view === 'playlist') renderPlaylist();
+        else if (S.view === 'search' && S.query) renderSearch();
+      }).catch(function (e) { try { console.error('libload: ' + (e && e.message)); } catch (x) {} });
   }
 
   /* any play record stored before the event log existed gets copied in once */
@@ -2493,6 +2602,7 @@ w.innerHTML = html;
   function hydrateDurations() {
     var todo = DB.allTracks().filter(function (t) { return !t.duration && !!t.file; });
     if (!todo.length) return;
+    todo = [];   /* durations come from the metadata pass + the first real play; probing pulls whole files */
     var i = 0;
     (function one() {
       if (i >= todo.length) {

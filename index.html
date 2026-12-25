@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#06070a">
 <title>MRWAN.AI · audio</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -16,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MRWAN">
-<link rel="stylesheet" href="styles.css?v=173">
+<link rel="stylesheet" href="styles.css?v=174">
 <script>
 /* the link he opens never changes: this build stamp is baked into the HTML and
    compared with a tiny no-store version.json, so a cached page still notices a
@@ -126,6 +123,7 @@
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
   <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l5 15"/></symbol>
   <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9.5" r="1.2"/><circle cx="15" cy="9.5" r="1.2"/><circle cx="9.5" cy="15" r="1.2"/><circle cx="14.5" cy="15.5" r="1.2"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
@@ -171,6 +169,7 @@
     <nav class="tabs">
       <button class="tab on" data-tab="home"><svg class="ic"><use href="#i-home"/></svg><span data-en="Home">الرئيسية</span></button>
       <button class="tab" data-tab="search"><svg class="ic"><use href="#i-search"/></svg><span data-en="Search">بحث</span></button>
+      <button class="tab" data-tab="discover"><svg class="ic"><use href="#i-spark"/></svg><span data-en="For you">لك</span></button>
       <button class="tab" data-tab="library"><svg class="ic"><use href="#i-lib"/></svg><span data-en="Your library">مكتبتي</span></button>
     </nav>
   </footer>
@@ -321,12 +320,12 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=173"></script>
-<script src="i18n.js?v=173"></script>
-<script src="data.js?v=173"></script>
-<script src="taste.js?v=173"></script>
-<script src="app.js?v=173"></script>
-<script>window.__v="87";</script>
+<script src="files.js?v=174"></script>
+<script src="i18n.js?v=174"></script>
+<script src="data.js?v=174"></script>
+<script src="taste.js?v=174"></script>
+<script src="app.js?v=174"></script>
+<script>window.__v="174";</script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;

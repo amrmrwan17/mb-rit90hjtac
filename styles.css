@@ -379,3 +379,20 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .likebtn{background:transparent;border:0;color:var(--dim);font-size:14px;line-height:1;padding:0 6px;height:34px;min-width:26px;cursor:pointer}
 .likebtn.on{color:var(--g)}
 .verline{margin:10px 16px 0;font-family:var(--mono);font-size:11px;letter-spacing:.06em;opacity:.55}
+
+/* ---- recommendations & stats (v174) ---- */
+.big4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 14px}
+.big{background:var(--surface);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.big b{font-size:27px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.big span{font-size:11.5px;color:var(--mu)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:118px;margin:6px 0 16px;padding:0 2px}
+.bcol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%;min-width:0}
+.bcol i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,var(--g),rgba(255,255,255,.05));min-height:3px}
+.bcol .bl{font-size:9px;color:var(--dim);font-family:var(--mono)}
+.srow{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13px}
+.srow .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.srow .sv{color:var(--mu);font-size:11px;font-variant-numeric:tabular-nums;font-family:var(--mono);flex:0 0 auto}
+.sbar{flex:0 0 66px;height:4px;border-radius:2px;background:var(--ln);overflow:hidden}
+.sbar i{display:block;height:100%;background:var(--g);border-radius:2px}
+.trow.noaudio .th-t{opacity:.6}
+.trow.noaudio .th-d{color:var(--dim)}
