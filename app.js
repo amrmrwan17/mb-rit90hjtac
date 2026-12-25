@@ -860,7 +860,7 @@
       '<button class="tmain" data-play="' + esc(t.id) + '" data-i="' + i + '">' + cover(t) +
       '<span class="th-main"><span class="th-t">' + esc(t.title) + '</span>' +
       '<span class="th-a">' + esc(t.artist || '') + (t.album ? ' · ' + esc(t.album) : '') + '</span></span>' +
-      '<span class="th-d">' + (playable(t) && t.duration ? fmt(t.duration) : '—') + '</span></button>' +
+      '<span class="th-d">' + (playable(t) ? (t.duration ? fmt(t.duration) : '—') : '<span class="na-pill">' + T('مش متاح') + '</span>') + '</span></button>' +
       (opts.drag ? '<button class="drag" data-drag="' + i + T('" aria-label="اسحب">≡</button>') : '') +
       '<button class="likebtn' + (DB.isLiked(t.id) ? ' on' : '') + '" data-like="' + esc(t.id) + '" aria-pressed="' + (DB.isLiked(t.id) ? 'true' : 'false') + '"' + T(' aria-label="إعجاب">♥</button>') +
       '<button class="flagbtn' + (fl ? ' on' : '') + '" data-flag="' + esc(t.id) + '" aria-pressed="' + (fl ? 'true' : 'false') + '"' + T(' aria-label="فيها مشكلة">⚑</button>') +

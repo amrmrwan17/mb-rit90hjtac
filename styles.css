@@ -396,3 +396,6 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .sbar i{display:block;height:100%;background:var(--g);border-radius:2px}
 .trow.noaudio .th-t{opacity:.6}
 .trow.noaudio .th-d{color:var(--dim)}
+
+.na-pill{display:inline-block;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--mu);font-size:11px;line-height:1.5;letter-spacing:.2px;white-space:nowrap}
+.trow.noaudio .tcv{opacity:.55;filter:grayscale(.4)}
