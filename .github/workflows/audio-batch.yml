@@ -19,7 +19,14 @@ jobs:
         with:
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: pip install -q -U "yt-dlp[default]"
+      - run: pip install -q -U "yt-dlp[default]" bgutil-ytdlp-pot-provider
+      - name: pot server
+        run: |
+          git clone -q --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bg
+          cd /tmp/bg/server && npm install --silent && npx tsc
+          nohup node /tmp/bg/server/build/main.js --port 4416 > /tmp/pot.log 2>&1 &
+          sleep 4
+          curl -s -m 5 -o /dev/null -w "pot=%{http_code}\n" http://127.0.0.1:4416/ping
       - id: run
         run: |
           BATCH=${{ github.event.inputs.batch || '20' }} python batch.py 2>&1 | tee run.log | tail -25
