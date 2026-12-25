@@ -13,13 +13,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MRWAN">
-<link rel="stylesheet" href="styles.css?v=195">
+<link rel="stylesheet" href="styles.css?v=196">
 <script>
 /* the link he opens never changes: this build stamp is baked into the HTML and
    compared with a tiny no-store version.json, so a cached page still notices a
    newer deploy and picks it up without him touching the URL. */
 (function () {
-  var BUILD = 195;
+  var BUILD = 196;
   window.BUILD = BUILD;
   var LOADED = Date.now(), tries = 0, bar = null;
   try { tries = parseInt(sessionStorage.getItem('mb_upd_tries') || '0', 10) || 0; } catch (e) {}
@@ -320,12 +320,12 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=195"></script>
-<script src="i18n.js?v=195"></script>
-<script src="data.js?v=195"></script>
-<script src="taste.js?v=195"></script>
-<script src="app.js?v=195"></script>
-<script>window.__v="195";</script>
+<script src="files.js?v=196"></script>
+<script src="i18n.js?v=196"></script>
+<script src="data.js?v=196"></script>
+<script src="taste.js?v=196"></script>
+<script src="app.js?v=196"></script>
+<script>window.__v="196";</script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;
