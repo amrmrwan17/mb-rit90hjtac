@@ -97,3 +97,4 @@ for t in todo[:BATCH]:
     ok += 1 if code == 200 else 0
     bad += 0 if code == 200 else 1
 print("BATCH DONE ok", ok, "bad", bad)
+print("SUMMARY ok=%d bad=%d" % (ok, bad))
