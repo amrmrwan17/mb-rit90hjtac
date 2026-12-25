@@ -1,6 +1,6 @@
 # Colab-side downloader: reads the live library, fills missing audio, uploads to the worker.
 # Run with:  KEY=<upload key> BATCH=25 python sync_colab.py
-import json, subprocess, urllib.request, urllib.error, os, re, unicodedata, time
+import json, subprocess, urllib.request, urllib.error, urllib.parse, os, re, unicodedata, time
 KEY = os.environ.get("KEY", "")
 BATCH = int(os.environ.get("BATCH", "25"))
 BASE = "https://mb-audio.amrmrwan17.workers.dev"
@@ -45,6 +45,22 @@ def upload(slug, path):
     except Exception:
         return 0
 
+def dz_dur(artist, title):
+    """Authoritative track length from Deezer (no key). None when unmatched."""
+    try:
+        q = urllib.parse.urlencode({"q": artist + " " + title, "limit": "5"})
+        req = urllib.request.Request("https://api.deezer.com/search?" + q, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            j = json.loads(r.read().decode("utf-8", "replace"))
+        ta = norm(artist); tt = norm(title)
+        for r0 in (j.get("data") or []):
+            ra = norm((r0.get("artist") or {}).get("name")); rt = norm(r0.get("title"))
+            if (ta and (ta in ra or ra in ta)) and (rt == tt or (len(tt) > 4 and (tt in rt or rt in tt))):
+                return float(r0.get("duration") or 0) or None
+    except Exception:
+        return None
+    return None
+
 _r = urllib.request.Request(LIB + "?cb=" + str(int(time.time())),
                             headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": UA})
 d = json.load(urllib.request.urlopen(_r))
@@ -58,13 +74,15 @@ print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
 t0 = time.time()
 for t in todo[:BATCH]:
-    want = float(t.get("duration") or 0)
     artist = (t.get("artist") or "").split(",")[0].strip()
     title = (t.get("title") or "").strip()
+    dz = dz_dur(artist, title)
+    want = dz or float(t.get("duration") or 0)
     tt = norm(title); na = norm(artist); nac = na.replace(" ", "")
-    unreliable = (not want) or want < 45
+    unreliable = (dz is None) or want < 45
     BAD = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|speed\s*up|instrumental|karaoke|8d audio|mashup|reaction|\u0631\u064a\u0645\u0643\u0633|\u0644\u0627\u064a\u0641|\u0643\u0648\u0641\u0631|\u0643\u0627\u0631\u064a\u0648\u0643\u064a)", re.I)
     BADCH = re.compile(r"(cover|karaoke|instrumental)", re.I)
+    reqbad = bool(BAD.search(title))
 
     def fetch(qs):
         out, err = yt(["--flat-playlist", "--print",
@@ -85,14 +103,17 @@ for t in todo[:BATCH]:
     def ok_cand(x):
         vid_, vt_, vd_, ch_ = x
         nvt = norm(vt_); nch = norm(ch_)
-        if BAD.search(vt_) or BADCH.search(ch_):
+        if not reqbad and BAD.search(vt_):
             return False
-        if not na:
+        if BADCH.search(ch_):
             return False
-        if not (nac in (nvt + " " + nch).replace(" ", "") or na in (nvt + " " + nch)):
+        blob = (nvt + " " + nch).replace(" ", "")
+        art_ok = bool(nac) and nac in blob
+        title_ok = bool(tt) and tt == nvt
+        if not (art_ok or title_ok):
             return False
         if unreliable:
-            return bool(tt) and tt in nvt
+            return bool(tt) and (tt in nvt or title_ok)
         return bool(vd_) and abs(vd_ - want) <= 5.0
 
     good = []
