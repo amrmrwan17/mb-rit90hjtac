@@ -61,7 +61,7 @@ def upload(slug, path):
 d = get(LIB + "?cb=1")
 todo = [t for t in d["tracks"] if not t.get("file")]
 todo.sort(key=lambda t: -(t.get("plays") or 0))
-ok = bad = 0
+ok = bad = dlok = 0
 for t in todo[:BATCH]:
     artist = (t.get("artist") or "").split(",")[0].strip()
     title = t.get("title") or ""
@@ -91,10 +91,11 @@ for t in todo[:BATCH]:
     got = probe(p)
     if not got or abs(got - want) > 5.0:
         print("LEN", title[:26], got, want); bad += 1; continue
+    dlok += 1
     slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
     code = upload(slug, p)
     print("OK" if code == 200 else "UPFAIL", code, title[:34])
     ok += 1 if code == 200 else 0
     bad += 0 if code == 200 else 1
 print("BATCH DONE ok", ok, "bad", bad)
-print("SUMMARY ok=%d bad=%d" % (ok, bad))
+print("SUMMARY dl=%d up=%d bad=%d" % (dlok, ok, bad))
