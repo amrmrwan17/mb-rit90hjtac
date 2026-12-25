@@ -56,6 +56,14 @@ def dz_dur(artist, title):
         for r0 in (j.get("data") or []):
             ra = norm((r0.get("artist") or {}).get("name")); rt = norm(r0.get("title"))
             if (ta and (ta in ra or ra in ta)) and (rt == tt or (len(tt) > 4 and (tt in rt or rt in tt))):
+                return float(r0.get("duration") or 0)
+        q2 = urllib.parse.urlencode({"q": title, "limit": "8"})
+        req2 = urllib.request.Request("https://api.deezer.com/search?" + q2, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req2, timeout=12) as r2:
+            j2 = json.loads(r2.read().decode("utf-8", "replace"))
+        for r0 in (j2.get("data") or []):
+            rt = norm(r0.get("title"))
+            if rt == tt and tt:
                 return float(r0.get("duration") or 0) or None
     except Exception:
         return None
@@ -119,6 +127,7 @@ for t in todo[:BATCH]:
     want = dz or float(t.get("duration") or 0)
     tt = norm(title); na = norm(artist); nac = na.replace(" ", "")
     unreliable = (dz is None) or want < 45
+    CONSENSUS = None
     BAD = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|speed\s*up|instrumental|karaoke|8d audio|mashup|reaction|\u0631\u064a\u0645\u0643\u0633|\u0644\u0627\u064a\u0641|\u0643\u0648\u0641\u0631|\u0643\u0627\u0631\u064a\u0648\u0643\u064a)", re.I)
     BADCH = re.compile(r"(cover|karaoke|instrumental)", re.I)
     reqbad = bool(BAD.search(title))
@@ -163,6 +172,20 @@ for t in todo[:BATCH]:
         good = [x for x in cand if ok_cand(x)]
         if good:
             break
+    if not good and dz is None:
+        # no reference length: use a duration that at least two title-matching candidates agree on
+        import collections
+        votes = collections.Counter()
+        for c in cand:
+            nct = norm(c[1])
+            if tt and (tt in nct or (len(nct) > 6 and nct in tt)):
+                votes[int(round(c[2] / 3.0))] += 1
+        for bucket, n in votes.most_common(1):
+            if n >= 2:
+                CONSENSUS = bucket * 3.0
+                good = [c for c in cand if c[2] and abs(c[2] - CONSENSUS) <= 3]
+                if good:
+                    print("CONSENSUS", title[:24], CONSENSUS)
     if not good:
         if not cand:
             done[t["id"]] = "nosrch"; bad += 1; print("NOSRCH", title[:30]); continue
