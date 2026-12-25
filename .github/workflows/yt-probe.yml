@@ -17,15 +17,6 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pip install -q -U "yt-dlp[default]"
       - id: dl
-        run: |
-          set +e
-          R=""
-          for u in icgvZiPJMm8 dQw4w9WgXcQ; do
-            rm -f /tmp/a.mp3
-            yt-dlp --no-warnings -f bestaudio -x --audio-format mp3 -o /tmp/a.%(ext)s "https://youtu.be/$u" >/tmp/log.$u 2>&1
-            if [ -f /tmp/a.mp3 ]; then R="$R $u:OK$(stat -c%s /tmp/a.mp3)"; else R="$R $u:FAIL$(grep -c -i 'bot' /tmp/log.$u)"; fi
-          done
-          S=$(yt-dlp --no-warnings --flat-playlist --print "%(duration)s" "ytsearch5:Mared Nubi Big Moe 3la Wara2a" 2>/dev/null | tr '\n' ',')
-          echo "summary=$R search=[$S]" >> $GITHUB_OUTPUT
+        run: echo "summary=$(python probe.py 2>/dev/null | tail -1)" >> "$GITHUB_OUTPUT"
       - name: "RESULT ${{ steps.dl.outputs.summary }}"
         run: echo done
