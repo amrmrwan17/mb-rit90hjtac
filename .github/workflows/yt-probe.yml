@@ -17,6 +17,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pip install -q -U "yt-dlp[default]"
       - name: probe
+        continue-on-error: true
         run: |
           {
             echo "date: $(date -u)"
@@ -32,6 +33,7 @@ jobs:
           } > probe.txt
           cat probe.txt
       - name: publish
+        if: always()
         run: |
           git config user.name gha-bot
           git config user.email gha-bot@users.noreply.github.com
@@ -40,4 +42,8 @@ jobs:
           cp probe.txt probe-result.txt
           git add probe-result.txt
           git commit -m "probe $(date -u +%FT%TZ)" || echo "nothing to commit"
+          touch probe.txt
+          cp probe.txt probe-result.txt
+          git add probe-result.txt
+          git commit -m "probe $(date -u +%FT%TZ)" || true
           git push -f origin gha-results
