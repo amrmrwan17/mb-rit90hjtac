@@ -901,7 +901,7 @@
     var stats = DB.stats();
     var recent = DB.recentTracks(6), top = realTop(6);
     if (!top.length) top = DB.topTracks(6);
-    var quick = (recent.length ? recent : DB.allTracks().slice(0, 6));
+    var quick = (top.length ? top : (recent.length ? recent : DB.allTracks().slice(0, 6)));
     if (!quick.some(playable)) quick = DB.allTracks().filter(playable).slice(0, 6);
     var html = '<h1 class="greet">' + (new Date().getHours() < 12 ? T('صباح الخير') : T('مساء الخير')) + '</h1>';
     html += '<div class="chips"><button class="chip" data-go="stats">▦ ' + T('رقمك') + ' · 405.7' + T(' ساعة') + '</button>' +
@@ -966,8 +966,9 @@
   /* ---------------- recommendations & stats (precomputed from the Spotify log) ---------------- */
   function realTop(n) {
     var st = window.LIBSTATS;
-    if (!st || !st.topTracks) return [];
-    return st.topTracks.map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean).slice(0, n || 6);
+    if (!st) return [];
+    var list = st.topTaste || st.topTracks || [];
+    return list.map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean).slice(0, n || 6);
   }
   function recRows() { return (window.LIBREC && window.LIBREC.length) ? window.LIBREC : []; }
   function todBucket() {
