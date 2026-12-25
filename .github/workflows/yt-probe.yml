@@ -1,0 +1,43 @@
+name: yt-probe
+on:
+  push:
+    paths: [".github/workflows/yt-probe.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q -U "yt-dlp[default]"
+      - name: probe
+        run: |
+          {
+            echo "date: $(date -u)"
+            echo "ytdlp: $(yt-dlp --version)"
+            for u in https://youtu.be/icgvZiPJMm8 https://youtu.be/dQw4w9WgXcQ; do
+              echo "== $u"
+              rm -f /tmp/a.mp3
+              yt-dlp --no-warnings -f bestaudio -x --audio-format mp3 -o /tmp/a.%(ext)s "$u" 2>&1 | tail -3
+              if [ -f /tmp/a.mp3 ]; then echo "GOT $(stat -c%s /tmp/a.mp3) bytes"; else echo "NOFILE"; fi
+            done
+            echo "== search"
+            yt-dlp --no-warnings --flat-playlist --print "%(duration)s|%(title)s" "ytsearch5:Mared Nubi Big Moe 3la Wara2a" 2>&1 | head -6
+          } > probe.txt
+          cat probe.txt
+      - name: publish
+        run: |
+          git config user.name gha-bot
+          git config user.email gha-bot@users.noreply.github.com
+          git fetch origin gha-results 2>/dev/null || true
+          git checkout -B gha-results origin/gha-results 2>/dev/null || git checkout -B gha-results
+          cp probe.txt probe-result.txt
+          git add probe-result.txt
+          git commit -m "probe $(date -u +%FT%TZ)" || echo "nothing to commit"
+          git push -f origin gha-results
