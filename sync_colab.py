@@ -3,6 +3,14 @@
 import json, subprocess, urllib.request, urllib.error, urllib.parse, os, re, unicodedata, time
 KEY = os.environ.get("KEY", "")
 BATCH = int(os.environ.get("BATCH", "25"))
+try:
+    _cq = urllib.request.Request("https://amrmrwan17.github.io/mb-rit90hjtac/sync_config.json?cb=" + str(int(time.time())),
+                                 headers={"Cache-Control": "no-cache", "User-Agent": UA})
+    _cfg = json.load(urllib.request.urlopen(_cq))
+    if _cfg.get("batch"):
+        BATCH = int(_cfg["batch"])
+except Exception:
+    pass
 BASE = "https://mb-audio.amrmrwan17.workers.dev"
 LIB = "https://amrmrwan17.github.io/mb-rit90hjtac/library.json"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
