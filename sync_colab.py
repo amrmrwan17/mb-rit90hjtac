@@ -5,7 +5,7 @@ KEY = os.environ.get("KEY", "")
 BATCH = int(os.environ.get("BATCH", "25"))
 try:
     _cq = urllib.request.Request("https://amrmrwan17.github.io/mb-rit90hjtac/sync_config.json?cb=" + str(int(time.time())),
-                                 headers={"Cache-Control": "no-cache", "User-Agent": UA})
+                                 headers={"Cache-Control": "no-cache", "User-Agent": "Mozilla/5.0"})
     _cfg = json.load(urllib.request.urlopen(_cq))
     if _cfg.get("batch"):
         BATCH = int(_cfg["batch"])
