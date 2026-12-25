@@ -70,6 +70,45 @@ _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
 done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
 SKIP = ("ok", "verify_fail", "dlfail")
 todo = [t for t in todo if done.get(t["id"]) not in SKIP]
+FIX = "https://amrmrwan17.github.io/mb-rit90hjtac/fix.json"
+try:
+    _fq = urllib.request.Request(FIX + "?cb=" + str(int(time.time())), headers={"Cache-Control": "no-cache", "User-Agent": UA})
+    FIXES = json.load(urllib.request.urlopen(_fq))
+except Exception:
+    FIXES = []
+if FIXES:
+    BADF = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|instrumental|karaoke)", re.I)
+    for fx in FIXES:
+        q = fx.get("q") or ""
+        want = float(fx.get("dur") or 0)
+        slug = fx.get("slug") or ("fix-" + fx.get("id", "").replace("sp:", ""))
+        out, err = yt(["--flat-playlist", "--print", "%(id)s\t%(duration)s\t%(title)s",
+                       "ytsearch12:" + q], 90)
+        pick = None
+        for line in out.splitlines():
+            f2 = line.split("\t")
+            if len(f2) < 3:
+                continue
+            try:
+                dd = float(f2[1] or 0)
+            except Exception:
+                dd = 0
+            if dd and abs(dd - want) <= 2.0 and not BADF.search(f2[2]):
+                pick = (f2[0], dd, f2[2]); break
+        if not pick:
+            print("FIXFAIL", fx.get("id"), "no candidate within 2s"); continue
+        for fn in os.listdir("/content"):
+            if fn.endswith(".mp3"):
+                os.remove("/content/" + fn)
+        yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+            "-o", "/content/o.%(ext)s", "https://youtu.be/" + pick[0]], 300)
+        if not os.path.exists("/content/o.mp3"):
+            print("FIXFAIL", fx.get("id"), "download"); continue
+        got = probe("/content/o.mp3")
+        if not got or abs(got - want) > 2.0:
+            print("FIXFAIL", fx.get("id"), "len", got, want); continue
+        code = upload(slug, "/content/o.mp3")
+        print("FIXOK" if code == 200 else "FIXFAIL", fx.get("id"), slug, round(got, 1), code)
 print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
 t0 = time.time()
