@@ -1,0 +1,23 @@
+name: audio-batch
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: "tracks per run"
+        default: "20"
+permissions:
+  contents: read
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q -U "yt-dlp[default]"
+      - run: BATCH=${{ github.event.inputs.batch }} python batch.py
+        env:
+          UPLOAD_KEY: ${{ secrets.UPLOAD_KEY }}
