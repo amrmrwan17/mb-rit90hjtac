@@ -194,3 +194,19 @@ recommendations on 5 tracks, rights of the 5 hosted tracks, History page.
 - v85: Library -> "Your taste" tab: plays/songs/likes/confidence, top artists, on repeat, listening clock (24h).
 Data: 10 distinct Spotify playlists scraped = 955 rows, 672 unique songs (283 dupes removed; 235 songs in 2+ playlists).
 Files kept privately in /workspace/spotify-export/playlists/ (never committed).
+
+## 2026-12-25 (v174) — full Spotify library, recommendation feed, stats
+Owner of frontend/deploy/library from here: task agent «دمج داتا سبوتيفاي» (deploy key mb-agent-2, private key at /workspace/.ssh/mb2 → copy to /tmp/k, chmod 600, push with an explicit ssh URL; the workspace refuses changing `origin`).
+
+Data (all precomputed in python, shipped inside library.json):
+- `tracks` 2442 (923 old + 1519 from StreamingHistory; deduped by normalized artist|title, audio entry wins), `playlists` 17 (export Playlist1 merged by name), `stats`, `rec`.
+- `stats.totals` 13695 plays / 405.7h / 2006 tracks / 814 artists, 2025-12-23..2026-12-23. `stats.topTaste` excludes the motivational set.
+- `rec` rows: repeat (30-day decayed weight), 4× because-you-listened (co-listening from ≤30-min sessions), forgot (≥4 plays, ≥45 days), new (unplayed by top artists), 4× time-of-day buckets, 4 playlist shelves. Client picks the bucket from the phone's local hour.
+- **Motivational rule (Marwan, 2026-12-25, permanent):** artists Fares Hemeada / Banque Misr / Islam Sobhi + titles انت المثابر / اكمل مسيرك / جواك بطل (28 tracks) carry zero taste weight, are excluded from co-listening and every rec row, and live in the playlist «تحفيز». Re-apply in any rebuild.
+- Tracks with no `file` render as unavailable (dimmed, duration «—») instead of being hidden.
+
+Client changes: 4th tab «لك» (discover), stats view («رقمك»), home uses `stats.topTaste` for tiles + Most played, `recHomeBlock()` on home, `LIBREC`/`LIBSTATS` globals set in `loadLibraryData` and the current view is re-rendered after every library load. Google Fonts removed (system mono stack).
+
+Perf: no eager duration probing (it pulled ~96 MB of audio on a slow link); duration is learned on first play. Live Slow 3G (400/400): first paint 2.1 s, rec visible 3.4 s, 899 KB total.
+
+Known gaps: 1614 tracks have no audio. YouTube is blocked from the sandbox for every client (android/ios/tv/web_embedded/web_safari + node runtime) → «Sign in to confirm you're not a bot»; Invidious endpoint disabled, Piped 521. Needs cookies.txt from the user or a PO-token provider. Cover/duration enrichment from iTunes Search is partial (~800/1697 processed, resume with /workspace/build/enrich.py, state in enrich_state.json).
