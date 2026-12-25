@@ -20,9 +20,14 @@ jobs:
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pip install -q -U "yt-dlp[default]"
-      - run: BATCH=${{ github.event.inputs.batch || '20' }} python batch.py
+      - id: run
+        run: |
+          BATCH=${{ github.event.inputs.batch || '20' }} python batch.py 2>&1 | tee run.log | tail -25
+          echo "summary=$(grep -c '^OK\|^EXISTS' run.log || true)" >> "$GITHUB_OUTPUT"
         env:
           UPLOAD_KEY: ${{ secrets.UPLOAD_KEY }}
+      - name: "RESULT ok=${{ steps.run.outputs.summary }} keylen=${{ secrets.UPLOAD_KEY != '' }}"
+        run: echo done
       - name: save progress
         if: always()
         run: |
