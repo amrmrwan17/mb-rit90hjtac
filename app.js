@@ -100,7 +100,8 @@
      bytes. Bumping the rev for that id makes the browser fetch it fresh. */
   var AUDIO_REV = {
     'sp:3aR3hSjA1Vw0GXYmngsJS6': 2, 'sp:0VjIjW4GlUZAMYd2vXMi3b': 2, 'sp:04948IGlqY1vSh7AHbueiQ': 2,
-    'sp:0BxE4FqsDD1Ot4YuBXwAPp': 2, 'sp:AL1796590499_1': 2, 'sp:AL1793826116_1': 2
+    'sp:0BxE4FqsDD1Ot4YuBXwAPp': 2, 'sp:AL1796590499_1': 2, 'sp:AL1793826116_1': 2,
+    'sp:3at4D3FZnJnYR0Mfcn6JSN': 2
   };
   function trackUrl(t) {
     if (!t) return '';
