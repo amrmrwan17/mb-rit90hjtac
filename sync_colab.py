@@ -48,8 +48,10 @@ def upload(slug, path):
 d = json.load(urllib.request.urlopen(LIB))
 todo = [t for t in d["tracks"] if not t.get("file")]
 todo.sort(key=lambda t: -(t.get("plays") or 0))
-done = set(json.load(open(DONE))) if os.path.exists(DONE) else set()
-todo = [t for t in todo if t["id"] not in done]
+_raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
+done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
+SKIP = ("ok", "upload_fail", "verify_fail", "dlfail")
+todo = [t for t in todo if done.get(t["id"]) not in SKIP]
 print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
 t0 = time.time()
@@ -68,7 +70,7 @@ for t in todo[:BATCH]:
             dd = 0
         c.append((f[0], f[1], dd))
     if not c:
-        done.add(t["id"]); bad += 1; print("NOSRCH", t["title"][:30]); continue
+        done[t["id"]] = "nosrch"; bad += 1; print("NOSRCH", t["title"][:30]); continue
     def sc(x):
         s = 0
         if want and x[2]:
@@ -92,23 +94,23 @@ for t in todo[:BATCH]:
             vid, vt, vd = exact[0]; fixed = True
             print("FIXLEN", t["title"][:26], vd, want)
         else:
-            done.add(t["id"]); bad += 1; print("LEN", t["title"][:26], vd, want); continue
+            done[t["id"]] = "len"; bad += 1; print("LEN", t["title"][:26], vd, want); continue
     for f in os.listdir("/content"):
         if f.endswith(".mp3"):
             os.remove("/content/" + f)
     out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
                    "-o", "/content/o.%(ext)s", "https://youtu.be/" + vid], 300)
     if not os.path.exists("/content/o.mp3"):
-        done.add(t["id"]); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
+        done[t["id"]] = "dlfail"; bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
     dur = probe("/content/o.mp3")
     if want and dur and abs(dur - want) > 5.0 and not fixed:
-        os.remove("/content/o.mp3"); done.add(t["id"]); bad += 1
+        os.remove("/content/o.mp3"); done[t["id"]] = "verify_fail"; bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
     code = upload(slug, "/content/o.mp3")
     if code in (200, 409):
-        done.add(t["id"]); ok += 1; print("OK", code, t["title"][:34])
+        done[t["id"]] = "ok"; ok += 1; print("OK", code, t["title"][:34])
     else:
-        done.add(t["id"]); bad += 1; print("UPFAIL", code, t["title"][:30])
-    json.dump(sorted(done), open(DONE, "w"))
+        done[t["id"]] = "upload_fail"; bad += 1; print("UPFAIL", code, t["title"][:30])
+    json.dump(done, open(DONE, "w"))
 print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))
