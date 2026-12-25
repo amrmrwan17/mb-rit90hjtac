@@ -89,7 +89,10 @@ for t in todo[:BATCH]:
     fixed = False
     if want and (not vd or abs(vd - want) > 5.0):
         tt = norm(t["title"]); na = norm((t.get("artist") or "").split(",")[0])
-        exact = [x for x in c if (norm(x[1]) == tt or (tt and tt in norm(x[1]))) and (not na or na in norm(x[1]))]
+        # stored durations can come from a partial play, so a real track is never shorter:
+        # only accept a longer (or equal) candidate with an exact title + artist match.
+        exact = [x for x in c if (norm(x[1]) == tt or (tt and tt in norm(x[1])))
+                 and (not na or na in norm(x[1])) and (not want or (x[2] and x[2] >= want - 5.0))]
         if exact:
             vid, vt, vd = exact[0]; fixed = True
             print("FIXLEN", t["title"][:26], vd, want)
