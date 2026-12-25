@@ -68,7 +68,7 @@ for t in todo[:BATCH]:
 
     def fetch(qs):
         out, err = yt(["--flat-playlist", "--print",
-                       "%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(uploader)s", "ytsearch6:" + qs], 90)
+                       "%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(uploader)s", "ytsearch12:" + qs], 90)
         res = []
         for line in out.splitlines():
             f = line.split("\t")
@@ -96,7 +96,9 @@ for t in todo[:BATCH]:
         return bool(vd_) and abs(vd_ - want) <= 5.0
 
     good = []
-    for qs in [artist + " " + title, title + " " + artist + " audio"]:
+    bare = re.sub(r"\(.*?\)|\[.*?\]", " ", title).strip()
+    for qs in [artist + " " + title, title + " " + artist + " audio",
+               artist + " " + bare + " official"]:
         cand = fetch(qs)
         good = [x for x in cand if ok_cand(x)]
         if good:
