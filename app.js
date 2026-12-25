@@ -899,7 +899,8 @@
 
   function renderHome() {
     var stats = DB.stats();
-    var recent = DB.recentTracks(6), top = DB.topTracks(6);
+    var recent = DB.recentTracks(6), top = realTop(6);
+    if (!top.length) top = DB.topTracks(6);
     var quick = (recent.length ? recent : DB.allTracks().slice(0, 6));
     if (!quick.some(playable)) quick = DB.allTracks().filter(playable).slice(0, 6);
     var html = '<h1 class="greet">' + (new Date().getHours() < 12 ? T('صباح الخير') : T('مساء الخير')) + '</h1>';
@@ -963,6 +964,11 @@
 
 
   /* ---------------- recommendations & stats (precomputed from the Spotify log) ---------------- */
+  function realTop(n) {
+    var st = window.LIBSTATS;
+    if (!st || !st.topTracks) return [];
+    return st.topTracks.map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean).slice(0, n || 6);
+  }
   function recRows() { return (window.LIBREC && window.LIBREC.length) ? window.LIBREC : []; }
   function todBucket() {
     var h = new Date().getHours();
@@ -1031,7 +1037,7 @@
       '<div class="big"><b>' + fmtNum(t.plays) + '</b><span>' + T('مرة تشغيل') + '</span></div>' +
       '<div class="big"><b>' + fmtNum(t.tracks) + '</b><span>' + T('تراك مختلف') + '</span></div>' +
       '<div class="big"><b>' + fmtNum(t.artists) + '</b><span>' + T('فنان') + '</span></div></div>';
-    html += T('<p class="hint">من ') + t.first + T(' لـ ') + t.last + '</p>';
+    html += '<p class="hint">' + T('من') + ' <span dir="ltr">' + t.first + '</span> — <span dir="ltr">' + t.last + '</span></p>';
     var maxM = Math.max.apply(null, st.months.map(function (m) { return m.p; }));
     html += T('<div class="sec-head"><h3>الشهور</h3></div><div class="bars">') +
       st.months.map(function (m) {
@@ -1048,7 +1054,7 @@
     var maxT = st.topTracks.length ? st.topTracks[0].p : 1;
     html += T('<div class="sec-head"><h3>أكتر تراكات</h3></div>') +
       st.topTracks.slice(0, 12).map(function (x) { return srow(x.t + ' — ' + x.a, x.p, maxT, x.p + '×'); }).join('');
-    html += '<p class="stats">' + T('الأرقام دي من إكسبورت سبوتيفاي: ') + t.plays + T(' تشغيل لحد ') + t.last + '</p>';
+    html += '<p class="stats">' + T('الأرقام دي من إكسبورت سبوتيفاي: ') + t.plays + T(' تشغيل لحد ') + '<span dir="ltr">' + t.last + '</span></p>';
     $('#view').innerHTML = html;
     setActiveTab('discover');
     updateBack();
