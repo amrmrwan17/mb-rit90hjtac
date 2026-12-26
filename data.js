@@ -251,14 +251,14 @@
   function playlists() {
     var all = Object.keys(D.playlists).map(function (k) { return D.playlists[k]; })
       .filter(function (p) { return p.id !== 'p:boost' && !p.private; });   // boost + private live in the Private shelf
-  function privatePlaylists() {
-    return Object.keys(D.playlists).map(function (k) { return D.playlists[k]; })
-      .filter(function (p) { return !!p.private; });
-  }
     var pin = all.filter(function (p) { return PINNED[p.id]; })
       .sort(function (a, b) { return PINNED[a.id] - PINNED[b.id]; });
     var rest = all.filter(function (p) { return !PINNED[p.id]; });
     return pin.concat(rest);
+  }
+  function privatePlaylists() {
+    return Object.keys(D.playlists).map(function (k) { return D.playlists[k]; })
+      .filter(function (p) { return !!p.private; });
   }
   function albums() { return Object.keys(D.albums).map(function (k) { return D.albums[k]; }); }
   function artists() { return Object.keys(D.artists).map(function (k) { return D.artists[k]; }); }
