@@ -250,12 +250,28 @@
     return !(m.pv || (window.LIBPV && window.LIBPV[id]));
   }
 
-  /* ---- artist boost: one knob. Raise a number to push an artist up the ranking. ----
+  /* ---- ranking weights: the one place to change how much an artist or a style shows up ----
      keys are normalised artist names (lowercase, no punctuation). 1 = no change. */
-  var ARTIST_BOOST = { 'cairokee': 1.30 };
+  var ARTIST_BOOST = { 'cairokee': 1.30 };   // Cairokee up (Marwan, 2026-12-26)
+  var FUNK_W = 0.25;                          // funk at a quarter of its weight (Marwan, 2026-12-26)
+  var FUNK_PAT = /(^|\W)funk|\bmtg\b|\bmc\s|brazilian/;
+  function isFunk(id) {
+    var m = metaOf(id);
+    if (!m) return false;
+    var hay = DB.norm((m.artist || '') + ' ' + (m.title || '') + ' ' + (m.album || ''));
+    return FUNK_PAT.test(hay);
+  }
   function boostOf(id) {
     var a = artistOf(id);
-    return (a && ARTIST_BOOST[a]) || 1;
+    var w = (a && ARTIST_BOOST[a]) || 1;
+    if (isFunk(id)) w *= FUNK_W;
+    return w;
+  }
+  function setBoost(name, w) {
+    name = DB.norm(String(name || ''));
+    if (!name) return ARTIST_BOOST;
+    if (w == null) delete ARTIST_BOOST[name]; else ARTIST_BOOST[name] = Number(w) || 1;
+    return ARTIST_BOOST;
   }
 
   /* ---------------- profile ---------------- */
@@ -561,7 +577,8 @@
     stat: stat, confidence: confidence, compute: compute,
     pickNext: pickNext, forYou: forYou, sections: sections, context: context, loadFeatures: loadFeatures, loadModel: loadModel, model: function () { return MODEL; },
     features: function () { return FEAT; }, recent: recent, clear: clear, seedPlaylist: seedPlaylist,
-    sitePlays: sitePlays, artistBoost: function () { return ARTIST_BOOST; },
+    sitePlays: sitePlays, artistBoost: function () { return ARTIST_BOOST; }, setBoost: setBoost,
+    setFunk: function (w) { FUNK_W = Number(w) || 1; return FUNK_W; }, funkW: function () { return FUNK_W; },
     supported: !!window.indexedDB
   };
 })();
