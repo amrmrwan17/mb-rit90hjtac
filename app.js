@@ -1073,9 +1073,10 @@
   }
   /* Most played = Spotify export plays + plays that happened in this player, one count per play */
   function fillMostPlayed(st) {
-    var w = $('#mpList');
-    if (!w) return;
+    if (!$('#mpList')) return;
     var paint = function (site) {
+      var w = $('#mpList');       // re-query: the view may have re-rendered while we waited
+      if (!w) return;
       var spot = {}, seen = {}, rows = [];
       (st.topTracks || []).forEach(function (x) { spot[x.id] = x; });
       Object.keys(spot).forEach(function (id) {
