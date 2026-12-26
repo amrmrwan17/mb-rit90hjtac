@@ -1557,6 +1557,21 @@
   /* The hidden tracks are not in library.json at all: they live in a separate payload
      that is only fetched after the gate opens. Today it is plain JSON; the decrypt
      step for a PBKDF2 + AES-GCM payload belongs right here in loadShelf(). */
+  /* the repo's hidden list (pv_ids.json) marks those tracks private on every device,
+     so a rebuilt library can never make them public again */
+  var PVIDS_KEY = 'mb_pvids_v1';
+  function loadPvIds() {
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem(PVIDS_KEY) || 'null'); } catch (e) {}
+    if (cached && cached.ids) cached.ids.forEach(function (id) { DB.setPv(id, true); });
+    fetch('pv_ids.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.ids) return;
+        d.ids.forEach(function (id) { DB.setPv(id, true); });
+        try { localStorage.setItem(PVIDS_KEY, JSON.stringify({ ids: d.ids })); } catch (e) {}
+      }).catch(function () {});
+  }
+
   var shelfPromise = null;
   function loadShelf() {
     if (shelfPromise) return shelfPromise;
@@ -3188,6 +3203,7 @@ w.innerHTML = html;
 
   /* ---------------- boot ---------------- */
   function boot() {
+    try { loadPvIds(); } catch (e) {}
     DB.load();
     saveRecents(pruneRecents(loadRecents()));
     var savedTheme = 'night', savedExtras = '0';
