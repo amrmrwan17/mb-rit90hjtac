@@ -193,6 +193,48 @@
     });
   }
 
+
+  /* ---------------- audio vibe features ---------------- */
+  var FEAT = null, FEAT_REQ = null;
+  function loadFeatures() {
+    if (FEAT) return Promise.resolve(FEAT);
+    if (FEAT_REQ) return FEAT_REQ;
+    FEAT_REQ = fetch('features.json?v=' + encodeURIComponent(window.BUILD || '1'))
+      .then(function (r) { return r.json(); })
+      .then(function (j) { FEAT = j || {}; return FEAT; })
+      .catch(function () { FEAT = {}; return FEAT; });
+    return FEAT_REQ;
+  }
+  var VK = ['t', 'e', 'b', 'o', 'm'];
+  function fv(id) {
+    var f = FEAT && FEAT[id];
+    if (!f) return null;
+    return { cl: f[0], t: f[1] / 100, e: f[2] / 100, b: f[3] / 100, o: f[4] / 100, m: f[5] / 100 };
+  }
+  function vdist(a, b) {
+    if (!a || !b) return 0.55;
+    var d = 0;
+    for (var i = 0; i < VK.length; i++) { var x = (a[VK[i]] || 0) - (b[VK[i]] || 0); d += x * x; }
+    return Math.sqrt(d / VK.length);
+  }
+  function vmean(list) {
+    var out = { t: 0, e: 0, b: 0, o: 0, m: 0 }, n = 0;
+    (list || []).forEach(function (v) {
+      if (!v) return;
+      for (var i = 0; i < VK.length; i++) out[VK[i]] += v[VK[i]] || 0;
+      n++;
+    });
+    if (!n) return null;
+    for (var i2 = 0; i2 < VK.length; i2++) out[VK[i2]] = out[VK[i2]] / n;
+    return out;
+  }
+  function metaOf(id) { return (window.DB && DB.D.tracks[id]) || null; }
+  function artistOf(id) {
+    var m = metaOf(id);
+    return m && m.artist ? DB.norm(String(m.artist).split(',')[0]) : '';
+  }
+  function playableId(id) { var m = metaOf(id); return !!(m && (m.file || m.stream)); }
+
   /* ---------------- profile ---------------- */
   function weight(e) {
     if (e.type === 'like') return 2.5;
@@ -229,7 +271,9 @@
         r.onerror = function () { rej(r.error); };
       });
     }).then(function (events) {
-      var p = { tracks: {}, artists: {}, hours: new Array(24).fill(0), dows: new Array(7).fill(0), n: events.length, lastTs: 0 };
+      var p = { tracks: {}, artists: {}, hours: new Array(24).fill(0), dows: new Array(7).fill(0), n: events.length, lastTs: 0, events: [], hourVibe: new Array(24).fill(null), artistVibe: {} };
+      var SKIP_WINDOW = 14 * 86400000, now = Date.now();
+      var hvAcc = [], avAcc = {};
       events.forEach(function (e) {
         // playlist membership is a standing signal, not something that fades with age
         var w = weight(e) * (e.type === 'playlist' ? 1 : decay(e.ts));
@@ -241,7 +285,7 @@
         tr.w += w; tr.n++;
         tr.ms += e.ms || 0;
         if (e.ts > tr.last) tr.last = e.ts;
-        if (e.skipped) tr.skip++;
+        if (e.skipped) { tr.skip++; if (now - e.ts < SKIP_WINDOW) tr.skipRecent = (tr.skipRecent || 0) + 1; }
         var meta = (window.DB && DB.D.tracks[e.t]) || null;
         var akey = meta && meta.artist ? DB.norm(meta.artist) : null;
         if (akey) {
@@ -249,6 +293,27 @@
           a.w += w; a.n++;
         }
       });
+      p.events = events.slice().sort(function (a, b) { return a.ts - b.ts; }).slice(-120);
+      p.events.forEach(function (e) {
+        if (!e.t || e.type === 'search' || e.type === 'like' || e.type === 'unlike' || e.type === 'playlist') return;
+        var v = fv(e.t);
+        if (!v) return;
+        var w = e.type === 'skip' ? -0.6 : (e.pct == null ? 1 : Math.min(1.2, 0.2 + e.pct));
+        if (!hvAcc[e.hour]) hvAcc[e.hour] = [];
+        hvAcc[e.hour].push({ v: v, w: w });
+        var ak = artistOf(e.t);
+        if (ak) {
+          var a2 = avAcc[ak] || (avAcc[ak] = { list: [], n: 0 });
+          if (w > 0) { a2.list.push(v); a2.n++; }
+        }
+      });
+      for (var h = 0; h < 24; h++) {
+        if (!hvAcc[h] || !hvAcc[h].length) continue;
+        var tot = 0, acc = { t: 0, e: 0, b: 0, o: 0, m: 0 };
+        hvAcc[h].forEach(function (x) { var ww = Math.max(0.05, x.w); tot += ww; for (var i = 0; i < VK.length; i++) acc[VK[i]] += (x.v[VK[i]] || 0) * ww; });
+        if (tot > 0) { for (var i3 = 0; i3 < VK.length; i3++) acc[VK[i3]] = acc[VK[i3]] / tot; p.hourVibe[h] = acc; }
+      }
+      for (var ak2 in avAcc) { var m2 = vmean(avAcc[ak2].list); if (m2) p.artistVibe[ak2] = m2; }
       cache = p; cacheAt = Date.now();
       return p;
     }).catch(function () { return { tracks: {}, artists: {}, hours: new Array(24).fill(0), dows: new Array(7).fill(0), n: 0, lastTs: 0 }; });
@@ -266,43 +331,121 @@
     return importAll(evs);
   }
 
-  /* ---------------- picking ---------------- */
-  function pickNext(exclude, count) {
-    return compute().then(function (p) {
+  /* ---------------- what is he doing right now ---------------- */
+  function context(p) {
+    var evs = (p.events || []).filter(function (e) {
+      return e.t && (e.type === 'play' || e.type === 'complete' || e.type === 'skip');
+    });
+    var last = evs[evs.length - 1] || null;
+    var lastArtist = last ? artistOf(last.t) : '';
+    var run = 0;
+    if (lastArtist) { for (var i = evs.length - 1; i >= 0; i--) { if (artistOf(evs[i].t) === lastArtist) run++; else break; } }
+    var last6 = evs.slice(-6), last8 = evs.slice(-8);
+    var sameShare = lastArtist ? last6.filter(function (e) { return artistOf(e.t) === lastArtist; }).length / Math.max(1, last6.length) : 0;
+    var skipRate = last8.filter(function (e) { return e.type === 'skip'; }).length / Math.max(1, last8.length);
+    var seenA = {}, distinctA = 0;
+    last6.forEach(function (e) { var a = artistOf(e.t); if (a && !seenA[a]) { seenA[a] = 1; distinctA++; } });
+    var mode = (run >= 2 || sameShare >= 0.5) ? 'artist' : ((skipRate >= 0.4 || distinctA >= 5) ? 'explore' : 'flow');
+    var recentOk = evs.slice(-5).filter(function (e) { return e.type === 'complete' || (e.pct != null && e.pct >= 0.5); });
+    var hour = new Date().getHours();
+    var target = vmean(recentOk.map(function (e) { return fv(e.t); }))
+      || p.hourVibe[hour]
+      || (lastArtist && p.artistVibe[lastArtist]) || null;
+    var skippedVibes = last8.filter(function (e) { return e.type === 'skip'; }).map(function (e) { return fv(e.t); }).filter(Boolean);
+    var recentArtists = {}, lastIds = {};
+    last6.forEach(function (e) { var a = artistOf(e.t); if (a) recentArtists[a] = 1; });
+    evs.slice(-6).forEach(function (e) { lastIds[e.t] = 1; });
+    return { mode: mode, artist: lastArtist, artistRun: run, skipRate: skipRate, sameShare: sameShare,
+             target: target, skippedVibes: skippedVibes, recentArtists: recentArtists, lastIds: lastIds,
+             last: last, hour: hour };
+  }
+
+  function score(id, p, ctx, opts) {
+    opts = opts || {};
+    var v = fv(id), a = artistOf(id), tr = p.tracks[id] || { w: 0, n: 0 };
+    var s = (ctx.target && v) ? (1 - vdist(v, ctx.target)) * 2.4 : 0.5;
+    var sameArtist = !!(ctx.artist && a && a === ctx.artist);
+    if (opts.wantArtist && sameArtist) {
+      s += 0.9 * (1 - Math.min(1, (tr.n || 0) / 20));
+      if (!tr.n) s += 0.3;                                   // a cut he has never played
+    }
+    if (ctx.mode === 'artist' && ctx.artist) {
+      var av = p.artistVibe[ctx.artist];
+      if (a && !sameArtist && av && v && vdist(av, v) < 0.3) s += 0.6;   // same vibe, different artist
+      if (ctx.recentArtists[a] && !sameArtist) s -= 0.4;
+    }
+    if (ctx.mode === 'explore') {
+      if (ctx.recentArtists[a]) s -= 1.0;
+      s += 0.35 * (1 - Math.min(1, (tr.n || 0) / 15));
+    }
+    if (ctx.mode === 'flow' && ctx.recentArtists[a]) s -= 0.35;
+    if (opts.notArtist && a === opts.notArtist) s -= 2.5;
+    if (ctx.lastIds[id]) s -= 3.0;
+    if (tr.skipRecent) s -= 0.9 * Math.min(3, tr.skipRecent);
+    if (ctx.skippedVibes.length && v) {
+      for (var i = 0; i < ctx.skippedVibes.length; i++) {
+        if (vdist(ctx.skippedVibes[i], v) < 0.1) { s -= 0.85; break; }
+      }
+    }
+    if (tr.last && Date.now() - tr.last < 2 * 86400000) s -= 0.7;
+    var hv = p.hourVibe[ctx.hour];
+    if (hv && v) s += (1 - vdist(v, hv)) * 0.5;
+    s += (tr.w || 0) * 0.05;
+    return s;
+  }
+
+  function pickNext(exclude, count, opts) {
+    opts = opts || {};
+    return loadFeatures().then(function () { return compute(); }).then(function (p) {
       var all = Object.keys((window.DB && DB.D.tracks) || {});
       if (!all.length) return [];
-      var used = {}, out = [], recentCut = Date.now() - 45 * 60000, hour = new Date().getHours();
+      var ctx = context(p);
+      var used = {}, out = [], perArtist = {};
       (exclude || []).forEach(function (x) { used[x] = 1; });
-      var hMax = Math.max.apply(null, p.hours.concat([0.001]));
+      var pool = all.filter(function (id) { return playableId(id) && !used[id]; });
+      var cap = opts.wantArtist ? 3 : 2;
       for (var k = 0; k < (count || 1); k++) {
         var best = null, bestS = -1e9;
-        all.forEach(function (id) {
-          if (used[id]) return;
-          var meta = DB.D.tracks[id];
-          if (!meta || !(meta.file || meta.stream)) return;      // can't play it, don't queue it
-          var tr = p.tracks[id] || { w: 0, n: 0, last: 0, skip: 0 };
-          var a = p.artists[DB.norm(meta.artist || '')] || { w: 0 };
-          var s = tr.w * 1.0 + a.w * 0.35;
-          if (tr.last && tr.last > recentCut) s -= 2.2;           // heard just now
-          s += ((p.hours[hour] || 0) / hMax) * (tr.w > 0 ? 0.8 : 0);
-          if (!tr.n) s += 0.6;                                    // explore something unheard
-          if (tr.skip && tr.n && tr.skip / tr.n > 0.6) s -= 1.2;   // he keeps skipping it
-          s += Math.random() * 0.9;
+        for (var i = 0; i < pool.length; i++) {
+          var id = pool[i];
+          if (used[id]) continue;
+          var a = artistOf(id);
+          if (opts.artist && a !== opts.artist) continue;
+          if ((perArtist[a] || 0) >= cap) continue;
+          var s = score(id, p, ctx, opts) + Math.random() * 0.3;
           if (s > bestS) { bestS = s; best = id; }
-        });
+        }
         if (!best) break;
         used[best] = 1; out.push(best);
+        var ba = artistOf(best); perArtist[ba] = (perArtist[ba] || 0) + 1;
       }
       return out;
-    });
+    }).catch(function () { return []; });
   }
+
+  /* rows for For you / home: main picks, deeper cuts of the artist he is on, same vibe from other artists */
+  function sections() {
+    return loadFeatures().then(function () { return compute(); }).then(function (p) {
+      var ctx = context(p);
+      return pickNext([], 8, {}).then(function (main) {
+        var out = [{ k: 'main', title: 'Made for you', ids: main, mode: ctx.mode }];
+        var used = main.slice();
+        return pickNext(used, 6, ctx.artist ? { artist: ctx.artist, wantArtist: true } : {})
+          .then(function (deep) {
+            if (deep.length) { out.push({ k: 'deep', title: 'Deeper cuts', ids: deep }); used = used.concat(deep); }
+            return pickNext(used, 8, ctx.artist ? { notArtist: ctx.artist } : {});
+          })
+          .then(function (vibe) {
+            if (vibe.length) out.push({ k: 'vibe', title: 'Same vibe, other artists', ids: vibe });
+            return out;
+          });
+      });
+    }).catch(function () { return []; });
+  }
+
   function forYou(count) {
-    return compute().then(function (p) {
-      var ids = Object.keys(p.tracks).filter(function (id) { return DB.D.tracks[id] && p.tracks[id].n; });
-      var playable = ids.filter(function (id) { var t = DB.D.tracks[id]; return t && (t.file || t.stream); });
-      // never lead with rows he cannot play; fall back only if nothing is playable
-      var pool = playable.length ? playable : ids;
-      return pool.sort(function (a, b) { return p.tracks[b].w - p.tracks[a].w; }).slice(0, count || 6);
+    return sections().then(function (rows) {
+      return rows.length ? rows[0].ids.slice(0, count || 6) : [];
     });
   }
 
@@ -333,7 +476,8 @@
   window.Taste = {
     log: log, importAll: importAll, begin: begin, tick: tick, end: end,
     stat: stat, confidence: confidence, compute: compute,
-    pickNext: pickNext, forYou: forYou, recent: recent, clear: clear, seedPlaylist: seedPlaylist,
+    pickNext: pickNext, forYou: forYou, sections: sections, context: context, loadFeatures: loadFeatures,
+    features: function () { return FEAT; }, recent: recent, clear: clear, seedPlaylist: seedPlaylist,
     supported: !!window.indexedDB
   };
 })();

@@ -14,6 +14,8 @@
   try { window.TH = TH; } catch (e) {}
 
   var EN = {
+    "أعمق تراكات": "Deeper cuts",
+    "نفس الإحساس، فنانين تانيين": "Same vibe, other artists",
     "اضغط القلب في شاشة التشغيل على أي أغنية.": "Tap the heart on the player on any song.",
     "أغاني": "songs",
     "أغنية": "song",

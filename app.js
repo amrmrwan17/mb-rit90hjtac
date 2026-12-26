@@ -950,6 +950,7 @@
     html += recHomeBlock();
     $('#view').innerHTML = html;
     setActiveTab('home');
+    paintEngine(true);
     if (window.Taste && Taste.confidence() !== 'cold') {
       Taste.forYou(6).then(function (ids) {
         var w = $('#fyRows');
@@ -980,6 +981,31 @@
     var list = st.topTaste || st.topTracks || [];
     return list.map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean).slice(0, n || 6);
   }
+
+  /* engine-driven rows: mode comes from behaviour, never from a manual pick */
+  function engSectionHTML(id, title, n) {
+    return '<div class="sec-head"><h3>' + esc(title) + '</h3></div><div id="' + id + '" class="rows">' + skeletonRows(Math.min(4, n || 4)) + '</div>';
+  }
+  function fillEng(sel, ids) {
+    var w = document.querySelector(sel);
+    if (!w) return;
+    var ts = (ids || []).map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
+    w.innerHTML = ts.length ? ts.map(function (t, i) { return rowHTML(t, i); }).join('')
+      : TH('<p class="hint">لسه محتاج أسمع منك أكتر.</p>');
+  }
+  function paintEngine(homeToo) {
+    if (!window.Taste || !Taste.sections) return;
+    Taste.sections().then(function (rows) {
+      if (!rows || !rows.length) return;
+      var main = rows.filter(function (r) { return r.k === 'main'; })[0];
+      var deep = rows.filter(function (r) { return r.k === 'deep'; })[0];
+      var vibe = rows.filter(function (r) { return r.k === 'vibe'; })[0];
+      if (main) fillEng('#engMain', main.ids);
+      if (deep) fillEng('#engDeep', deep.ids);
+      if (vibe) fillEng('#engVibe', vibe.ids);
+      if (homeToo && main) fillEng('#engHome', main.ids.slice(0, 6));
+    });
+  }
   function recRows() { return (window.LIBREC && window.LIBREC.length) ? window.LIBREC : []; }
   function todBucket() {
     var h = new Date().getHours();
@@ -998,8 +1024,10 @@
       '<div class="rows">' + ts.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>';
   }
   function recHomeBlock() {
-    var rows = recRows(); if (!rows.length) return '';
-    var out = '', tb = todBucket();
+    var rows = recRows();
+    var out = engSectionHTML('engHome', T('معمول لك'), 6);
+    if (!rows.length) return out;
+    var tb = todBucket();
     var rep = rows.filter(function (r) { return r.k === 'repeat'; })[0];
     if (rep) out += recSection(rep, 5);
     rows.filter(function (r) { return r.k === 'because'; }).slice(0, 2).forEach(function (r) { out += recSection(r, 5); });
@@ -1012,9 +1040,10 @@
   function renderDiscover() {
     var rows = recRows(), tb = todBucket();
     var html = TH('<h1 class="greet">لك</h1>');
-    if (!rows.length) {
-      html += TH('<p class="hint">لسه بحسب ذوقك… استنى لحظة وافتح الصفحة تاني.</p>');
-    } else {
+    html += engSectionHTML('engMain', T('معمول لك'), 8) +
+      engSectionHTML('engDeep', T('أعمق تراكات'), 6) +
+      engSectionHTML('engVibe', T('نفس الإحساس، فنانين تانيين'), 8);
+    if (rows.length) {
       var rank = function (r) {
         if (r.k === 'repeat') return 0;
         if (r.k === 'because') return 1;
@@ -1024,11 +1053,13 @@
         return 5;
       };
       rows.slice().sort(function (a, b) { return rank(a) - rank(b); })
-        .forEach(function (r) { html += recSection(r, 12); });
+        .filter(function (r) { return r.k === 'repeat'; })
+        .forEach(function (r) { html += recSection(r, 6); });
     }
     $('#view').innerHTML = html;
     setActiveTab('discover');
     updateBack();
+    paintEngine(false);
   }
   function srow(name, val, max, label) {
     return '<div class="srow"><span class="st">' + esc(name) + '</span>' +
@@ -1084,10 +1115,6 @@
             '<button class="chipx" data-delq="' + esc(r) + T('" aria-label="امسح ') + esc(r) + '">✕</button></span>';
         }).join('') + '</div>';
       }
-      html += TH('<div class="sec-head"><h3>جرّب إحساس</h3></div><div class="chips">') +
-        [T('حاجة هادية'), T('طاقة'), T('حزين'), T('تركيز'), T('ليل'), T('صباح'), T('قرآن')].map(function (r) {
-          return '<button class="chip" data-q="' + esc(r) + '">' + esc(r) + '</button>';
-        }).join('') + '</div>';
       $('#view').innerHTML = html;
       setActiveTab('search');
       updateBack();
