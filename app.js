@@ -384,14 +384,45 @@
       pre.load();
     } catch (e) {}
   }
+  /* offline cache: desktop only, and every entry expires 7 days after it was stored */
+  var MEDIA_TTL = 7 * 86400000, MEDIA_CACHE = 'mb-media-v1', MEDIA_TS_KEY = 'mb_media_ts';
+  function isDesktop() {
+    if (/Android|iPhone|iPad|iPod|Mobile|Opera Mini/i.test(navigator.userAgent)) return false;
+    try { if (matchMedia('(pointer:coarse)').matches && innerWidth < 900) return false; } catch (e) {}
+    return true;
+  }
+  function mediaTs() {
+    try { return JSON.parse(localStorage.getItem(MEDIA_TS_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function mediaTsSave(m) {
+    try { localStorage.setItem(MEDIA_TS_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function cacheClean() {
+    if (!window.caches) return Promise.resolve(0);
+    var m = mediaTs(), now = Date.now(), dead = [], n = 0;
+    Object.keys(m).forEach(function (u) { if (now - m[u] > MEDIA_TTL) dead.push(u); });
+    if (!dead.length) return Promise.resolve(0);
+    return caches.open(MEDIA_CACHE).then(function (c) {
+      return Promise.all(dead.map(function (u) {
+        delete m[u];
+        return c.delete(u, { ignoreVary: true }).then(function (ok) { if (ok) n++; }).catch(function () {});
+      }));
+    }).then(function () { mediaTsSave(m); return n; }).catch(function () { return 0; });
+  }
   function warmTrack(t) {
     if (!t || !t.file || localUrl(t.file) || warmed[t.id]) return;
+    if (!isDesktop()) return;                     // phones keep nothing on disk
     if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
     if ((t.duration || 0) > 600) return;          // skip very long files: not worth the data
     warmed[t.id] = 1;
-    fetch(trackUrl(t)).then(function (r) {
+    var url = trackUrl(t);
+    fetch(url).then(function (r) {
       if (!r || !r.ok) { delete warmed[t.id]; return; }
-      return r.blob();                            // the service worker keeps the whole file
+      return r.blob().then(function () {
+        var m = mediaTs();
+        m[url] = Date.now();
+        mediaTsSave(m);
+      });
     }).catch(function () { delete warmed[t.id]; });
   }
 
@@ -2340,6 +2371,7 @@ w.innerHTML = html;
       openPlayer();
     });
     if (pipSupported() && $('#barPip')) $('#barPip').hidden = false;
+    if (isDesktop()) cacheClean();
     window.addEventListener('pagehide', function () { closePip(); });
     $('#bar').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer(); }
