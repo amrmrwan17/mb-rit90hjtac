@@ -388,7 +388,9 @@
         if (typeof t === 'string') return D.tracks[t] ? t : null;
         var r = addTrack(t); return r ? r.id : null;
       }).filter(Boolean);
-      var before = D.playlists[p.id || ('p:' + norm(p.name))];
+      var pid = p.id || ('p:' + norm(p.name));
+      SERVER_PLS[pid] = 1;
+      var before = D.playlists[pid];
       var pl = addPlaylist({ id: p.id, name: p.name, desc: p.desc, cover: p.cover, trackIds: ids,
         source: p.source, externalId: p.externalId, spotifyMade: p.spotifyMade });
       if (pl && !before) added.playlists++;
@@ -419,15 +421,25 @@
   }
   /* renames are kept on this device and re-applied over the server names on every load */
   var PL_NAMES_KEY = 'mb_plnames';
+  /* playlists that come from library.json: their names are authoritative, so a
+     local rename from an older build must never override them again */
+  var SERVER_PLS = {};
   function plNameOverrides() {
     try { return JSON.parse(localStorage.getItem(PL_NAMES_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
   function applyPlNames() {
-    var ov = plNameOverrides(), any = false;
+    var ov = plNameOverrides(), any = false, dropped = false;
     Object.keys(ov).forEach(function (id) {
-      var p = D.playlists[id];
-      if (p && ov[id]) { p.name = ov[id]; any = true; }
+      var v = ov[id], p = D.playlists[id];
+      if (!p) return;
+      var nm = (v && typeof v === 'object') ? v.n : v;
+      var base = (v && typeof v === 'object') ? v.base : null;
+      /* an old string rename (or one saved before the server name changed) is stale:
+         library.json is the source of truth for the names it ships */
+      if (!base || (SERVER_PLS[id] && p.name !== base)) { delete ov[id]; dropped = true; return; }
+      if (nm) { p.name = nm; any = true; }
     });
+    if (dropped) { try { localStorage.setItem(PL_NAMES_KEY, JSON.stringify(ov)); } catch (e) {} }
     return any;
   }
   function renamePlaylist(id, name) {
@@ -435,9 +447,10 @@
     if (!p) return null;
     var n = String(name || '').trim();
     if (!n) return p;
+    var base = p.name;
     p.name = n;
     var ov = plNameOverrides();
-    ov[id] = n;
+    ov[id] = { n: n, base: base };
     try { localStorage.setItem(PL_NAMES_KEY, JSON.stringify(ov)); } catch (e) {}
     save(true);
     return p;
