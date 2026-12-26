@@ -151,6 +151,7 @@
       source: p.source || cur.source || '',              // '' | spotify | spotify-made | scrape
       externalId: p.externalId || cur.externalId || '',  // the Spotify playlist id
       spotifyMade: p.spotifyMade != null ? !!p.spotifyMade : !!cur.spotifyMade,
+      private: p.private != null ? !!p.private : !!cur.private,
       trackIds: (p.trackIds && p.trackIds.length) ? p.trackIds : (cur.trackIds || []),
       created: cur.created || Date.now()
     };
@@ -249,7 +250,11 @@
   var PINNED = { 'p:wheel': 1, 'p:boost': 2 };
   function playlists() {
     var all = Object.keys(D.playlists).map(function (k) { return D.playlists[k]; })
-      .filter(function (p) { return p.id !== 'p:boost'; });   // its songs live in the Private shelf
+      .filter(function (p) { return p.id !== 'p:boost' && !p.private; });   // boost + private live in the Private shelf
+  function privatePlaylists() {
+    return Object.keys(D.playlists).map(function (k) { return D.playlists[k]; })
+      .filter(function (p) { return !!p.private; });
+  }
     var pin = all.filter(function (p) { return PINNED[p.id]; })
       .sort(function (a, b) { return PINNED[a.id] - PINNED[b.id]; });
     var rest = all.filter(function (p) { return !PINNED[p.id]; });
@@ -384,8 +389,9 @@
       if (!isLiked(id)) { like(id, true); added.likes++; }
     });
     (payload.playlists || []).forEach(function (p) {
+      var keepAll = !!p.private;
       var ids = (p.trackIds || []).map(function (t) {
-        if (typeof t === 'string') return D.tracks[t] ? t : null;
+        if (typeof t === 'string') return (D.tracks[t] || keepAll) ? t : null;
         var r = addTrack(t); return r ? r.id : null;
       }).filter(Boolean);
       var pid = p.id || ('p:' + norm(p.name));
@@ -519,7 +525,7 @@
     addTrack: addTrack, addArtist: addArtist, addAlbum: addAlbum, addPlaylist: addPlaylist,
     like: like, isLiked: isLiked, play: play, addPlay: addPlay, search: search,
     allTracks: allTracks, privateTracks: privateTracks, isPv: isPv, setPv: setPv, pvBase: pvBase, pvList: pvList, pvReload: pvLoad, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
-    playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
+    playlists: playlists, privatePlaylists: privatePlaylists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,
     applyPlNames: applyPlNames, plNameOverrides: plNameOverrides,

@@ -1685,6 +1685,8 @@
       html += l.length ? noAudioNote(l) + '<div class="rows">' + l.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
         : emptyState(T('مفيش أغاني معجب بها'), T('اضغط القلب في شاشة التشغيل أو من قائمة ⋯ على أي أغنية.'), T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'private') {
+      var pvp = DB.privatePlaylists ? DB.privatePlaylists() : [];
+      if (pvp.length) html += '<div class="sec-head"><h3>' + T('قوايم خاصة') + '</h3></div><div class="cards">' + pvp.map(plCard).join('') + '</div>';
       var pv = DB.privateTracks();
       html += pv.length
         ? noAudioNote(pv) + '<div class="rows">' + pv.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
