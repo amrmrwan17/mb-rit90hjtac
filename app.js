@@ -10,7 +10,7 @@
   var S = {
     view: 'home', tab: 'liked', query: '', results: null,
     playlistId: null, artistId: null, albumId: null, allKind: 'recent',
-    queue: [], qi: -1, current: null, playing: false,
+    queue: [], qi: -1, current: null, playing: false, ctx: 'free', ctxIds: [],
     shuffle: false, repeat: 'off', theme: 'night', extras: false, autoq: true, vol: 1, muted: false,
     recents: []
   };
@@ -347,26 +347,63 @@
     }
   }
 
-  /* offline banner: says plainly that only saved songs play while the network is gone */
-  (function offlineBanner() {
-    var bar = null;
-    function paint() {
-      var off = !navigator.onLine;
-      if (!off) { if (bar) { bar.remove(); bar = null; } return; }
-      if (bar) return;
+  /* ---------- offline: what is saved here, the banner, and auto-switching ---------- */
+  var offlineSet = {};
+  function isOffline() { return !navigator.onLine; }
+  function refreshOfflineSet() {
+    var s = {};
+    try { DB.allTracks().forEach(function (t) { if (t.file && localUrl(t.file)) s[t.id] = 1; }); } catch (e) {}
+    offlineSet = s;
+    if (window.caches && caches.open) {
+      caches.open('mb-media-v1').then(function (c) { return c.keys(); }).then(function (keys) {
+        var urls = {};
+        keys.forEach(function (r) { urls[r.url] = 1; });
+        try { DB.allTracks().forEach(function (t) { if (t.file && urls[t.file]) s[t.id] = 1; }); } catch (e) {}
+        offlineSet = s; paintOffline();
+      }).catch(function () { paintOffline(); });
+    }
+    return s;
+  }
+  function offlineCount() { return Object.keys(offlineSet).length; }
+  function paintOffline() {
+    var bar = document.getElementById('offlineBar');
+    if (!isOffline()) { if (bar) bar.remove(); return; }
+    var n = offlineCount();
+    var msg = n
+      ? ('Offline - playing saved songs (' + n + ') / أوفلاين: بتسمع من اللي متخزن')
+      : 'Offline / أوفلاين: مفيش أغاني متخزنة على الجهاز';
+    if (!bar) {
       bar = document.createElement('div');
       bar.id = 'offlineBar';
       bar.setAttribute('role', 'status');
-      bar.textContent = 'Offline - saved songs only / أوفلاين: الأغاني المحفوظة بس شغالة';
       bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);' +
         'z-index:9999;background:#b3261e;color:#fff;font:600 12px/1.4 system-ui,sans-serif;padding:7px 14px;' +
         'border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.45);pointer-events:none;max-width:92vw;text-align:center;direction:ltr';
       document.body.appendChild(bar);
     }
-    window.addEventListener('online', paint);
-    window.addEventListener('offline', paint);
-    paint();
-  })();
+    bar.textContent = msg;
+  }
+  /* the network is gone: if what is playing is not saved here, start something that is */
+  function goOffline() {
+    var s = refreshOfflineSet();
+    setTimeout(function () {
+      paintOffline();
+      var cur = S.current;
+      if (cur && s[cur.id]) return;
+      var list = [];
+      try { list = DB.allTracks().filter(function (t) { return s[t.id]; }); } catch (e) {}
+      if (!list.length) return;
+      var pick = list[Math.floor(Math.random() * list.length)];
+      S.ctx = 'free'; S.ctxIds = [];
+      setQueue(list.map(miniTrack), list.indexOf(pick));
+      loadTrack(pick, true);
+      toast('Offline - switching to saved songs');
+    }, 300);
+  }
+  window.addEventListener('online', function () { refreshOfflineSet(); paintOffline(); });
+  window.addEventListener('offline', goOffline);
+  refreshOfflineSet();
+  paintOffline();
 
   /* a track that can't play (no file, 404, zero length) never parks the player:
      it is skipped at once, and five failures in a row stop the attempt. */
@@ -626,6 +663,7 @@
     var push = function (t) {
       if (!t || seen[t.id] || out.length >= n) return;
       if (!(t.file || t.stream)) return;
+      if (isOffline() && !offlineSet[t.id]) return;
       seen[t.id] = 1; out.push(t);
     };
     var all = DB.allTracks();
@@ -651,6 +689,8 @@
      suggestions. So the queue never dead-ends on a short list. */
   function mixQueue(list) {
     if (!list.length) return list.slice();
+    /* playing a playlist/album/artist: keep its own order, no outside suggestions yet */
+    if (S.ctx === 'playlist') return list.slice();
     /* the toggle only decides whether suggestions are interleaved (on) or
        appended after the list (off). It can never stop the queue growing. */
     var ids = list.map(function (t) { return t.id; });
@@ -684,6 +724,18 @@
     var left = S.queue.length - 1 - S.qi;
     if (left >= min) return 0;
     var excl = S.queue.map(function (x) { return x.id; });
+    if (S.ctx === 'playlist' && S.ctxIds.length) {
+      var have = {};
+      S.queue.forEach(function (x) { have[x.id] = 1; });
+      var rest = S.ctxIds.filter(function (id) { return !have[id]; });
+      var addedCtx = 0;
+      rest.slice(0, Math.max(5, min - left + 2)).forEach(function (id) {
+        var ct = DB.D.tracks[id];
+        if (ct && (ct.file || ct.stream)) { S.queue.push(miniTrack(ct)); addedCtx++; }
+      });
+      if (addedCtx) { saveState(); return addedCtx; }
+      S.ctx = 'free'; S.ctxIds = [];      // the playlist is finished: suggest freely from here
+    }
     var seeds = S.queue.slice(Math.max(0, S.qi - 1), S.qi + 1).map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean);
     if (seeds.length < 2) seeds = seeds.concat(S.queue.slice(-3).map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean));
     var pool = fillerPool(seeds, excl, Math.max(5, min - left + 2));
@@ -708,10 +760,12 @@
     }).catch(function () { done(extendSync(8)); });
   }
 
-  function playList(list, startIndex) {
+  function playList(list, startIndex, ctxType) {
     if (!list.length) return;
     var t = list[startIndex || 0];
     if (sameCurrent(t)) { openPlayer(); renderBar(); return; }   // already playing: never reload
+    S.ctx = ctxType || 'free';
+    S.ctxIds = S.ctx === 'playlist' ? list.map(function (x) { return x.id; }) : [];
     var mixed = mixQueue(list);
     var at = mixed.indexOf(t);
     setQueue(mixed, at > -1 ? at : 0);
@@ -2651,19 +2705,19 @@ w.innerHTML = html;
         return;
       }
       if (el.dataset.qclear) { $('#q').value = ''; doSearch(''); return; }
-      if (el.dataset.playlistPlay) { var l = DB.playlistTracks(S.playlistId); playList(l, 0); return; }
-      if (el.dataset.shufflePlay) { var l2 = DB.playlistTracks(S.playlistId); S.shuffle = true; playList(l2, Math.floor(Math.random() * Math.max(1, l2.length))); return; }
+      if (el.dataset.playlistPlay) { var l = DB.playlistTracks(S.playlistId); playList(l, 0, 'playlist'); return; }
+      if (el.dataset.shufflePlay) { var l2 = DB.playlistTracks(S.playlistId); S.shuffle = true; playList(l2, Math.floor(Math.random() * Math.max(1, l2.length)), 'playlist'); return; }
       if (el.dataset.artist) { S.artistId = el.dataset.artist; go('artist'); return; }
       if (el.dataset.album) { S.albumId = el.dataset.album; go('album'); return; }
-      if (el.dataset.artistPlay) { playList(artistTracks(S.artistId), 0); return; }
-      if (el.dataset.artistShuffle) { var at = artistTracks(S.artistId); S.shuffle = true; playList(at, Math.floor(Math.random() * Math.max(1, at.length))); return; }
+      if (el.dataset.artistPlay) { playList(artistTracks(S.artistId), 0, 'playlist'); return; }
+      if (el.dataset.artistShuffle) { var at = artistTracks(S.artistId); S.shuffle = true; playList(at, Math.floor(Math.random() * Math.max(1, at.length)), 'playlist'); return; }
       if (el.dataset.plmenu) { playlistMenu(el.dataset.plmenu); return; }
       if (el.dataset.rmq) { removeFromQueue(el.dataset.rmq); return; }
       if (el.dataset.clearq) { clearQueue(); return; }
-      if (el.dataset.albumPlay) { playList(albumTracks(S.albumId), 0); return; }
-      if (el.dataset.likedPlay) { playList(DB.likedTracks(), 0); return; }
-      if (el.dataset.likedShuffle) { var lt = DB.likedTracks(); S.shuffle = true; playList(lt, Math.floor(Math.random() * Math.max(1, lt.length))); return; }
-      if (el.dataset.albumShuffle) { var bt = albumTracks(S.albumId); S.shuffle = true; playList(bt, Math.floor(Math.random() * Math.max(1, bt.length))); return; }
+      if (el.dataset.albumPlay) { playList(albumTracks(S.albumId), 0, 'playlist'); return; }
+      if (el.dataset.likedPlay) { playList(DB.likedTracks(), 0, 'playlist'); return; }
+      if (el.dataset.likedShuffle) { var lt = DB.likedTracks(); S.shuffle = true; playList(lt, Math.floor(Math.random() * Math.max(1, lt.length)), 'playlist'); return; }
+      if (el.dataset.albumShuffle) { var bt = albumTracks(S.albumId); S.shuffle = true; playList(bt, Math.floor(Math.random() * Math.max(1, bt.length)), 'playlist'); return; }
     });
 
     $('#bar').addEventListener('click', function (e) {
