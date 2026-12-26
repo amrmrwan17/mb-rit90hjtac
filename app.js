@@ -1375,10 +1375,7 @@
       // every track with an override gets that count added; a real play still adds one more
       rows.forEach(function (r) { r.n = (r.n || 0) + overrideFor(r.t.title); });
       /* the boost decays (half-life 14 days): playing it keeps it up, dropping it sinks it */
-      var _maxReal = 0;
-      rows.forEach(function (r) { if (!overrideFor(r.t.title)) _maxReal = Math.max(_maxReal, r.n || 0); });
-      var _scale = _maxReal ? (_maxReal * 1.15) / 60 : 1;
-      rows.forEach(function (r) { if (overrideFor(r.t.title) && DB.boostFor) r.n += DB.boostFor(r.t.title, _scale); });
+      rows.forEach(function (r) { if (overrideFor(r.t.title) && DB.boostFor) r.n += DB.boostFor(r.t.title, 1); });
       Object.keys(PLAYCOUNT_OVERRIDE).forEach(function (name) {
         var want = DB.norm(name);
         if (rows.some(function (r) { return DB.norm(r.t.title) === want; })) return;

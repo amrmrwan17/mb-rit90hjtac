@@ -241,7 +241,7 @@
   /* Marwan (2026-12-26 9:25 PM): a big boost now that fades with time.
      weight = real plays + boost0 * scale * 0.5^(days / half-life). A real play adds to
      the plays side, so a track he keeps playing stays up and one he drops sinks. */
-  var BOOST0 = { 'Roma': 60, 'Nefsy Ahbek': 55, 'Wahdy': 50 };
+  var BOOST0 = { 'Roma': 120, 'Nefsy Ahbek': 110, 'Wahdy': 100 };
   var BOOST_START = Date.parse('2026-12-26T00:00:00+02:00');
   var BOOST_HALFLIFE_DAYS = 14;
   function boostBase(title) {
@@ -271,10 +271,7 @@
         return false;
       });
     });
-    var maxReal = 0;
-    list.forEach(function (r) { if (!boostBase(r.t.title)) maxReal = Math.max(maxReal, r.n); });
-    var scale = maxReal ? (maxReal * 1.15) / 60 : 1;      // today the top boost sits just above the real top
-    list.forEach(function (r) { r.n += boostFor(r.t.title, scale); });
+    list.forEach(function (r) { r.n += boostFor(r.t.title, 1); });
     list.sort(function (a, b) { return b.n - a.n; });
     return list.slice(0, n || 10).map(function (r) { return r.t; });
   }
