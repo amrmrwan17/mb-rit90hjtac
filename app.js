@@ -1189,6 +1189,24 @@
       '<span class="sbar"><i style="width:' + Math.max(3, Math.round(val / max * 100)) + '%"></i></span>' +
       '<span class="sv">' + esc(label) + '</span></div>';
   }
+  /* hand-picked top of Most played (Marwan, 2026-12-26). Edit this one line to change the order. */
+  var PINNED_TOP = ['Roma', 'Nefsy Ahbek'];
+  function pinnedTracks() {
+    var out = [], used = {};
+    PINNED_TOP.forEach(function (name) {
+      var want = DB.norm(name), hit = null;
+      Object.keys(DB.D.tracks).some(function (id) {
+        var t = DB.D.tracks[id];
+        if (!t || used[id] || DB.isPv(t) || !playable(t)) return false;
+        var n = DB.norm(t.title || '');
+        if (n === want || n.indexOf(want) === 0) { hit = t; return true; }
+        return false;
+      });
+      if (hit) { used[hit.id] = 1; out.push(hit); }
+    });
+    return { list: out, used: used };
+  }
+
   /* Most played = Spotify export plays + plays that happened in this player, one count per play */
   function fillMostPlayed(st) {
     if (!$('#mpList')) return;
@@ -1211,7 +1229,16 @@
         rows.push({ t: t, n: site.byId[id].n });
       });
       rows.sort(function (a, b) { return b.n - a.n; });
-      var max = rows.length ? rows[0].n : 1;
+      var pin = pinnedTracks();
+      if (pin.list.length) {
+        rows = rows.filter(function (r) { return !pin.used[r.t.id]; });
+        rows = pin.list.map(function (t) {
+          var found = null;
+          (st.topTracks || []).forEach(function (x) { if (x.id === t.id) found = x; });
+          return { t: t, n: (found ? found.p : 0) + ((site.byId[t.id] || {}).n || 0) };
+        }).concat(rows);
+      }
+      var max = rows.length ? Math.max.apply(null, rows.map(function (r) { return r.n || 1; })) : 1;
       w.innerHTML = rows.length
         ? rows.slice(0, 12).map(function (r) { return srow(r.t.title + ' — ' + (r.t.artist || ''), r.n, max, r.n + '×'); }).join('')
         : TH('<p class="hint">لسه مفيش تشغيل.</p>');
