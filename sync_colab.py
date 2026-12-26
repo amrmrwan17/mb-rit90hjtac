@@ -213,7 +213,7 @@ for t in todo[:BATCH]:
             if d <= 5.0:
                 return True
             # Cairokee / Amir Eid: up to 90s with artist+title match (Marwan, 2026-12-26)
-            if d <= 90.0 and title_ok and art_ok:
+            if d <= 90.0 and art_ok and (title_ok or (tt and tt in nvt)):
                 return True
             return d <= 90.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
         if wide:
@@ -273,7 +273,8 @@ for t in todo[:BATCH]:
     dur = probe("/content/o.mp3")
     _blob = (norm(vt) + " " + norm(_ch)).replace(" ", "")
     _prio_ok = bool(prio and want and dur and 5.0 < abs(dur - want) <= 90.0
-                    and ((norm(vt) == tt and nac in _blob) or (strict_title(vt) == tt and strict_artist(_ch) == nac)))
+                    and ((nac in _blob and (norm(vt) == tt or (tt and tt in norm(vt))))
+                         or (strict_title(vt) == tt and strict_artist(_ch) == nac)))
     if _prio_ok:
         print("PRIO90", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
