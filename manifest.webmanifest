@@ -1,6 +1,6 @@
 {
-  "name": "NOCT",
-  "short_name": "NOCT",
+  "name": "ORBIT",
+  "short_name": "ORBIT",
   "description": "مكتبتي الصوتية — أغاني وقوايم وكلمات، مع تشغيل أوفلاين",
   "start_url": "./",
   "scope": "./",
