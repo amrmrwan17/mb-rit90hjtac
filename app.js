@@ -882,7 +882,17 @@
   function noAudioNote(list) {
     var n = (list || []).filter(function (t) { return !playable(t); }).length;
     if (!n) return '';
-    return '<p class="na-note">' + n + T(' أغنية من غير ملف صوت لحد ما نضيفه') + '</p>';
+    return '<p class="na-note">' + n + T(' في القايمة دي من غير ملف صوت') + '</p>';
+  }
+  function libStats() {
+    var tot = 0, miss = 0;
+    Object.keys(DB.D.tracks).forEach(function (k) {
+      var t = DB.D.tracks[k];
+      if (!t || !t.lib) return;
+      tot++;
+      if (!playable(t)) miss++;
+    });
+    return { total: tot, missing: miss };
   }
   function sectionHTML(title, items, more) {
     if (!items.length) return '';
@@ -1135,7 +1145,7 @@
       html += '<div class="rows"><button class="trow" data-go="all:all">' +
         '<span class="cv" style="' + artStyle(T('كل الأغاني')) + '">♪</span>' +
         T('<span class="th-main"><span class="th-t">كل الأغاني</span>') +
-        '<span class="th-a">' + st.tracks + T(' أغنية في مكتبتك</span></span></button></div>');
+        '<span class="th-a">' + libStats().total + T(' أغنية في مكتبتك · ') + libStats().missing + T(' من غير صوت</span></span></button></div>');
       html += l.length ? noAudioNote(l) + '<div class="rows">' + l.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
         : emptyState(T('مفيش أغاني معجب بها'), T('اضغط القلب في شاشة التشغيل أو من قائمة ⋯ على أي أغنية.'), T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'playlists') {
@@ -2550,6 +2560,7 @@ w.innerHTML = html;
         (d.tracks || []).forEach(function (t) {
           var cur = DB.D.tracks[t.id];
           if (!cur) return;
+          cur.lib = 1;
           if (t.plays) { cur.plays = t.plays; cur.ms = t.ms; cur.last = t.last; }
         });
         /* refresh media fields on tracks this browser already stored, so a new
