@@ -7,17 +7,40 @@
    - audio from the worker is passed through; a full (non-Range) fetch such as a
      download is copied into the media cache, and later Range requests are served
      from that copy so a downloaded track plays offline. */
-var VERSION = '268';
+var VERSION = '269';
 var SHELL = 'mb-shell-' + VERSION;
 var STATIC = 'mb-static-' + VERSION;
 var MEDIA = 'mb-media-v1';
 var MEDIA_MAX = 40;
 
+var SHELL_ASSETS = ['./', './index.html', './manifest.webmanifest',
+                    './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+
+/* Precache the whole app shell, including every versioned asset index.html points at,
+   so a reload with no network still paints the real design instead of a white page. */
 self.addEventListener('install', function (event) {
   event.waitUntil((async function () {
     try {
       var cache = await caches.open(SHELL);
-      await cache.addAll(['./', './index.html']);
+      await Promise.all(SHELL_ASSETS.map(function (u) {
+        return cache.add(u).catch(function () {});
+      }));
+      try {
+        var res = await fetch('./index.html', { cache: 'no-store' });
+        var html = await res.text();
+        var urls = [], re = /(?:src|href)="([^"]+)"/g, m;
+        while ((m = re.exec(html))) {
+          var u = m[1];
+          if (!u || /^(data:|https?:|\/\/|#|mailto:)/.test(u)) continue;
+          urls.push(new URL(u, self.location.href).href);
+        }
+        ['app.js', 'data.js', 'taste.js', 'i18n.js', 'styles.css'].forEach(function (f) {
+          urls.push(new URL('./' + f, self.location.href).href);
+        });
+        await Promise.all(urls.map(function (u) {
+          return cache.add(u).catch(function () {});
+        }));
+      } catch (e) {}
     } catch (e) {}
     await self.skipWaiting();
   })());
@@ -97,7 +120,13 @@ async function networkFirst(request) {
       fetch(request, { cache: 'no-store' }),
       new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 4500); })
     ]);
-    if (res && res.ok) return res;
+    if (res && res.ok) {
+      try {
+        var dc = await caches.open(STATIC);
+        await dc.put(request, res.clone());
+      } catch (e) {}
+      return res;
+    }
     throw new Error('bad response');
   } catch (e) {
     var hit = await cached();

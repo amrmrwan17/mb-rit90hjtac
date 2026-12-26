@@ -347,6 +347,27 @@
     }
   }
 
+  /* offline banner: says plainly that only saved songs play while the network is gone */
+  (function offlineBanner() {
+    var bar = null;
+    function paint() {
+      var off = !navigator.onLine;
+      if (!off) { if (bar) { bar.remove(); bar = null; } return; }
+      if (bar) return;
+      bar = document.createElement('div');
+      bar.id = 'offlineBar';
+      bar.setAttribute('role', 'status');
+      bar.textContent = 'Offline - saved songs only / أوفلاين: الأغاني المحفوظة بس شغالة';
+      bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);' +
+        'z-index:9999;background:#b3261e;color:#fff;font:600 12px/1.4 system-ui,sans-serif;padding:7px 14px;' +
+        'border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.45);pointer-events:none;max-width:92vw;text-align:center;direction:ltr';
+      document.body.appendChild(bar);
+    }
+    window.addEventListener('online', paint);
+    window.addEventListener('offline', paint);
+    paint();
+  })();
+
   /* a track that can't play (no file, 404, zero length) never parks the player:
      it is skipped at once, and five failures in a row stop the attempt. */
   var skipFails = 0;
