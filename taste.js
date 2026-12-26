@@ -205,6 +205,16 @@
       .catch(function () { FEAT = {}; return FEAT; });
     return FEAT_REQ;
   }
+  var MODEL = null, MODEL_REQ = null;
+  function loadModel() {
+    if (MODEL) return Promise.resolve(MODEL);
+    if (MODEL_REQ) return MODEL_REQ;
+    MODEL_REQ = fetch('model.json?v=' + encodeURIComponent(window.BUILD || '1'))
+      .then(function (r) { return r.json(); })
+      .then(function (j) { MODEL = j || null; return MODEL; })
+      .catch(function () { MODEL = null; return null; });
+    return MODEL_REQ;
+  }
   var VK = ['t', 'e', 'b', 'o', 'm'];
   function fv(id) {
     var f = FEAT && FEAT[id];
@@ -272,7 +282,8 @@
       });
     }).then(function (events) {
       var p = { tracks: {}, artists: {}, hours: new Array(24).fill(0), dows: new Array(7).fill(0), n: events.length, lastTs: 0, events: [], hourVibe: new Array(24).fill(null), artistVibe: {} };
-      var SKIP_WINDOW = 60 * 60 * 1000, now = Date.now();   // a skip hides a track for one hour only
+      var now = Date.now();
+      p.hb = {};   // per track, per hour bucket: [plays, completions]
       var hvAcc = [], avAcc = {};
       events.forEach(function (e) {
         // playlist membership is a standing signal, not something that fades with age
@@ -281,16 +292,22 @@
         p.dows[e.dow] = (p.dows[e.dow] || 0) + w;
         if (e.ts > p.lastTs) p.lastTs = e.ts;
         if (!e.t || e.type === 'search') return;
-        var tr = p.tracks[e.t] || (p.tracks[e.t] = { w: 0, n: 0, ms: 0, last: 0, skip: 0 });
+        var tr = p.tracks[e.t] || (p.tracks[e.t] = { w: 0, n: 0, ms: 0, last: 0, skip: 0, done: 0 });
         tr.w += w; tr.n++;
+        if (e.type === 'complete' || (e.pct != null && e.pct >= 0.5)) tr.done++;
         tr.ms += e.ms || 0;
         if (e.ts > tr.last) tr.last = e.ts;
-        if (e.skipped) { tr.skip++; if (now - e.ts < SKIP_WINDOW) tr.skippedAt = Math.max(tr.skippedAt || 0, e.ts); }
+        if (e.skipped) tr.skip++;
+        var bk = (e.hour < 6 ? 0 : e.hour < 12 ? 1 : e.hour < 18 ? 2 : 3);
+        var hb = p.hb[e.t] || (p.hb[e.t] = [0, 0, 0, 0, 0, 0, 0, 0]);
+        hb[bk * 2] += 1;
+        if (!e.skipped && (e.type === 'complete' || (e.pct != null && e.pct >= 0.5))) hb[bk * 2 + 1] += 1;
         var meta = (window.DB && DB.D.tracks[e.t]) || null;
         var akey = meta && meta.artist ? DB.norm(meta.artist) : null;
         if (akey) {
-          var a = p.artists[akey] || (p.artists[akey] = { w: 0, n: 0 });
+          var a = p.artists[akey] || (p.artists[akey] = { w: 0, n: 0, done: 0 });
           a.w += w; a.n++;
+          if (e.type === 'complete' || (e.pct != null && e.pct >= 0.5)) a.done++;
         }
       });
       p.events = events.slice().sort(function (a, b) { return a.ts - b.ts; }).slice(-120);
@@ -343,82 +360,109 @@
     var last6 = evs.slice(-6), last8 = evs.slice(-8);
     var sameShare = lastArtist ? last6.filter(function (e) { return artistOf(e.t) === lastArtist; }).length / Math.max(1, last6.length) : 0;
     var skipRate = last8.filter(function (e) { return e.type === 'skip'; }).length / Math.max(1, last8.length);
-    var seenA = {}, distinctA = 0;
-    last6.forEach(function (e) { var a = artistOf(e.t); if (a && !seenA[a]) { seenA[a] = 1; distinctA++; } });
-    var mode = (run >= 2 || sameShare >= 0.5) ? 'artist' : ((skipRate >= 0.4 || distinctA >= 5) ? 'explore' : 'flow');
-    var recentOk = evs.slice(-5).filter(function (e) { return e.type === 'complete' || (e.pct != null && e.pct >= 0.5); });
+    // the current listening session: events with less than 30 minutes between them
+    var sess = [];
+    for (var j = evs.length - 1; j >= 0; j--) {
+      if (j < evs.length - 1 && evs[j + 1].ts - evs[j].ts > 30 * 60000) break;
+      sess.unshift(evs[j]);
+    }
+    var recentOk = evs.slice(-3).filter(function (e) { return e.type === 'complete' || (e.pct != null && e.pct >= 0.5); });
     var hour = new Date().getHours();
-    var target = vmean(recentOk.map(function (e) { return fv(e.t); }))
-      || p.hourVibe[hour]
-      || (lastArtist && p.artistVibe[lastArtist]) || null;
-    var skippedVibes = last8.filter(function (e) { return e.type === 'skip'; }).map(function (e) { return fv(e.t); }).filter(Boolean);
-    var recentArtists = {}, lastIds = {};
-    last6.forEach(function (e) { var a = artistOf(e.t); if (a) recentArtists[a] = 1; });
-    evs.slice(-6).forEach(function (e) { lastIds[e.t] = 1; });
-    return { mode: mode, artist: lastArtist, artistRun: run, skipRate: skipRate, sameShare: sameShare,
-             target: target, skippedVibes: skippedVibes, recentArtists: recentArtists, lastIds: lastIds,
-             last: last, hour: hour };
+    var target = vmean(recentOk.map(function (e) { return fv(e.t); })) || p.hourVibe[hour] || null;
+    var skippedVibes = sess.filter(function (e) { return e.type === 'skip'; }).map(function (e) { return fv(e.t); }).filter(Boolean).slice(-3);
+    var sessE = 0, sessN = 0;
+    sess.forEach(function (e) { var v = fv(e.t); if (v) { sessE += v.e; sessN++; } });
+    return { mode: (run >= 2 || sameShare >= 0.5) ? 'artist' : ((skipRate >= 0.4 || last6.length >= 5) ? 'explore' : 'flow'),
+             artist: lastArtist, artistRun: run, skipRate: skipRate, sameShare: sameShare,
+             target: target, skippedVibes: skippedVibes, recentArtists: (function () {
+               var o = {}; last6.forEach(function (e) { var a = artistOf(e.t); if (a) o[a] = (o[a] || 0) + 1; }); return o;
+             })(), recent: last6.map(function (e) { return artistOf(e.t); }),
+             sessionLen: sess.length, sessionEnergy: sessN ? sessE / sessN : 0.5,
+             playing: last ? last.t : null, hour: hour };
   }
 
-  function score(id, p, ctx, opts) {
-    opts = opts || {};
-    var v = fv(id), a = artistOf(id), tr = p.tracks[id] || { w: 0, n: 0 };
-    var s = (ctx.target && v) ? (1 - vdist(v, ctx.target)) * 2.4 : 0.5;
-    var sameArtist = !!(ctx.artist && a && a === ctx.artist);
-    if (opts.wantArtist && sameArtist) {
-      s += 0.9 * (1 - Math.min(1, (tr.n || 0) / 20));
-      if (!tr.n) s += 0.3;                                   // a cut he has never played
+  function bucketOf(h) { return h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3; }
+
+  /* one feature vector per candidate, in the order the model was trained on */
+  function featVec(id, p, ctx) {
+    var v = fv(id), tr = p.tracks[id] || { n: 0, w: 0 }, a = artistOf(id);
+    var days = tr.last ? Math.min(60, Math.max(0, (Date.now() - tr.last) / 86400000)) : 60;
+    var hb = p.hb[id] || null, bk = bucketOf(ctx.hour);
+    var hbn = hb ? hb[bk * 2] : 0, hbd = hb ? hb[bk * 2 + 1] : 0;
+    var av = p.artists[a] || { n: 0, done: 0 };
+    var skipDist = 0.55;
+    if (v && ctx.skippedVibes.length) {
+      skipDist = 1e9;
+      for (var i = 0; i < ctx.skippedVibes.length; i++) skipDist = Math.min(skipDist, vdist(v, ctx.skippedVibes[i]));
     }
-    if (ctx.mode === 'artist' && ctx.artist) {
-      var av = p.artistVibe[ctx.artist];
-      if (a && !sameArtist && av && v && vdist(av, v) < 0.3) s += 0.6;   // same vibe, different artist
-      if (ctx.recentArtists[a] && !sameArtist) s -= 0.4;
+    var recentCount = ctx.recent.filter(function (x) { return x && x === a; }).length;
+    return [
+      1,
+      Math.log(1 + (tr.n || 0)),
+      (tr.n ? (tr.done || 0) / tr.n : 0),
+      metaOf(id) && metaOf(id).liked ? 1 : 0,
+      Math.log(1 + days),
+      v && ctx.target ? vdist(v, ctx.target) : 0.55,
+      (ctx.artist && a === ctx.artist) ? 1 : 0,
+      ctx.recent.length ? recentCount / ctx.recent.length : 0,
+      av.n ? (av.done || 0) / av.n : 0,
+      hbn ? hbd / hbn : 0,
+      Math.log(1 + ctx.sessionLen),
+      v ? (v.e - ctx.sessionEnergy) : 0,
+      (tr.n ? 0 : 1),
+      recentCount,
+      skipDist
+    ];
+  }
+
+  function prob(feats, M) {
+    var s = 0;
+    for (var i = 0; i < feats.length; i++) s += ((feats[i] - M.mu[i]) / M.sd[i]) * M.w[i];
+    return 1 / (1 + Math.exp(-s));
+  }
+
+  function rank(p, ctx, exclude) {
+    var all = Object.keys((window.DB && DB.D.tracks) || {});
+    var M = MODEL;
+    var out = [];
+    var ex = {};
+    (exclude || []).forEach(function (x) { ex[x] = 1; });
+    for (var i = 0; i < all.length; i++) {
+      var id = all[i];
+      if (ex[id] || id === ctx.playing) continue;
+      if (!playableId(id)) continue;
+      if (!M) { out.push({ id: id, s: (p.tracks[id] || { w: 0 }).w || 0 }); continue; }
+      out.push({ id: id, s: prob(featVec(id, p, ctx), M) });
     }
-    if (ctx.mode === 'explore') {
-      if (ctx.recentArtists[a]) s -= 1.0;
-      s += 0.35 * (1 - Math.min(1, (tr.n || 0) / 15));
-    }
-    if (ctx.mode === 'flow' && ctx.recentArtists[a]) s -= 0.35;
-    if (opts.notArtist && a === opts.notArtist) s -= 2.5;
-    if (ctx.lastIds[id]) s -= 3.0;
-    if (tr.skippedAt && Date.now() - tr.skippedAt < 3600000) return -1e9;   // skipped in the last hour: out of suggestions
-    if (tr.skippedAt && Date.now() - tr.skippedAt < 3 * 3600000) s -= 0.6;   // just past the hour: ease back in
-    if (ctx.skippedVibes.length && v) {
-      for (var i = 0; i < ctx.skippedVibes.length; i++) {
-        if (vdist(ctx.skippedVibes[i], v) < 0.1) { s -= 0.85; break; }
-      }
-    }
-    if (tr.last && Date.now() - tr.last < 12 * 3600000) s -= 0.5;
-    var hv = p.hourVibe[ctx.hour];
-    if (hv && v) s += (1 - vdist(v, hv)) * 0.5;
-    s += (tr.w || 0) * 0.05;
-    return s;
+    out.sort(function (a, b) { return b.s - a.s; });
+    return out;
   }
 
   function pickNext(exclude, count, opts) {
     opts = opts || {};
-    return loadFeatures().then(function () { return compute(); }).then(function (p) {
-      var all = Object.keys((window.DB && DB.D.tracks) || {});
-      if (!all.length) return [];
+    return loadFeatures().then(function () { return loadModel(); }).then(function () { return compute(); }).then(function (p) {
       var ctx = context(p);
-      var used = {}, out = [], perArtist = {};
-      (exclude || []).forEach(function (x) { used[x] = 1; });
-      var pool = all.filter(function (id) { return playableId(id) && !used[id]; });
-      var cap = opts.wantArtist ? 3 : 2;
-      for (var k = 0; k < (count || 1); k++) {
-        var best = null, bestS = -1e9;
-        for (var i = 0; i < pool.length; i++) {
-          var id = pool[i];
-          if (used[id]) continue;
-          var a = artistOf(id);
+      var ranked = rank(p, ctx, exclude);
+      if (!ranked.length) return [];
+      var ex = {}, perArtist = {}, out = [];
+      (exclude || []).forEach(function (x) { ex[x] = 1; });
+      function take(startAt) {
+        for (var i = startAt; i < ranked.length; i++) {
+          var c = ranked[i];
+          if (ex[c.id]) continue;
+          var a = artistOf(c.id);
           if (opts.artist && a !== opts.artist) continue;
-          if ((perArtist[a] || 0) >= cap) continue;
-          var s = score(id, p, ctx, opts) + Math.random() * 0.3;
-          if (s > bestS) { bestS = s; best = id; }
+          if (opts.notArtist && a === opts.notArtist) continue;
+          if ((perArtist[a] || 0) >= 3) continue;
+          ex[c.id] = 1; out.push(c.id); perArtist[a] = (perArtist[a] || 0) + 1;
+          return true;
         }
-        if (!best) break;
-        used[best] = 1; out.push(best);
-        var ba = artistOf(best); perArtist[ba] = (perArtist[ba] || 0) + 1;
+        return false;
+      }
+      for (var k = 0; k < (count || 1); k++) {
+        // a small slice of exploration keeps the model from closing in on itself
+        var startAt = (Math.random() < 0.07 && ranked.length > 30) ? (5 + Math.floor(Math.random() * 35)) : 0;
+        if (!take(startAt)) take(0);
       }
       return out;
     }).catch(function () { return []; });
@@ -477,7 +521,7 @@
   window.Taste = {
     log: log, importAll: importAll, begin: begin, tick: tick, end: end,
     stat: stat, confidence: confidence, compute: compute,
-    pickNext: pickNext, forYou: forYou, sections: sections, context: context, loadFeatures: loadFeatures,
+    pickNext: pickNext, forYou: forYou, sections: sections, context: context, loadFeatures: loadFeatures, loadModel: loadModel, model: function () { return MODEL; },
     features: function () { return FEAT; }, recent: recent, clear: clear, seedPlaylist: seedPlaylist,
     supported: !!window.indexedDB
   };
