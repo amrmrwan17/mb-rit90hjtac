@@ -62,7 +62,7 @@
     "جرّب إحساس": "Try a mood",
     "دقيقة": "minute",
     "رقمك": "Your numbers",
-    "ساعة": "hour",
+    "ساعة": "hrs",
     "ساعة سماع": "hours listened",
     "عشوائي": "Shuffle",
     "فنان": "Artist",
