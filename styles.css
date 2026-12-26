@@ -399,3 +399,227 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 
 .na-pill{display:inline-block;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--mu);font-size:11px;line-height:1.5;letter-spacing:.2px;white-space:nowrap}
 .trow.noaudio .tcv{opacity:.55;filter:grayscale(.4)}
+
+/* ============ full themes: colours, type, card shapes, background, motion ============
+   Every theme is CSS-only (no images, no webfonts) so a weak connection still gets it fast. */
+
+/* ---- 1. After Hours (default): cinematic red/black, fog, neon ---- */
+[data-theme="after-hours"]{
+  --bg:#070406;--tx:#f6eef0;--mu:#a08a90;--dim:#6f5c62;--g:#e11d2e;--a:#ff5468;
+  --ln:rgba(225,29,46,.22);--surface:rgba(255,255,255,.05);--surface-2:rgba(255,255,255,.03);
+  --panel:#120a0d;--scrim:rgba(7,4,6,.78);--scrim2:rgba(7,4,6,.55);--dockbg:rgba(14,7,10,.96);
+  --sans:'Helvetica Neue',Helvetica,Arial,system-ui,sans-serif;
+}
+[data-theme="after-hours"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:
+    radial-gradient(60% 40% at 50% -10%, rgba(225,29,46,.28), transparent 70%),
+    radial-gradient(40% 30% at 85% 15%, rgba(255,84,104,.14), transparent 70%),
+    radial-gradient(50% 35% at 10% 90%, rgba(120,10,25,.35), transparent 70%);
+}
+[data-theme="after-hours"] .greet,
+[data-theme="after-hours"] .sec-head h3{
+  text-transform:uppercase;letter-spacing:.14em;font-weight:800;
+  text-shadow:0 0 22px rgba(225,29,46,.45);
+}
+[data-theme="after-hours"] .tile,[data-theme="after-hours"] .plcard,
+[data-theme="after-hours"] .card{border-radius:3px;box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 0 1px var(--ln) inset}
+[data-theme="after-hours"] .cv,[data-theme="after-hours"] .tile-cv{border-radius:2px;box-shadow:0 0 0 1px rgba(225,29,46,.25)}
+[data-theme="after-hours"] .trow.on{background:linear-gradient(90deg,rgba(225,29,46,.18),transparent 70%)}
+[data-theme="after-hours"] .bar,[data-theme="after-hours"] .dock{border-top:1px solid rgba(225,29,46,.25)}
+
+/* ---- 3. Zine / collage: paper + ink, big covers, archive feel ---- */
+[data-theme="zine"]{
+  --bg:#f4f1e6;--tx:#14120e;--mu:#5c574c;--dim:#8a8477;--g:#d0342c;--a:#1f5fbf;
+  --ln:rgba(20,18,14,.22);--surface:rgba(20,18,14,.05);--surface-2:rgba(20,18,14,.03);
+  --panel:#fffdf5;--scrim:rgba(244,241,230,.82);--scrim2:rgba(244,241,230,.6);--dockbg:rgba(255,253,245,.97);
+  --sans:'Iowan Old Style',Georgia,'Times New Roman',serif;
+}
+[data-theme="zine"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.5;
+  background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.045) 0 1px,transparent 1px 3px),
+                   repeating-linear-gradient(90deg,rgba(0,0,0,.03) 0 1px,transparent 1px 4px);
+}
+[data-theme="zine"] .greet{font-family:Georgia,serif;font-weight:700;letter-spacing:-.02em;border-bottom:3px double var(--tx);display:inline-block;padding-bottom:2px}
+[data-theme="zine"] .sec-head h3{font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:.18em;font-size:11px;color:var(--g)}
+[data-theme="zine"] .tile,[data-theme="zine"] .plcard,[data-theme="zine"] .card{
+  border-radius:0;border:1.5px solid var(--tx);background:#fffdf5;
+  box-shadow:4px 4px 0 rgba(20,18,14,.85);transform:rotate(-.35deg);
+}
+[data-theme="zine"] .tile:nth-child(even),[data-theme="zine"] .plcard:nth-child(even){transform:rotate(.4deg)}
+[data-theme="zine"] .cv,[data-theme="zine"] .tile-cv{border-radius:0;width:54px;height:54px;border:1.5px solid var(--tx);filter:contrast(1.12) saturate(.85)}
+[data-theme="zine"] .chip{border-radius:0;border:1.5px solid var(--tx);background:#fffdf5;font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+[data-theme="zine"] .chip[aria-pressed="true"],[data-theme="zine"] .chip.on{background:var(--g);color:#fffdf5;border-color:var(--g)}
+[data-theme="zine"] .bar,[data-theme="zine"] .dock{border-top:2px solid var(--tx);background:var(--dockbg)}
+
+/* ---- 4. Tape archive: cardboard, stickers, printed grain ---- */
+[data-theme="tape"]{
+  --bg:#1c1611;--tx:#f3e7d2;--mu:#b7a58b;--dim:#8a7a63;--g:#e0a458;--a:#8fb08a;
+  --ln:rgba(224,164,88,.22);--surface:rgba(243,231,210,.07);--surface-2:rgba(243,231,210,.04);
+  --panel:#241c15;--scrim:rgba(28,22,17,.8);--scrim2:rgba(28,22,17,.55);--dockbg:rgba(34,26,19,.96);
+  --sans:'Helvetica Neue',Arial,system-ui,sans-serif;--mono:'Courier New',ui-monospace,monospace;
+}
+[data-theme="tape"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.35;
+  background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.10) 0 2px,transparent 2px 5px),
+                   radial-gradient(80% 60% at 50% 0%,rgba(224,164,88,.12),transparent 70%);
+}
+[data-theme="tape"] .greet{font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:.22em;font-size:20px}
+[data-theme="tape"] .sec-head h3{font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:.2em;font-size:11px;color:var(--g)}
+[data-theme="tape"] .tile,[data-theme="tape"] .plcard,[data-theme="tape"] .card{
+  border-radius:12px;background:linear-gradient(180deg,rgba(243,231,210,.10),rgba(243,231,210,.03));
+  border:1px solid rgba(224,164,88,.35);box-shadow:0 3px 0 rgba(0,0,0,.5)
+}
+[data-theme="tape"] .tile-cv,[data-theme="tape"] .cv{border-radius:4px;border:1px solid rgba(224,164,88,.4)}
+[data-theme="tape"] .chip{border-radius:999px;background:rgba(224,164,88,.14);border:1px solid rgba(224,164,88,.45);font-family:'Courier New',monospace}
+[data-theme="tape"] .trow.on{background:linear-gradient(90deg,rgba(224,164,88,.16),transparent 70%)}
+[data-theme="tape"] .bar,[data-theme="tape"] .dock{border-top:1px dashed rgba(224,164,88,.35)}
+
+/* ---- 5. Neon cyber: purple/blue, grid, city lights ---- */
+[data-theme="neon"]{
+  --bg:#050118;--tx:#eae6ff;--mu:#9d94d6;--dim:#6a5f9e;--g:#7c3aed;--a:#22d3ee;
+  --ln:rgba(124,58,237,.35);--surface:rgba(124,58,237,.12);--surface-2:rgba(34,211,238,.06);
+  --panel:#0a0325;--scrim:rgba(5,1,24,.8);--scrim2:rgba(5,1,24,.55);--dockbg:rgba(10,3,37,.96);
+  --sans:'Segoe UI',system-ui,-apple-system,sans-serif;
+}
+[data-theme="neon"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background-image:linear-gradient(rgba(124,58,237,.14) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(34,211,238,.10) 1px,transparent 1px),
+                   radial-gradient(70% 50% at 50% 110%,rgba(124,58,237,.35),transparent 70%);
+  background-size:38px 38px,38px 38px,100% 100%;
+}
+[data-theme="neon"] .greet{text-transform:uppercase;letter-spacing:.06em;color:#fff;text-shadow:0 0 18px rgba(124,58,237,.85),0 0 34px rgba(34,211,238,.45)}
+[data-theme="neon"] .sec-head h3{text-transform:uppercase;letter-spacing:.2em;font-size:11px;color:var(--a);text-shadow:0 0 12px rgba(34,211,238,.6)}
+[data-theme="neon"] .tile,[data-theme="neon"] .plcard,[data-theme="neon"] .card{
+  border-radius:10px;background:linear-gradient(160deg,rgba(124,58,237,.18),rgba(34,211,238,.06));
+  border:1px solid rgba(124,58,237,.5);box-shadow:0 0 18px rgba(124,58,237,.35),0 0 0 1px rgba(34,211,238,.15) inset
+}
+[data-theme="neon"] .cv,[data-theme="neon"] .tile-cv{border-radius:8px;box-shadow:0 0 14px rgba(34,211,238,.35)}
+[data-theme="neon"] .chip{border-radius:8px;background:rgba(124,58,237,.18);border:1px solid rgba(124,58,237,.5);color:#e9e4ff}
+[data-theme="neon"] .trow.on{background:linear-gradient(90deg,rgba(124,58,237,.28),transparent 75%);box-shadow:inset 0 0 0 1px rgba(34,211,238,.25)}
+[data-theme="neon"] .bar,[data-theme="neon"] .dock{border-top:1px solid rgba(124,58,237,.5);box-shadow:0 -8px 30px rgba(124,58,237,.25)}
+
+/* ---- 6. Gold calligraphy: gold on black, oversized type ---- */
+[data-theme="gold"]{
+  --bg:#080603;--tx:#f5ead1;--mu:#bfa878;--dim:#8d7a52;--g:#d4af37;--a:#f0d68a;
+  --ln:rgba(212,175,55,.28);--surface:rgba(212,175,55,.08);--surface-2:rgba(212,175,55,.04);
+  --panel:#0f0b05;--scrim:rgba(8,6,3,.82);--scrim2:rgba(8,6,3,.6);--dockbg:rgba(14,10,4,.97);
+  --sans:'Palatino Linotype','Book Antiqua',Georgia,'Noto Naskh Arabic',serif;
+}
+[data-theme="gold"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(70% 45% at 50% -5%,rgba(212,175,55,.16),transparent 72%),
+             radial-gradient(50% 40% at 90% 95%,rgba(212,175,55,.08),transparent 70%);
+}
+[data-theme="gold"] .greet{
+  font-size:34px;line-height:1.15;letter-spacing:.01em;
+  background:linear-gradient(180deg,#f6e4a8,#d4af37 55%,#8a6a17);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+[data-theme="gold"] .sec-head h3{letter-spacing:.1em;color:var(--g);border-bottom:1px solid rgba(212,175,55,.35);padding-bottom:3px}
+[data-theme="gold"] .tile,[data-theme="gold"] .plcard,[data-theme="gold"] .card{
+  border-radius:2px;border:1px solid rgba(212,175,55,.4);background:linear-gradient(180deg,rgba(212,175,55,.09),rgba(212,175,55,.02))
+}
+[data-theme="gold"] .cv,[data-theme="gold"] .tile-cv{border-radius:1px;box-shadow:0 0 0 1px rgba(212,175,55,.45)}
+[data-theme="gold"] .chip{border-radius:2px;border:1px solid rgba(212,175,55,.45);background:rgba(212,175,55,.10);color:#f0d68a;letter-spacing:.04em}
+[data-theme="gold"] .trow.on{background:linear-gradient(90deg,rgba(212,175,55,.18),transparent 70%)}
+[data-theme="gold"] .bar,[data-theme="gold"] .dock{border-top:1px solid rgba(212,175,55,.4)}
+
+/* ---- 7. Pixel retro: 8-bit, limited palette, hard shadows ---- */
+[data-theme="pixel"]{
+  --bg:#0b0b1e;--tx:#e8f0ff;--mu:#8a97c9;--dim:#5c6795;--g:#29adff;--a:#ff004d;
+  --ln:rgba(41,173,255,.35);--surface:rgba(41,173,255,.12);--surface-2:rgba(255,236,39,.08);
+  --panel:#12122a;--scrim:rgba(11,11,30,.85);--scrim2:rgba(11,11,30,.6);--dockbg:rgba(16,16,40,.98);
+  --sans:'Courier New',ui-monospace,monospace;--mono:'Courier New',ui-monospace,monospace;
+}
+[data-theme="pixel"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.55;
+  background-image:linear-gradient(rgba(41,173,255,.08) 2px,transparent 2px),
+                   linear-gradient(90deg,rgba(255,0,77,.06) 2px,transparent 2px);
+  background-size:8px 8px,8px 8px;
+}
+[data-theme="pixel"] .greet{font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:.1em;color:#ffec27;text-shadow:3px 3px 0 #ff004d}
+[data-theme="pixel"] .sec-head h3{font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:.16em;font-size:11px;color:#29adff}
+[data-theme="pixel"] .tile,[data-theme="pixel"] .plcard,[data-theme="pixel"] .card{
+  border-radius:0;background:#12122a;border:3px solid #29adff;box-shadow:5px 5px 0 #ff004d
+}
+[data-theme="pixel"] .cv,[data-theme="pixel"] .tile-cv{border-radius:0;border:2px solid #29adff;image-rendering:pixelated}
+[data-theme="pixel"] .cv img,[data-theme="pixel"] .tile-cv img{image-rendering:pixelated}
+[data-theme="pixel"] .chip{border-radius:0;border:2px solid #29adff;background:#12122a;color:#e8f0ff;font-family:'Courier New',monospace;text-transform:uppercase}
+[data-theme="pixel"] .chip.on,[data-theme="pixel"] .chip[aria-pressed="true"]{background:#ff004d;border-color:#ffec27;color:#fff}
+[data-theme="pixel"] .trow.on{background:rgba(41,173,255,.16)}
+[data-theme="pixel"] .bar,[data-theme="pixel"] .dock{border-top:3px solid #29abff;border-top-color:#29adff}
+
+/* ---- 8. Manga: ink on paper, screentone, heavy borders ---- */
+[data-theme="manga"]{
+  --bg:#f7f6f2;--tx:#0c0c0c;--mu:#4a4a4a;--dim:#7d7d7d;--g:#111;--a:#d8102a;
+  --ln:rgba(0,0,0,.85);--surface:rgba(0,0,0,.05);--surface-2:rgba(0,0,0,.03);
+  --panel:#fff;--scrim:rgba(247,246,242,.86);--scrim2:rgba(247,246,242,.65);--dockbg:rgba(255,255,255,.98);
+  --sans:'Arial Narrow',Impact,'Helvetica Neue',Arial,sans-serif;
+}
+[data-theme="manga"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.18;
+  background-image:radial-gradient(#000 1px,transparent 1px);background-size:5px 5px;
+}
+[data-theme="manga"] .greet{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.02em;font-size:30px;color:#0c0c0c}
+[data-theme="manga"] .sec-head h3{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.1em;font-size:13px;color:#0c0c0c;border-bottom:3px solid #0c0c0c;padding-bottom:2px}
+[data-theme="manga"] .tile,[data-theme="manga"] .plcard,[data-theme="manga"] .card{
+  border-radius:0;background:#fff;border:3px solid #0c0c0c;box-shadow:6px 6px 0 #0c0c0c
+}
+[data-theme="manga"] .cv,[data-theme="manga"] .tile-cv{border-radius:0;border:2px solid #0c0c0c;filter:grayscale(.15) contrast(1.2)}
+[data-theme="manga"] .chip{border-radius:0;border:2.5px solid #0c0c0c;background:#fff;color:#0c0c0c;font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.06em}
+[data-theme="manga"] .chip.on,[data-theme="manga"] .chip[aria-pressed="true"]{background:#0c0c0c;color:#fff}
+[data-theme="manga"] .trow.on{background:rgba(216,16,42,.10)}
+[data-theme="manga"] .bar,[data-theme="manga"] .dock{border-top:3px solid #0c0c0c;background:var(--dockbg)}
+
+/* ---- 9. Liquid glass: frosted translucent cards on a soft gradient ---- */
+[data-theme="glass"]{
+  --bg:#101326;--tx:#f4f7ff;--mu:#b7c0dd;--dim:#8792b5;--g:#8ab4ff;--a:#c6a3ff;
+  --ln:rgba(255,255,255,.28);--surface:rgba(255,255,255,.12);--surface-2:rgba(255,255,255,.08);
+  --panel:rgba(255,255,255,.10);--scrim:rgba(16,19,38,.62);--scrim2:rgba(16,19,38,.42);--dockbg:rgba(20,24,46,.72);
+  --sans:'SF Pro Text',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+[data-theme="glass"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:
+    radial-gradient(50% 40% at 15% 5%,rgba(138,180,255,.55),transparent 70%),
+    radial-gradient(45% 35% at 85% 20%,rgba(198,163,255,.45),transparent 70%),
+    radial-gradient(60% 45% at 50% 100%,rgba(120,220,220,.35),transparent 72%);
+}
+[data-theme="glass"] .greet{font-weight:700;letter-spacing:-.02em}
+[data-theme="glass"] .sec-head h3{font-weight:600;letter-spacing:.02em;color:#fff}
+[data-theme="glass"] .tile,[data-theme="glass"] .plcard,[data-theme="glass"] .card{
+  border-radius:20px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.35);
+  backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);
+  box-shadow:0 10px 30px rgba(8,12,30,.35),inset 0 1px 0 rgba(255,255,255,.45)
+}
+[data-theme="glass"] .cv,[data-theme="glass"] .tile-cv{border-radius:14px;box-shadow:0 6px 18px rgba(8,12,30,.35)}
+[data-theme="glass"] .chip{border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff}
+[data-theme="glass"] .bar,[data-theme="glass"] .dock{
+  border-top:1px solid rgba(255,255,255,.25);background:var(--dockbg);
+  backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)
+}
+
+/* ---- 10. Japanese night: indigo ink, lantern amber, thin lines ---- */
+[data-theme="jp-night"]{
+  --bg:#0a0f1f;--tx:#eef2f8;--mu:#9aa8c4;--dim:#6c7a97;--g:#e8b04b;--a:#8fa9d8;
+  --ln:rgba(232,176,75,.22);--surface:rgba(143,169,216,.10);--surface-2:rgba(143,169,216,.05);
+  --panel:#0e1526;--scrim:rgba(10,15,31,.8);--scrim2:rgba(10,15,31,.55);--dockbg:rgba(13,19,36,.96);
+  --sans:'Hiragino Mincho ProN','Yu Mincho',Georgia,'Noto Naskh Arabic',serif;
+}
+[data-theme="jp-night"] body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(38% 26% at 78% 12%,rgba(238,242,248,.16),transparent 70%),
+             radial-gradient(60% 40% at 20% 100%,rgba(232,176,75,.16),transparent 72%)
+}
+[data-theme="jp-night"] .greet{letter-spacing:.06em;font-weight:600}
+[data-theme="jp-night"] .sec-head h3{letter-spacing:.24em;font-size:11px;color:var(--g);text-transform:uppercase}
+[data-theme="jp-night"] .tile,[data-theme="jp-night"] .plcard,[data-theme="jp-night"] .card{
+  border-radius:4px;background:linear-gradient(180deg,rgba(143,169,216,.10),rgba(143,169,216,.03));
+  border:1px solid rgba(232,176,75,.28);box-shadow:0 8px 24px rgba(4,8,18,.5)
+}
+[data-theme="jp-night"] .cv,[data-theme="jp-night"] .tile-cv{border-radius:2px;box-shadow:0 0 0 1px rgba(232,176,75,.35)}
+[data-theme="jp-night"] .chip{border-radius:3px;border:1px solid rgba(232,176,75,.4);background:rgba(232,176,75,.10);color:#f0dfb8;letter-spacing:.06em}
+[data-theme="jp-night"] .trow.on{background:linear-gradient(90deg,rgba(232,176,75,.16),transparent 72%)}
+[data-theme="jp-night"] .bar,[data-theme="jp-night"] .dock{border-top:1px solid rgba(232,176,75,.28)}

@@ -68,9 +68,9 @@
   }
 
   /* ---------------- theme + extras ---------------- */
-  var THEMES = ['night', 'terminal', 'paper', 'amber', 'mono'];
+  var THEMES = ['after-hours', 'zine', 'tape', 'neon', 'gold', 'pixel', 'manga', 'glass', 'jp-night', 'night', 'terminal', 'paper', 'amber', 'mono'];
   function applyTheme(name, save) {
-    if (THEMES.indexOf(name) < 0) name = 'night';
+    if (THEMES.indexOf(name) < 0) name = 'after-hours';
     S.theme = name;
     document.documentElement.dataset.theme = name;
     var root = document.documentElement;
@@ -2518,7 +2518,7 @@ w.innerHTML = html;
     DB.load();
     saveRecents(pruneRecents(loadRecents()));
     var savedTheme = 'night', savedExtras = '0';
-    try { savedTheme = localStorage.getItem('mb_theme') || 'night'; savedExtras = localStorage.getItem('mb_extras') || '0'; } catch (e) {}
+    try { savedTheme = localStorage.getItem('mb_theme') || 'after-hours'; savedExtras = localStorage.getItem('mb_extras') || '0'; } catch (e) {}
     applyTheme(savedTheme, false);
     setExtras(savedExtras === '1', false);
     initMediaSession();
