@@ -70,6 +70,29 @@ def log_wide(entry):
     except Exception:
         pass
 
+PRIO_ALIAS = {'cairokee': ['cairokee', 'كايروكي', 'كايروكى'],
+              'amir eid': ['amir eid', 'amir eed', 'امير عيد', 'أمير عيد']}
+def _aliases(artist):
+    na = norm(artist)
+    for k, v in PRIO_ALIAS.items():
+        if k in na:
+            return [norm(x) for x in v]
+    return [na] if na else []
+def _official(artist, ch):
+    nch = norm(ch).replace(' ', '')
+    for a in _aliases(artist):
+        if a and (a.replace(' ', '') in nch):
+            return True
+    return False
+def _named(artist, title, ch):
+    nt = norm(title).replace(' ', '')
+    nch = norm(ch).replace(' ', '')
+    for a in _aliases(artist):
+        a2 = a.replace(' ', '')
+        if a2 and (a2 in nt or a2 in nch):
+            return True
+    return False
+
 def slug_of(tid):
     """worker slug: no ':' or other unsafe chars. dz:/t:/sp: ids all map to a safe token."""
     s = tid.split(":", 1)[-1] if ":" in tid else tid
@@ -226,11 +249,10 @@ for t in todo[:BATCH]:
             d = abs(vd_ - want)
             if d <= 5.0:
                 return True
-            # Cairokee / Amir Eid (Marwan, 2026-12-26 10:48 PM): official channel + matching
-            # title + a real full-song length beats a wrong Deezer reference
-            official = (strict_artist(ch_) == nac) or (bool(nac) and nac in nch.replace(' ', ''))
-            title_hit = title_ok or (bool(tt) and tt in nvt) or (bool(nvt) and nvt in tt)
-            if official and title_hit and vd_ >= 100.0:
+            # Marwan (2026-12-26 10:54 PM): official channel + the artist named in the title or
+            # the channel + a real full-song length. Exact title match is NOT required when the
+            # name is Arabic on YouTube and Latin in the library (a translation, not a wrong track).
+            if vd_ >= 100.0 and _official(artist, ch_) and _named(artist, vt_, ch_) and (d <= 90.0 or (want and want < 100.0)):
                 return True
             return d <= 90.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
         if wide:
@@ -288,10 +310,8 @@ for t in todo[:BATCH]:
     if not os.path.exists("/content/o.mp3"):
         done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
     dur = probe("/content/o.mp3")
-    _blob = (norm(vt) + " " + norm(_ch)).replace(" ", "")
-    _prio_ok = bool(prio and dur and dur >= 100.0
-                    and ((nac in _blob and (norm(vt) == tt or (tt and tt in norm(vt))))
-                         or (strict_title(vt) == tt and strict_artist(_ch) == nac)))
+    _prio_ok = bool(prio and dur and dur >= 100.0 and _official(artist, _ch) and _named(artist, vt, _ch)
+                    and (not want or abs(dur - want) <= 90.0 or want < 100.0))
     if _prio_ok:
         print("PRIO90", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
