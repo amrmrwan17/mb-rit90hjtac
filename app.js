@@ -1061,11 +1061,12 @@
   }
   function plCard(p) {
     var n = (p.trackIds || []).length;
-    return '<button class="plcard" data-pl="' + esc(p.id) + '">' +
+    return '<span class="plcell"><button class="plcard" data-pl="' + esc(p.id) + '">' +
       '<span class="plcard-art" style="' + (p.cover ? '' : artStyle(p.name)) + '">' +
       (p.cover ? '<img src="' + esc(p.cover) + '" alt="">' : esc(initials(p.name))) + '</span>' +
       '<span class="plcard-t">' + esc(p.name) + '</span>' +
-      TH('<span class="plcard-s">بلاي ليست · ') + n + T(' أغنية</span></button>');
+      TH('<span class="plcard-s">بلاي ليست · ') + n + T(' أغنية</span></button>') +
+      '<button class="plmenu" data-plmenu="' + esc(p.id) + '"' + T(' aria-label="خيارات القايمة">⋯</button></span>');
   }
   function newCard() {
     return '<button class="plcard" data-newpl="1"><span class="plcard-art new">＋</span>' +
@@ -1591,7 +1592,7 @@
     var st = DB.stats();
     var flagsN = flaggedTracks().length;
     var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')]];
-    var html = TH('<h1 class="greet">مكتبتي</h1><div class="seg">') + tabs.map(function (t) {
+    var html = TH('<h1 class="greet">Library</h1><div class="seg">') + tabs.map(function (t) {
       return '<button class="seg-b' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
 
@@ -2351,8 +2352,8 @@ w.innerHTML = html;
     openMenu(t ? t.title : T('خيارات'), items);
   }
 
-  function playlistMenu() {
-    var p = DB.D.playlists[S.playlistId];
+  function playlistMenu(plId) {
+    var p = DB.D.playlists[plId || S.playlistId];
     if (!p) return;
     openMenu(p.name, [
       { label: T('✎ غيّر الاسم'), run: function () { openEdit(T('اسم البلاي ليست'), p.name, 'rename', p.id); } },
@@ -2630,6 +2631,7 @@ w.innerHTML = html;
       if (el.dataset.album) { S.albumId = el.dataset.album; go('album'); return; }
       if (el.dataset.artistPlay) { playList(artistTracks(S.artistId), 0); return; }
       if (el.dataset.artistShuffle) { var at = artistTracks(S.artistId); S.shuffle = true; playList(at, Math.floor(Math.random() * Math.max(1, at.length))); return; }
+      if (el.dataset.plmenu) { playlistMenu(el.dataset.plmenu); return; }
       if (el.dataset.rmq) { removeFromQueue(el.dataset.rmq); return; }
       if (el.dataset.clearq) { clearQueue(); return; }
       if (el.dataset.albumPlay) { playList(albumTracks(S.albumId), 0); return; }
