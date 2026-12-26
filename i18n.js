@@ -3,12 +3,12 @@
   'use strict';
   function TH(html) {
     return String(html).replace(/aria-label="([^"]*)"/g, function (m, v) {
-      return 'aria-label="' + T(v) + '"';
+      return 'aria-label="' + t(v) + '"';
     }).split(/(<[^>]*>)/).map(function (p) {
       if (!p || p.charAt(0) === '<') return p;
       var m = p.match(/^(\s*)([\s\S]*?)(\s*)$/);
       if (!m || !m[2]) return p;
-      return m[1] + T(m[2]) + m[3];
+      return m[1] + t(m[2]) + m[3];
     }).join('');
   }
   try { window.TH = TH; } catch (e) {}
