@@ -417,12 +417,28 @@
     save(true);
     return D.playlists[id];
   }
+  /* renames are kept on this device and re-applied over the server names on every load */
+  var PL_NAMES_KEY = 'mb_plnames';
+  function plNameOverrides() {
+    try { return JSON.parse(localStorage.getItem(PL_NAMES_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function applyPlNames() {
+    var ov = plNameOverrides(), any = false;
+    Object.keys(ov).forEach(function (id) {
+      var p = D.playlists[id];
+      if (p && ov[id]) { p.name = ov[id]; any = true; }
+    });
+    return any;
+  }
   function renamePlaylist(id, name) {
     var p = D.playlists[id];
     if (!p) return null;
     var n = String(name || '').trim();
     if (!n) return p;
     p.name = n;
+    var ov = plNameOverrides();
+    ov[id] = n;
+    try { localStorage.setItem(PL_NAMES_KEY, JSON.stringify(ov)); } catch (e) {}
     save(true);
     return p;
   }
@@ -478,6 +494,7 @@
     playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,
+    applyPlNames: applyPlNames, plNameOverrides: plNameOverrides,
     addToPlaylist: addToPlaylist, removeFromPlaylist: removeFromPlaylist, moveInPlaylist: moveInPlaylist
   };
   Object.defineProperty(window.DB, 'D', { get: function () { return D; } });

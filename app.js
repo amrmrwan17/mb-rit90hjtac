@@ -3164,6 +3164,7 @@ w.innerHTML = html;
       .then(function (d) {
         if (!d || !d.tracks || !d.tracks.length) return;
         var added = DB.mergeImport({ tracks: d.tracks, playlists: d.playlists || [] });
+        DB.applyPlNames();                       // this device's renames win over the server names
         window.LIBSTATS = d.stats || null;
         window.LIBREC = d.rec || null;
         window.LIBPV = {};
