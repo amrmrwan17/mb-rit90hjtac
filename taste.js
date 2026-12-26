@@ -482,7 +482,8 @@
           var a = artistOf(c.id);
           if (opts.artist && a !== opts.artist) continue;
           if (opts.notArtist && a === opts.notArtist) continue;
-          if ((perArtist[a] || 0) >= 3) continue;
+          var cap = ARTIST_BOOST[a] ? 2 : 3;   // a boosted artist shows up, but never takes the row over
+          if ((perArtist[a] || 0) >= cap) continue;
           ex[c.id] = 1; out.push(c.id); perArtist[a] = (perArtist[a] || 0) + 1;
           return true;
         }
