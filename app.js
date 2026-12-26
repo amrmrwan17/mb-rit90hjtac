@@ -2186,6 +2186,10 @@ w.innerHTML = html;
     }).join('') : TH('<p class="hint">مفيش حاجة بعد كده.</p>');
     var qh = $('#qClear');
     if (qh) qh.hidden = !S.queue.length;
+    if (!$('#qClear') || !$('#qClear')._wired) {
+      var qc2 = $('#qClear');
+      if (qc2) { qc2._wired = 1; qc2.addEventListener('click', function (e) { e.stopPropagation(); clearQueue(); }); }
+    }
   }
   function setActiveTab(name) {
     $$('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
@@ -2635,6 +2639,8 @@ w.innerHTML = html;
       var d = audio.duration || 0; if (d) { try { audio.currentTime = d * this.value / 1000; } catch (e) {} }
     });
     $('#queue').addEventListener('click', function (e) {
+      var rm = e.target.closest('[data-rmq]');
+      if (rm) { removeFromQueue(rm.dataset.rmq); return; }
       var b = e.target.closest('[data-qi]'); if (!b) return;
       var qi = parseInt(b.dataset.qi, 10);
       if (sameCurrent(S.queue[qi])) { renderPlayer(); return; }
