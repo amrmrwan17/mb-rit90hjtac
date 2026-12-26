@@ -92,7 +92,7 @@
 
   /* ---------------- audio ---------------- */
   var audio = new Audio();
-  audio.preload = 'none';
+  audio.preload = 'metadata';
   window.__audio = audio;
   var seeking = false, pendingSeek = null;
 
@@ -369,6 +369,61 @@
     toast(T('مفيش تراك متاح بعده'));
   }
 
+  /* ---- load speed on a weak connection ---- */
+  var pre = null, warmed = {};
+  function preloadNext() {
+    var nx = S.queue[S.qi + 1];
+    if (!nx) return;
+    var u = trackUrl(nx);
+    if (!u || localUrl(u)) return;
+    try {
+      if (!pre) { pre = new Audio(); pre.preload = 'auto'; pre.muted = true; }
+      if (pre.getAttribute('data-u') === u) return;
+      pre.setAttribute('data-u', u);
+      pre.src = u;
+      pre.load();
+    } catch (e) {}
+  }
+  function warmTrack(t) {
+    if (!t || !t.file || localUrl(t.file) || warmed[t.id]) return;
+    if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    if ((t.duration || 0) > 600) return;          // skip very long files: not worth the data
+    warmed[t.id] = 1;
+    fetch(trackUrl(t)).then(function (r) {
+      if (!r || !r.ok) { delete warmed[t.id]; return; }
+      return r.blob();                            // the service worker keeps the whole file
+    }).catch(function () { delete warmed[t.id]; });
+  }
+
+  /* ---- previous follows what actually played, not the queue index ---- */
+  var HIST_KEY = 'mb_hist';
+  function histLoad() {
+    try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; }
+  }
+  function histPush(id) {
+    if (!id) return;
+    var h = histLoad().filter(function (x) { return x !== id; });
+    h.push(id);
+    if (h.length > 60) h = h.slice(-60);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) {}
+  }
+  function prevTrack() {
+    if (window.Taste) Taste.end('backbtn', audio.currentTime || 0);
+    var h = histLoad(), cur = S.current && S.current.id;
+    for (var i = h.length - 1; i >= 0; i--) {
+      var id = h[i];
+      if (id === cur) continue;
+      var t = DB.D.tracks[id];
+      if (!t || !playable(t)) continue;           // unavailable: stays in history, we step past it
+      for (var k = 0; k < S.queue.length; k++) {
+        if (S.queue[k] && S.queue[k].id === id) { S.qi = k; break; }
+      }
+      loadTrack(t, true);
+      return;
+    }
+    step(-1);                                      // no history yet: behave like the old back button
+  }
+
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
@@ -391,6 +446,7 @@
       if (S.current !== t) return;
       try { audio.crossOrigin = (corsClass(t) && !localUrl(u)) ? 'anonymous' : null; } catch (e) {}
       audio.src = u;
+      preloadNext();
       if (autoplay) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
     });
   }
@@ -1854,7 +1910,7 @@ w.innerHTML = html;
         '<button class="pip-btn pip-play" id="pipPlay" aria-label="تشغيل">' + PIP_ICONS.play + '</button>' +
         '<button class="pip-btn" id="pipNext" aria-label="التالي">' + PIP_ICONS.next + '</button>' +
         '</div></div>';
-      d.getElementById('pipPrev').addEventListener('click', function () { step(-1); });
+      d.getElementById('pipPrev').addEventListener('click', function () { prevTrack(); });
       d.getElementById('pipNext').addEventListener('click', function () { step(1); });
       d.getElementById('pipPlay').addEventListener('click', function () { togglePlay(); });
       w.addEventListener('pagehide', function () { clearInterval(pipTimer); pipTimer = null; pipWin = null; });
@@ -2279,7 +2335,7 @@ w.innerHTML = html;
     $('#bar').addEventListener('click', function (e) {
       if (e.target.closest('#barPlay')) { togglePlay(); return; }
       if (e.target.closest('#barNext')) { step(1); return; }
-      if (e.target.closest('#barPrev')) { step(-1); return; }
+      if (e.target.closest('#barPrev')) { prevTrack(); return; }
       if (e.target.closest('#barPip')) { openPip(); return; }
       openPlayer();
     });
@@ -2490,7 +2546,14 @@ w.innerHTML = html;
       if (!audio.duration || !isFinite(audio.duration) || audio.duration <= 0) { advanceAfterFail(); return; }
       skipFails = 0;
     });
-    audio.addEventListener('playing', function () { skipFails = 0; });
+    audio.addEventListener('playing', function () {
+      skipFails = 0;
+      var t = S.current;
+      if (!t) return;
+      histPush(t.id);
+      setTimeout(function () { warmTrack(t); }, 12000);
+    });
+    audio.addEventListener('loadedmetadata', function () { if (S.current) histPush(S.current.id); });
   }
 
   var recTimer = null;
