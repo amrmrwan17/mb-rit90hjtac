@@ -1063,7 +1063,6 @@
     $('#view').innerHTML = html;
     setActiveTab('discover');
     updateBack();
-    fillMostPlayed(st);
     paintEngine(false);
   }
   function srow(name, val, max, label) {
@@ -1150,6 +1149,7 @@
     $('#view').innerHTML = html;
     setActiveTab('discover');
     updateBack();
+    fillMostPlayed(st);
   }
 
   function renderSearch() {
