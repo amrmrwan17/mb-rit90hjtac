@@ -41,6 +41,35 @@ def probe(p):
     except Exception:
         return 0.0
 
+def strict_title(vt):
+    x = re.sub(r"(?i)[\(\[]?\s*(official\s*(music\s*)?(video|audio|lyrics?|visualizer)|lyrics?|audio|visualizer|hq|hd)\s*[\)\]]?\s*$", "", vt or "").strip(" -\u2013|")
+    return norm(x)
+
+def strict_artist(ch):
+    c = re.sub(r"(?i)\s*-\s*topic\s*$", "", ch or "").strip()
+    c = re.sub(r"(?i)\s*(vevo|official)\s*$", "", c).strip()
+    return norm(c)
+
+def fails_of(rec):
+    m = re.search(r"(\d+)$", rec or "")
+    return int(m.group(1)) if m else 0
+
+def bump(rec):
+    return re.sub(r"\d+$", "", rec or "fail") + str(fails_of(rec) + 1)
+
+WIDE = "/content/wide.json"
+def log_wide(entry):
+    try:
+        cur = json.load(open(WIDE)) if os.path.exists(WIDE) else []
+    except Exception:
+        cur = []
+    cur.append(entry)
+    try:
+        json.dump(cur, open(WIDE, "w"))
+        upload("wide.json", WIDE)
+    except Exception:
+        pass
+
 def upload(slug, path):
     data = open(path, "rb").read()
     req = urllib.request.Request(BASE + "/u/" + KEY + "/" + slug, data=data, method="POST",
@@ -84,7 +113,7 @@ todo = [t for t in d["tracks"] if not t.get("file")]
 todo.sort(key=lambda t: -(t.get("plays") or 0))
 _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
 done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
-SKIP = ("ok", "verify_fail", "dlfail")
+SKIP = ("ok", "ok_wide", "verify_fail", "dlfail")
 todo = [t for t in todo if done.get(t["id"]) not in SKIP]
 FIX = "https://amrmrwan17.github.io/mb-rit90hjtac/fix.json"
 try:
@@ -139,6 +168,8 @@ for t in todo[:BATCH]:
     BAD = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|speed\s*up|instrumental|karaoke|8d audio|mashup|reaction|\u0631\u064a\u0645\u0643\u0633|\u0644\u0627\u064a\u0641|\u0643\u0648\u0641\u0631|\u0643\u0627\u0631\u064a\u0648\u0643\u064a)", re.I)
     BADCH = re.compile(r"(cover|karaoke|instrumental)", re.I)
     reqbad = bool(BAD.search(title))
+    fails = fails_of(done.get(t["id"]))
+    wide = fails >= 2 and dz is not None
 
     def fetch(qs):
         out, err = yt(["--flat-playlist", "--print",
@@ -170,6 +201,8 @@ for t in todo[:BATCH]:
             return False
         if unreliable:
             return bool(tt) and (tt in nvt or title_ok)
+        if wide:
+            return bool(vd_) and abs(vd_ - want) <= 8.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
         return bool(vd_) and abs(vd_ - want) <= 5.0
 
     good = []
@@ -202,8 +235,8 @@ for t in todo[:BATCH]:
                     print("CONSENSUS", title[:24], CONSENSUS)
     if not good:
         if not cand:
-            done[t["id"]] = "nosrch"; bad += 1; print("NOSRCH", title[:30]); continue
-        done[t["id"]] = "len"; bad += 1
+            done[t["id"]] = bump("nosrch"); bad += 1; print("NOSRCH", title[:30]); continue
+        done[t["id"]] = bump("len"); bad += 1
         print("LEN", title[:26], (cand[0][2] if cand else 0), want); continue
     good.sort(key=lambda x: abs((x[2] or 0) - (want or (x[2] or 0))))
     vid, vt, vd, _ch = good[0]
@@ -216,16 +249,21 @@ for t in todo[:BATCH]:
     out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
                    "-o", "/content/o.%(ext)s", "https://youtu.be/" + vid], 300)
     if not os.path.exists("/content/o.mp3"):
-        done[t["id"]] = "dlfail"; bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
+        done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
     dur = probe("/content/o.mp3")
-    if want and dur and abs(dur - want) > 5.0 and not fixed:
-        os.remove("/content/o.mp3"); done[t["id"]] = "verify_fail"; bad += 1
+    if wide and dur and want and abs(dur - want) > 5.0 and abs(dur - want) <= 8.0:
+        print("WIDE", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
+        log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
+                  "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "deezer"})
+        done[t["id"]] = "ok_wide"
+    if want and dur and abs(dur - want) > 5.0 and not fixed and not (wide and abs(dur - want) <= 8.0):
+        os.remove("/content/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
     code = upload(slug, "/content/o.mp3")
     if code in (200, 409):
         done[t["id"]] = "ok"; ok += 1; print("OK", code, t["title"][:34])
     else:
-        done[t["id"]] = "upload_fail"; bad += 1; print("UPFAIL", code, t["title"][:30])
+        done[t["id"]] = bump("upload_fail"); bad += 1; print("UPFAIL", code, t["title"][:30])
     json.dump(done, open(DONE, "w"))
 print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))
