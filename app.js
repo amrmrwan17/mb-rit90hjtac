@@ -749,7 +749,7 @@
     if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: t.title || '', artist: t.artist || '', album: t.album || 'MRWAN.AI',
+        title: t.title || '', artist: t.artist || '', album: t.album || 'NOCT',
         artwork: t.cover ? [{ src: t.cover, sizes: '512x512', type: 'image/jpeg' }] : []
       });
     } catch (e) {}
@@ -1691,7 +1691,7 @@
     Taste.compute(true).then(function (p) {
       var L = [];
       var label = conf === 'cold' ? '\u0644\u0633\u0647 \u2014 \u0645\u062d\u062a\u0627\u062c \u0623\u0633\u0645\u0639 \u0623\u0643\u062a\u0631' : conf === 'warming' ? '\u0628\u062f\u0623 \u064a\u0641\u0647\u0645 \u0630\u0648\u0642\u0643' : '\u0630\u0648\u0642\u0643 \u0648\u0627\u0636\u062d';
-      L.push('MRWAN.AI \u2014 \u0645\u0644\u062e\u0635 \u0630\u0648\u0642\u064a');
+      L.push('NOCT \u2014 \u0645\u0644\u062e\u0635 \u0630\u0648\u0642\u064a');
       L.push('\u0627\u0644\u0645\u0633\u062a\u0648\u0649: ' + label);
       L.push('\u062a\u0634\u063a\u064a\u0644\u0627\u062a: ' + (st.plays || 0) + ' \u00b7 \u0623\u063a\u0627\u0646\u064a \u0645\u062e\u062a\u0644\u0641\u0629: ' + (st.distinct || 0) + ' \u00b7 \u0625\u0639\u062c\u0627\u0628\u0627\u062a: ' + (st.likes || 0));
       L.push('\u0623\u062d\u062f\u0627\u062b \u0645\u062d\u0633\u0648\u0628\u0629 \u0641\u064a \u0627\u0644\u0645\u062d\u0631\u0643: ' + (p.n || 0) + ' (\u0645\u0646\u0647\u0627 \u0623\u0648\u0632\u0627\u0646 \u0645\u0646 \u0627\u0644\u0642\u0648\u0627\u064a\u0645 \u0627\u0644\u0645\u0633\u062a\u0648\u0631\u062f\u0629)');
