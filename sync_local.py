@@ -111,7 +111,11 @@ _r = urllib.request.Request(LIB + "?cb=" + str(int(time.time())),
                             headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": UA})
 d = json.load(urllib.request.urlopen(_r))
 todo = [t for t in d["tracks"] if not t.get("file")]
-todo.sort(key=lambda t: -(t.get("plays") or 0))
+PRIORITY = ("cairokee", "amir eid", "\u0623\u0645\u064a\u0631 \u0639\u064a\u062f", "\u0627\u0645\u064a\u0631 \u0639\u064a\u062f")
+def _pri(t):
+    a = (t.get("artist") or "").lower()
+    return 0 if any(k in a for k in PRIORITY) else 1
+todo.sort(key=lambda t: (_pri(t), -(t.get("plays") or 0)))
 _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
 done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
 class _D(dict):
