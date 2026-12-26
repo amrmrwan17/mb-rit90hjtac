@@ -110,10 +110,14 @@ _r = urllib.request.Request(LIB + "?cb=" + str(int(time.time())),
                             headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": UA})
 d = json.load(urllib.request.urlopen(_r))
 todo = [t for t in d["tracks"] if not t.get("file")]
-todo.sort(key=lambda t: -(t.get("plays") or 0))
+PRIO_KEYS=("cairokee","amir eid","امير عيد")
+def _prio(t):
+    a=norm(((t.get("artist") or "").split(",")[0]))
+    return 0 if any(k in a for k in PRIO_KEYS) else 1
+todo.sort(key=lambda t: (_prio(t), -(t.get("plays") or 0)))
 _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
 done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
-SKIP = ("ok", "ok_wide", "verify_fail", "dlfail")
+SKIP = ("ok", "ok_wide", "verify_fail", "dlfail", "unavailable")
 todo = [t for t in todo if done.get(t["id"]) not in SKIP]
 FIX = "https://amrmrwan17.github.io/mb-rit90hjtac/fix.json"
 try:
@@ -170,6 +174,7 @@ for t in todo[:BATCH]:
     reqbad = bool(BAD.search(title))
     fails = fails_of(done.get(t["id"]))
     wide = fails >= 2 and dz is not None
+    prio = _prio(t) == 0
 
     def fetch(qs):
         out, err = yt(["--flat-playlist", "--print",
@@ -201,6 +206,14 @@ for t in todo[:BATCH]:
             return False
         if unreliable:
             return bool(tt) and (tt in nvt or title_ok)
+        if prio:
+            if not vd_:
+                return False
+            d = abs(vd_ - want)
+            if d <= 5.0:
+                return True
+            # Cairokee / Amir Eid: up to 90s, exact artist+title only (Marwan, 2026-12-26)
+            return d <= 90.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
         if wide:
             if not vd_:
                 return False
@@ -240,7 +253,7 @@ for t in todo[:BATCH]:
                     print("CONSENSUS", title[:24], CONSENSUS)
     if not good:
         if not cand:
-            done[t["id"]] = bump("nosrch"); bad += 1; print("NOSRCH", title[:30]); continue
+            done[t["id"]] = "unavailable"; bad += 1; print("UNAVAIL", title[:30]); continue
         done[t["id"]] = bump("len"); bad += 1
         print("LEN", title[:26], (cand[0][2] if cand else 0), want); continue
     good.sort(key=lambda x: abs((x[2] or 0) - (want or (x[2] or 0))))
@@ -256,12 +269,19 @@ for t in todo[:BATCH]:
     if not os.path.exists("/content/o.mp3"):
         done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
     dur = probe("/content/o.mp3")
+    _prio_ok = bool(prio and want and dur and 5.0 < abs(dur - want) <= 90.0
+                    and strict_title(vt) == tt and strict_artist(_ch) == nac)
+    if _prio_ok:
+        print("PRIO90", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
+        log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
+                  "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "deezer", "rule": "prio90"})
+        done[t["id"]] = "ok_wide"
     if wide and dur and want and abs(dur - want) > 5.0 and abs(dur - want) <= 8.0:
         print("WIDE", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
                   "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "deezer"})
         done[t["id"]] = "ok_wide"
-    if want and dur and abs(dur - want) > 5.0 and not fixed and not (wide and abs(dur - want) <= 8.0):
+    if want and dur and abs(dur - want) > 5.0 and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0):
         os.remove("/content/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
