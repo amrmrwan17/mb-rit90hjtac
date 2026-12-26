@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   function TH(html) {
-    return String(html).split(/(<[^>]*>)/).map(function (p) {
+    return String(html).replace(/aria-label="([^"]*)"/g, function (m, v) {
+      return 'aria-label="' + T(v) + '"';
+    }).split(/(<[^>]*>)/).map(function (p) {
       if (!p || p.charAt(0) === '<') return p;
       var m = p.match(/^(\s*)([\s\S]*?)(\s*)$/);
       if (!m || !m[2]) return p;
@@ -12,6 +14,7 @@
   try { window.TH = TH; } catch (e) {}
 
   var EN = {
+    "اضغط القلب في شاشة التشغيل على أي أغنية.": "Tap the heart on the player on any song.",
     "أغاني": "songs",
     "أغنية": "song",
     "أغنية ·": "song ·",
