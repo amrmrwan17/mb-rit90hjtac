@@ -221,8 +221,11 @@ for t in todo[:BATCH]:
             d = abs(vd_ - want)
             if d <= 5.0:
                 return True
-            # Cairokee / Amir Eid: up to 90s with artist+title match (Marwan, 2026-12-26)
-            if d <= 90.0 and art_ok and (title_ok or (tt and tt in nvt)):
+            # Cairokee / Amir Eid (Marwan, 2026-12-26 10:48 PM): official channel + matching
+            # title + a real full-song length beats a wrong Deezer reference
+            official = (strict_artist(ch_) == nac) or (bool(nac) and nac in nch.replace(' ', ''))
+            title_hit = title_ok or (bool(tt) and tt in nvt) or (bool(nvt) and nvt in tt)
+            if official and title_hit and vd_ >= 100.0:
                 return True
             return d <= 90.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
         if wide:
@@ -281,7 +284,7 @@ for t in todo[:BATCH]:
         done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
     dur = probe("/content/o.mp3")
     _blob = (norm(vt) + " " + norm(_ch)).replace(" ", "")
-    _prio_ok = bool(prio and want and dur and 5.0 < abs(dur - want) <= 90.0
+    _prio_ok = bool(prio and dur and dur >= 100.0
                     and ((nac in _blob and (norm(vt) == tt or (tt and tt in norm(vt))))
                          or (strict_title(vt) == tt and strict_artist(_ch) == nac)))
     if _prio_ok:
