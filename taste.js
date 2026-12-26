@@ -243,7 +243,20 @@
     var m = metaOf(id);
     return m && m.artist ? DB.norm(String(m.artist).split(',')[0]) : '';
   }
-  function playableId(id) { var m = metaOf(id); return !!(m && (m.file || m.stream) && !(m.pv || (window.LIBPV && window.LIBPV[id]))); }
+  function playableId(id) {
+    var m = metaOf(id);
+    if (!m || !(m.file || m.stream)) return false;
+    if (window.DB && DB.isPv) return !DB.isPv(m);
+    return !(m.pv || (window.LIBPV && window.LIBPV[id]));
+  }
+
+  /* ---- artist boost: one knob. Raise a number to push an artist up the ranking. ----
+     keys are normalised artist names (lowercase, no punctuation). 1 = no change. */
+  var ARTIST_BOOST = { 'cairokee': 1.30 };
+  function boostOf(id) {
+    var a = artistOf(id);
+    return (a && ARTIST_BOOST[a]) || 1;
+  }
 
   /* ---------------- profile ---------------- */
   function weight(e) {
@@ -431,8 +444,8 @@
       var id = all[i];
       if (ex[id] || id === ctx.playing) continue;
       if (!playableId(id)) continue;
-      if (!M) { out.push({ id: id, s: (p.tracks[id] || { w: 0 }).w || 0 }); continue; }
-      out.push({ id: id, s: prob(featVec(id, p, ctx), M) });
+      if (!M) { out.push({ id: id, s: ((p.tracks[id] || { w: 0 }).w || 0) * boostOf(id) }); continue; }
+      out.push({ id: id, s: prob(featVec(id, p, ctx), M) * boostOf(id) });
     }
     out.sort(function (a, b) { return b.s - a.s; });
     return out;
@@ -512,6 +525,31 @@
       });
     }).catch(function () { return []; });
   }
+  /* plays that happened in this player (source 'app'), kept apart from the Spotify import */
+  function sitePlays(limit) {
+    return recent(limit || 5000).then(function (ev) {
+      var byId = {}, plays = 0, ms = 0, skips = 0, arts = {}, first = 0, last = 0;
+      (ev || []).forEach(function (e) {
+        if (e.source === 'spotify' || !e.t) return;
+        if (e.type === 'skip' || e.skipped) skips++;
+        var done = e.type === 'complete' || (e.pct != null && e.pct >= 0.5) || (e.ms || 0) >= 30000;
+        if (!done) return;
+        plays++; ms += e.ms || 0;
+        if (!first || e.ts < first) first = e.ts;
+        if (e.ts > last) last = e.ts;
+        var r = byId[e.t] || (byId[e.t] = { n: 0, ms: 0, last: 0 });
+        r.n++; r.ms += e.ms || 0;
+        if (e.ts > r.last) r.last = e.ts;
+      });
+      var keys = Object.keys(byId);
+      keys.forEach(function (id) { var a = artistOf(id); if (a) arts[a] = 1; });
+      return { byId: byId, plays: plays, ms: ms, skips: skips, tracks: keys.length,
+        artists: Object.keys(arts).length, first: first, last: last };
+    }).catch(function () {
+      return { byId: {}, plays: 0, ms: 0, skips: 0, tracks: 0, artists: 0, first: 0, last: 0 };
+    });
+  }
+
   function clear() {
     cache = null;
     try { localStorage.removeItem(STAT_KEY); localStorage.removeItem('mb_taste_seen'); } catch (e) {}
@@ -523,6 +561,7 @@
     stat: stat, confidence: confidence, compute: compute,
     pickNext: pickNext, forYou: forYou, sections: sections, context: context, loadFeatures: loadFeatures, loadModel: loadModel, model: function () { return MODEL; },
     features: function () { return FEAT; }, recent: recent, clear: clear, seedPlaylist: seedPlaylist,
+    sitePlays: sitePlays, artistBoost: function () { return ARTIST_BOOST; },
     supported: !!window.indexedDB
   };
 })();

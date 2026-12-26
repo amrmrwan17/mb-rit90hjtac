@@ -1063,6 +1063,7 @@
     $('#view').innerHTML = html;
     setActiveTab('discover');
     updateBack();
+    fillMostPlayed(st);
     paintEngine(false);
   }
   function srow(name, val, max, label) {
@@ -1070,6 +1071,42 @@
       '<span class="sbar"><i style="width:' + Math.max(3, Math.round(val / max * 100)) + '%"></i></span>' +
       '<span class="sv">' + esc(label) + '</span></div>';
   }
+  /* Most played = Spotify export plays + plays that happened in this player, one count per play */
+  function fillMostPlayed(st) {
+    var w = $('#mpList');
+    if (!w) return;
+    var paint = function (site) {
+      var spot = {}, seen = {}, rows = [];
+      (st.topTracks || []).forEach(function (x) { spot[x.id] = x; });
+      Object.keys(spot).forEach(function (id) {
+        var t = DB.D.tracks[id];
+        if (!t || DB.isPv(t)) return;
+        var x = spot[id], sp = site.byId[id] || { n: 0 };
+        seen[DB.pvBase(id)] = 1;
+        rows.push({ t: t, n: (x.p || 0) + (sp.n || 0) });
+      });
+      Object.keys(site.byId).forEach(function (id) {
+        if (seen[DB.pvBase(id)]) return;
+        var t = DB.D.tracks[id];
+        if (!t || DB.isPv(t)) return;
+        rows.push({ t: t, n: site.byId[id].n });
+      });
+      rows.sort(function (a, b) { return b.n - a.n; });
+      var max = rows.length ? rows[0].n : 1;
+      w.innerHTML = rows.length
+        ? rows.slice(0, 12).map(function (r) { return srow(r.t.title + ' — ' + (r.t.artist || ''), r.n, max, r.n + '×'); }).join('')
+        : TH('<p class="hint">لسه مفيش تشغيل.</p>');
+      var sl = $('#srcLine');
+      if (sl) {
+        sl.textContent = T('سبوتيفاي ') + fmtNum((st.totals && st.totals.plays) || 0) +
+          T(' تشغيل · من الموقع ') + fmtNum(site.plays) + T(' تشغيل');
+      }
+    };
+    if (window.Taste && Taste.sitePlays) {
+      Taste.sitePlays().then(paint).catch(function () { paint({ byId: {}, plays: 0 }); });
+    } else paint({ byId: {}, plays: 0 });
+  }
+
   function renderStats() {
     var st = window.LIBSTATS;
     var html = TH('<h1 class="greet">رقمك</h1>');
@@ -1105,10 +1142,10 @@
     var maxA = st.topArtists.length ? st.topArtists[0].h : 1;
     html += TH('<div class="sec-head"><h3>أكتر فنانين</h3></div>') +
       st.topArtists.slice(0, 12).map(function (x) { return srow(x.a, x.h, maxA, x.h + ' ' + T('ساعة')); }).join('');
-    var maxT = st.topTracks.length ? st.topTracks[0].p : 1;
-    html += TH('<div class="sec-head"><h3>أكتر تراكات</h3></div>') +
-      st.topTracks.slice(0, 12).map(function (x) { return srow(x.t + ' — ' + x.a, x.p, maxT, x.p + '×'); }).join('');
-    html += '<p class="stats">' + T('الأرقام دي من إكسبورت سبوتيفاي: ') + t.plays + T(' تشغيل لحد ') + '<span dir="ltr">' + t.last + '</span></p>';
+    html += TH('<div class="sec-head"><h3>أكتر تراكات</h3></div><div id="mpList">') +
+      skeletonRows(4) + '</div>';
+    html += '<p class="stats" id="srcLine">' + T('بحسب…') + '</p>';
+    html += '<p class="stats">' + T('إكسبورت سبوتيفاي: ') + fmtNum(t.plays) + T(' تشغيل لحد ') + '<span dir="ltr">' + t.last + '</span></p>';
     $('#view').innerHTML = html;
     setActiveTab('discover');
     updateBack();
