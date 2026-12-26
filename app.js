@@ -1001,7 +1001,7 @@
       var deep = rows.filter(function (r) { return r.k === 'deep'; })[0];
       var vibe = rows.filter(function (r) { return r.k === 'vibe'; })[0];
       if (main) fillEng('#engMain', main.ids);
-      if (deep) { fillEng('#engDeep', deep.ids); } else { var dh = document.querySelector('#engDeep'); if (dh) { var hh = dh.previousElementSibling; if (hh) hh.style.display = 'none'; dh.style.display = 'none'; } }
+      if (deep) { fillEng('#engDeep', deep.ids); } else { var dh = document.querySelector('#engDeep'); if (dh) { var hh = dh.previousElementSibling; if (hh) hh.style.display = 'none'; dh.style.display = 'none'; dh.innerHTML = ''; } }
       if (vibe) fillEng('#engVibe', vibe.ids);
       if (homeToo && main) fillEng('#engHome', main.ids.slice(0, 6));
     });
