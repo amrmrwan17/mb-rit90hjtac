@@ -1564,22 +1564,62 @@
       }).catch(function () {});
   }
 
+  /* The private payload is not in the repo any more: it comes from the worker
+     and only with the activation code. The code is checked once per device and
+     kept here; the payload itself is never stored. */
+  var PV_CODE_KEY = 'mb_pvcode_v1';
+  var PV_API = 'https://mb-audio.amrmrwan17.workers.dev/pv/get';
+  function pvCodeGet() { try { return localStorage.getItem(PV_CODE_KEY) || ''; } catch (e) { return ''; } }
+  function pvCodeSet(c) { try { localStorage.setItem(PV_CODE_KEY, c); } catch (e) {} }
+  function pvCodeClear() { try { localStorage.removeItem(PV_CODE_KEY); } catch (e) {} }
+  function shelfFetch(code) {
+    if (!code) return Promise.resolve({ status: 0 });
+    return fetch(PV_API, { cache: 'no-store', headers: { 'x-pv-code': code } })
+      .then(function (r) {
+        if (r.status !== 200) return { status: r.status };
+        return r.json().then(function (d) { return { status: 200, data: d }; },
+          function () { return { status: 500 }; });
+      })
+      .catch(function () { return { status: -1 }; });
+  }
+  function shelfApply(d) {
+    var list = (d && d.tracks) || [];
+    if (!window.LIBPV) window.LIBPV = {};
+    list.forEach(function (t) { t.pv = 1; DB.D.tracks[t.id] = t; window.LIBPV[t.id] = 1; });
+    return list;
+  }
+  function shelfLegacy() {
+    return fetch('pv.json?b=' + (window.BUILD || 0), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : { tracks: [] }; })
+      .then(shelfApply)
+      .catch(function () { return []; });
+  }
+  function askCode(done) {
+    gateShell(T('Activation code'), T('Once on this device'),
+      '<input id="pvCode" class="gate-in" type="text" autocomplete="off" spellcheck="false" aria-label="activation code">',
+      T('Activate'), function () {
+        var code = (($('#pvCode') || {}).value || '').trim();
+        var err = $('#gateErr');
+        if (code.length < 8) { err.textContent = T('Code is not complete'); return; }
+        err.textContent = T('Checking...');
+        shelfFetch(code).then(function (res) {
+          if (res.status === 200) { pvCodeSet(code); done(shelfApply(res.data)); return; }
+          if (res.status === 401) { err.textContent = T('Wrong code'); return; }
+          shelfLegacy().then(function (l) {
+            if (l.length) { done(l); return; }
+            err.textContent = T('Cannot reach the server, try again');
+          });
+        });
+      });
+  }
   var shelfPromise = null;
   function loadShelf() {
     if (shelfPromise) return shelfPromise;
-    shelfPromise = fetch('pv.json?b=' + (window.BUILD || 0), { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : { tracks: [] }; })
-      .then(function (d) {
-        var list = d.tracks || [];
-        if (!window.LIBPV) window.LIBPV = {};
-        list.forEach(function (t) {
-          t.pv = 1;
-          DB.D.tracks[t.id] = t;
-          window.LIBPV[t.id] = 1;
-        });
-        return list;
-      })
-      .catch(function () { shelfPromise = null; return []; });
+    shelfPromise = shelfFetch(pvCodeGet()).then(function (res) {
+      if (res.status === 200) return shelfApply(res.data);
+      if (res.status === 401) pvCodeClear();
+      return new Promise(function (resolve) { askCode(resolve); });
+    }).catch(function () { shelfPromise = null; return []; });
     return shelfPromise;
   }
   function openShelf() {
@@ -1676,6 +1716,9 @@
       return true;
     },
     hasShelfPassword: function () { return !!pvGet(PV_PW_KEY); },
+    setActivationCode: function (code) { code = String(code || '').trim(); if (!code) return false; pvCodeSet(code); shelfPromise = null; return true; },
+    clearActivationCode: function () { pvCodeClear(); shelfPromise = null; return true; },
+    hasActivationCode: function () { return !!pvCodeGet(); },
     history: {
       state: histState,
       push: histPush,
