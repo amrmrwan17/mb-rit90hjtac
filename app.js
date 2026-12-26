@@ -1328,10 +1328,107 @@
     updateBack();
   }
 
+  /* ---------------- hidden shelf: no tab, secret entry, password gate ----------------
+     This is a static public site, so the password keeps the shelf out of sight,
+     it is not real encryption of the files themselves. Only a salted SHA-256
+     hash is stored, on this device, never a plain password. */
+  var PV_PW_KEY = 'mb_pv_pw', PV_LOCK_KEY = 'mb_pv_lock', PV_OK_KEY = 'mb_pv_ok';
+  function pvHex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function pvRand() {
+    var a = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (var i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256);
+    return pvHex(a);
+  }
+  function pvHash(pw, salt) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pw)).then(pvHex);
+  }
+  function pvGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function pvPut(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function pvLockLeft() {
+    var l = pvGet(PV_LOCK_KEY);
+    return l && l.until && l.until > Date.now() ? Math.ceil((l.until - Date.now()) / 1000) : 0;
+  }
+  function pvFailed() {
+    var l = pvGet(PV_LOCK_KEY) || { n: 0, until: 0 };
+    l.n = (l.n || 0) + 1;
+    if (l.n >= 5) { l.until = Date.now() + 60000; l.n = 0; }
+    pvPut(PV_LOCK_KEY, l);
+    return pvLockLeft();
+  }
+  function pvClearFails() { pvPut(PV_LOCK_KEY, { n: 0, until: 0 }); }
+  function closeGate() { var g = $('#pvGate'); if (g) g.remove(); }
+  function openShelf() {
+    closeGate();
+    S.tab = 'private';
+    go('library', { force: true });
+  }
+  function gateShell(title, sub, fields, btn, onSubmit) {
+    closeGate();
+    var d = document.createElement('div');
+    d.id = 'pvGate';
+    d.className = 'gate';
+    d.innerHTML = '<div class="gate-card"><h2>' + esc(title) + '</h2>' +
+      (sub ? '<p class="gate-sub">' + esc(sub) + '</p>' : '') + fields +
+      '<button class="btn primary" id="gateGo">' + esc(btn) + '</button>' +
+      '<p class="gate-err" id="gateErr"></p></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) { if (e.target === d) closeGate(); });
+    $('#gateGo').addEventListener('click', onSubmit);
+    setTimeout(function () { var i = d.querySelector('input'); if (i) try { i.focus(); } catch (e) {} }, 80);
+  }
+  function showSetPassword() {
+    gateShell(T('حط باسوورد للقسم'), T('مرة واحدة بس — هيتخزن مشفّر على الجهاز ده'),
+      '<input id="pvNew" class="gate-in" type="password" autocomplete="new-password" aria-label="password">' +
+      '<input id="pvNew2" class="gate-in" type="password" autocomplete="new-password" aria-label="confirm password">',
+      T('حفظ'), function () {
+        var a = ($('#pvNew') || {}).value || '', b = ($('#pvNew2') || {}).value || '';
+        var err = $('#gateErr');
+        if (a.length < 4) { err.textContent = T('٤ حروف على الأقل'); return; }
+        if (a !== b) { err.textContent = T('مش متطابقين'); return; }
+        var salt = pvRand();
+        pvHash(a, salt).then(function (h) {
+          pvPut(PV_PW_KEY, { salt: salt, hash: h });
+          pvClearFails();
+          try { sessionStorage.setItem(PV_OK_KEY, '1'); } catch (e) {}
+          openShelf();
+        });
+      });
+  }
+  function showAskPassword() {
+    var left = pvLockLeft();
+    gateShell(T('القسم مقفول'), left ? T('جرّب تاني بعد ') + left + T(' ثانية') : '',
+      '<input id="pvPw" class="gate-in" type="password" autocomplete="current-password" aria-label="password">',
+      T('دخول'), function () {
+        var left2 = pvLockLeft();
+        if (left2) { $('#gateErr').textContent = T('جرّب تاني بعد ') + left2 + T(' ثانية'); return; }
+        var pw = ($('#pvPw') || {}).value || '';
+        var rec = pvGet(PV_PW_KEY);
+        if (!rec) { showSetPassword(); return; }
+        pvHash(pw, rec.salt).then(function (h) {
+          if (h === rec.hash) {
+            pvClearFails();
+            try { sessionStorage.setItem(PV_OK_KEY, '1'); } catch (e) {}
+            openShelf();
+          } else {
+            var lock = pvFailed();
+            $('#gateErr').textContent = lock ? (T('٥ محاولات غلط — استنى ') + lock + T(' ثانية')) : T('باسوورد غلط');
+          }
+        });
+      });
+  }
+  function openPrivate() {
+    if (!window.crypto || !crypto.subtle) { toast(T('المتصفح مش بيدعم الحماية')); return; }
+    try { if (sessionStorage.getItem(PV_OK_KEY) === '1') { openShelf(); return; } } catch (e) {}
+    if (!pvGet(PV_PW_KEY)) showSetPassword(); else showAskPassword();
+  }
+
   function renderLibrary() {
     var st = DB.stats();
     var flagsN = flaggedTracks().length;
-    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')], ['private', T('حاجات مش مهمة')]];
+    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')]];
     var html = TH('<h1 class="greet">مكتبتي</h1><div class="seg">') + tabs.map(function (t) {
       return '<button class="seg-b' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -2371,6 +2468,8 @@ w.innerHTML = html;
       openPlayer();
     });
     if (pipSupported() && $('#barPip')) $('#barPip').hidden = false;
+    if (location.hash === '#hidden') openPrivate();
+    window.addEventListener('hashchange', function () { if (location.hash === '#hidden') openPrivate(); });
     if (isDesktop()) cacheClean();
     window.addEventListener('pagehide', function () { closePip(); });
     $('#bar').addEventListener('keydown', function (e) {
@@ -2508,6 +2607,13 @@ w.innerHTML = html;
     var qTimer = null;
     $('#q').addEventListener('input', function () {
       var v = this.value;
+      if (v.trim() === 'HIDDEN') {                     // secret entry: never a normal search
+        clearTimeout(qTimer);
+        this.value = '';
+        doSearch('');
+        openPrivate();
+        return;
+      }
       clearTimeout(qTimer);
       qTimer = setTimeout(function () { doSearch(v); }, 350);
     });
@@ -2640,6 +2746,7 @@ w.innerHTML = html;
   }
 
   function doSearch(q) {
+    if (String(q || '').trim() === 'HIDDEN') { openPrivate(); return; }
     S.query = q;
     if (!q || q.trim().length < 2) { if (S.view !== 'search') go('search'); else renderSearch(); return; }
     if (S.view !== 'search') { S.view = 'search'; }

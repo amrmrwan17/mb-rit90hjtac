@@ -623,3 +623,14 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .pip-btn svg{width:17px;height:17px;fill:currentColor;stroke:none}
 .pip-btn.pip-play{width:38px;height:38px;background:var(--tx,#fff);color:var(--bg,#000)}
 .pip-btn.pip-play svg{width:18px;height:18px}
+
+/* hidden shelf gate */
+.gate{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);backdrop-filter:blur(10px);
+  display:grid;place-items:center;padding:22px}
+.gate-card{width:100%;max-width:360px;background:var(--surface-2,#141414);border:1px solid var(--ln,#2a2a2a);
+  border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.gate-card h2{margin:0;font-size:17px;color:var(--tx,#fff)}
+.gate-sub{margin:0;font-size:12px;color:var(--mu,#9a9a9a);line-height:1.5}
+.gate-in{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--ln,#2a2a2a);
+  background:var(--bg,#0b0b0b);color:var(--tx,#fff);font:inherit;font-size:15px;direction:ltr}
+.gate-err{margin:0;min-height:16px;font-size:12px;color:var(--g,#e11d2e)}
