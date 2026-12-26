@@ -39,6 +39,7 @@
     "» مش راضي يفتح — بعدّي": "' won't open - skipping",
     "٥ تراكات ورا بعض مش موجودة — وقفت المحاولة": "5 tracks in a row are unavailable - stopped trying",
     "مفيش تراك متاح بعده": "Nothing playable after this",
+    "المتصفح مش سامح بالنافذة العائمة": "The browser blocked the floating window",
     "أكتر فنانين": "Top artists",
     "إعجاب": "Like",
     "إعجاب ·": "Liked ·",

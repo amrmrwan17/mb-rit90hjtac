@@ -1809,6 +1809,64 @@ w.innerHTML = html;
       }
     });
   }
+  /* ---------------- floating mini player (Document Picture-in-Picture) ---------------- */
+  var pipWin = null, pipTimer = null;
+  function pipSupported() { return typeof window.documentPictureInPicture !== 'undefined'; }
+  var PIP_ICONS = {
+    prev: '<svg viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM5 5h2v14H5z"/></svg>',
+    next: '<svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM17 5h2v14h-2z"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
+  };
+  function paintPip() {
+    if (!pipWin || pipWin.closed) return;
+    var d = pipWin.document, t = S.current;
+    var art = d.getElementById('pipArt');
+    if (art) art.innerHTML = t && t.cover ? '<img src="' + esc(t.cover) + '" alt="">'
+      : '<span>' + esc(t ? initials(t.title) : '♪') + '</span>';
+    var tt = d.getElementById('pipT'); if (tt) tt.textContent = t ? t.title : T('اختار أغنية');
+    var ss = d.getElementById('pipS'); if (ss) ss.textContent = t ? (t.artist || '') : '';
+    var dur = audio.duration || 0;
+    var f = d.getElementById('pipFill'); if (f) f.style.width = (dur ? Math.min(100, audio.currentTime / dur * 100) : 0) + '%';
+    var pb = d.getElementById('pipPlay'); if (pb) pb.innerHTML = audio.paused ? PIP_ICONS.play : PIP_ICONS.pause;
+  }
+  function openPip() {
+    if (!pipSupported()) return;
+    if (pipWin && !pipWin.closed) { try { pipWin.focus(); } catch (e) {} return; }
+    documentPictureInPicture.requestWindow({ width: 340, height: 96 }).then(function (w) {
+      pipWin = w;
+      var d = w.document;
+      var theme = document.documentElement.getAttribute('data-theme') || 'after-hours';
+      d.documentElement.setAttribute('data-theme', theme);
+      d.documentElement.setAttribute('dir', 'ltr');
+      try {
+        Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"], style'), function (n) {
+          d.head.appendChild(n.cloneNode(true));
+        });
+      } catch (e) {}
+      d.body.style.margin = '0';
+      d.body.innerHTML = '<div class="pipwrap">' +
+        '<span class="pip-art" id="pipArt"></span>' +
+        '<div class="pip-main"><span class="pip-t" id="pipT">—</span>' +
+        '<span class="pip-s" id="pipS"></span><div class="pip-prog"><i id="pipFill"></i></div></div>' +
+        '<div class="pip-btns">' +
+        '<button class="pip-btn" id="pipPrev" aria-label="السابق">' + PIP_ICONS.prev + '</button>' +
+        '<button class="pip-btn pip-play" id="pipPlay" aria-label="تشغيل">' + PIP_ICONS.play + '</button>' +
+        '<button class="pip-btn" id="pipNext" aria-label="التالي">' + PIP_ICONS.next + '</button>' +
+        '</div></div>';
+      d.getElementById('pipPrev').addEventListener('click', function () { step(-1); });
+      d.getElementById('pipNext').addEventListener('click', function () { step(1); });
+      d.getElementById('pipPlay').addEventListener('click', function () { togglePlay(); });
+      w.addEventListener('pagehide', function () { clearInterval(pipTimer); pipTimer = null; pipWin = null; });
+      paintPip();
+      clearInterval(pipTimer);
+      pipTimer = setInterval(paintPip, 400);
+    }).catch(function () {
+      toast(T('المتصفح مش سامح بالنافذة العائمة'));
+    });
+  }
+  function closePip() { if (pipWin && !pipWin.closed) { try { pipWin.close(); } catch (e) {} } pipWin = null; clearInterval(pipTimer); }
+
   function openPlayer() { $('#player').hidden = false; renderPlayer(); }
   function closePlayer() { $('#player').hidden = true; }
   function renderPlayer() {
@@ -2222,8 +2280,11 @@ w.innerHTML = html;
       if (e.target.closest('#barPlay')) { togglePlay(); return; }
       if (e.target.closest('#barNext')) { step(1); return; }
       if (e.target.closest('#barPrev')) { step(-1); return; }
+      if (e.target.closest('#barPip')) { openPip(); return; }
       openPlayer();
     });
+    if (pipSupported() && $('#barPip')) $('#barPip').hidden = false;
+    window.addEventListener('pagehide', function () { closePip(); });
     $('#bar').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer(); }
     });
