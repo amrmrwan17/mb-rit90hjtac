@@ -269,6 +269,13 @@ for t in todo[:BATCH]:
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
                   "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "deezer"})
         done[t["id"]] = "ok_wide"
+    exact = bool(want and dur) and norm(vt) == tt and na and na.replace(" ", "") in norm(_ch).replace(" ", "")
+    if want and dur and abs(dur - want) > 8.0 and abs(dur - want) <= 60.0 and fails >= 2 and exact:
+        # Marwan approved wide acceptance for exact artist+title matches, logged for review
+        log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
+                  "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "wide60"})
+        print("WIDE60", title[:28], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
+        fixed = True
     if want and dur and abs(dur - want) > 5.0 and not fixed and not (wide and abs(dur - want) <= 8.0):
         os.remove("/workspace/audio-out/tmp/o.mp3"); done[t["id"]] = bump(done.get(t["id"]) or "verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
