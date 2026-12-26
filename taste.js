@@ -432,7 +432,7 @@
         var used = main.slice();
         return pickNext(used, 6, ctx.artist ? { artist: ctx.artist, wantArtist: true } : {})
           .then(function (deep) {
-            if (deep.length) { out.push({ k: 'deep', title: 'Deeper cuts', ids: deep }); used = used.concat(deep); }
+            if (deep.length && ctx.artist) { out.push({ k: 'deep', title: 'Deeper cuts', ids: deep }); used = used.concat(deep); }
             return pickNext(used, 8, ctx.artist ? { notArtist: ctx.artist } : {});
           })
           .then(function (vibe) {
