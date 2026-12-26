@@ -194,9 +194,30 @@
   }
 
   /* ---------- queries ---------- */
-  function isPv(t) {
-    return !!(t && (t.pv || (window.LIBPV && window.LIBPV[t.id])));
+  /* ---- private shelf: server flag (t.pv / LIBPV) + this device's own hide/restore ---- */
+  var PV_H = {}, PV_S = {};
+  function pvLoad() {
+    try { (JSON.parse(localStorage.getItem('mb_pvh') || '[]') || []).forEach(function (i) { PV_H[i] = 1; }); } catch (e) { PV_H = {}; }
+    try { (JSON.parse(localStorage.getItem('mb_pvs') || '[]') || []).forEach(function (i) { PV_S[i] = 1; }); } catch (e) { PV_S = {}; }
   }
+  function pvBase(id) { return String(id || '').replace(/_\d+$/, ''); }
+  pvLoad();
+  function isPv(t) {
+    if (!t) return false;
+    var b = pvBase(t.id);
+    if (PV_S[t.id] || PV_S[b]) return false;                 // restored by hand on this device
+    return !!(t.pv || PV_H[t.id] || PV_H[b] || (window.LIBPV && (window.LIBPV[t.id] || window.LIBPV[b])));
+  }
+  function setPv(id, on) {
+    var b = pvBase(id);
+    if (on) { delete PV_S[id]; delete PV_S[b]; PV_H[id] = 1; PV_H[b] = 1; }
+    else { delete PV_H[id]; delete PV_H[b]; PV_S[id] = 1; PV_S[b] = 1; }
+    try {
+      localStorage.setItem('mb_pvh', JSON.stringify(Object.keys(PV_H)));
+      localStorage.setItem('mb_pvs', JSON.stringify(Object.keys(PV_S)));
+    } catch (e) {}
+  }
+  function pvList() { return Object.keys(PV_H).filter(function (k) { return pvBase(k) === k; }); }
   function allTracks() {
     return Object.keys(D.tracks).map(function (k) { return D.tracks[k]; })
       .filter(function (t) { return !isPv(t); });      // private shelf: never in browse or search
@@ -209,7 +230,7 @@
     var seen = {}, out = [];
     for (var i = D.history.length - 1; i >= 0 && out.length < (n || 12); i--) {
       var id = D.history[i].t, t = D.tracks[id];
-      if (!t) continue;
+      if (!t || isPv(t)) continue;
       var k = norm(t.artist) + '|' + norm(t.title);
       if (seen[k]) continue;
       seen[k] = 1; out.push(t);
@@ -219,11 +240,11 @@
   function topTracks(n) {
     var c = {};
     D.history.forEach(function (h) { c[h.t] = (c[h.t] || 0) + 1; });
-    return Object.keys(c).filter(function (id) { return D.tracks[id]; })
+    return Object.keys(c).filter(function (id) { return D.tracks[id] && !isPv(D.tracks[id]); })
       .sort(function (a, b) { return c[b] - c[a]; }).slice(0, n || 10)
       .map(function (id) { return D.tracks[id]; });
   }
-  function likedTracks() { return likeList().map(function (id) { return D.tracks[id]; }).filter(Boolean); }
+  function likedTracks() { return likeList().map(function (id) { return D.tracks[id]; }).filter(function (t) { return t && !isPv(t); }); }
   /* the ride playlist is pinned first everywhere playlists are listed */
   var PINNED = { 'p:wheel': 1, 'p:boost': 2 };
   function playlists() {
@@ -453,7 +474,7 @@
     load: load, save: save, norm: norm, key: key,
     addTrack: addTrack, addArtist: addArtist, addAlbum: addAlbum, addPlaylist: addPlaylist,
     like: like, isLiked: isLiked, play: play, addPlay: addPlay, search: search,
-    allTracks: allTracks, privateTracks: privateTracks, isPv: isPv, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
+    allTracks: allTracks, privateTracks: privateTracks, isPv: isPv, setPv: setPv, pvBase: pvBase, pvList: pvList, pvReload: pvLoad, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
     playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,

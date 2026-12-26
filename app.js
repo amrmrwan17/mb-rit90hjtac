@@ -979,7 +979,8 @@
     var st = window.LIBSTATS;
     if (!st) return [];
     var list = st.topTaste || st.topTracks || [];
-    return list.map(function (x) { return DB.D.tracks[x.id]; }).filter(Boolean).slice(0, n || 6);
+    return list.map(function (x) { return DB.D.tracks[x.id]; })
+      .filter(function (t) { return t && !DB.isPv(t); }).slice(0, n || 6);
   }
 
   /* engine-driven rows: mode comes from behaviour, never from a manual pick */
@@ -989,7 +990,7 @@
   function fillEng(sel, ids) {
     var w = document.querySelector(sel);
     if (!w) return;
-    var ts = (ids || []).map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
+    var ts = (ids || []).map(function (id) { return DB.D.tracks[id]; }).filter(function (t) { return t && !DB.isPv(t); });
     w.innerHTML = ts.length ? ts.map(function (t, i) { return rowHTML(t, i); }).join('')
       : TH('<p class="hint">لسه محتاج أسمع منك أكتر.</p>');
   }
@@ -1013,7 +1014,10 @@
   }
   function fmtNum(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function recSection(row, n) {
-    var ids = (row.ids || []).slice(0, n || 6);
+    var ids = (row.ids || []).filter(function (id) {
+      var t = DB.D.tracks[id];
+      return t && !DB.isPv(t);
+    }).slice(0, n || 6);
     var ts = ids.map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
     if (!ts.length) return '';
     var naN = ts.filter(function (t) { return !playable(t); }).length;
@@ -1090,6 +1094,14 @@
       st.hours.map(function (v, i) {
         return '<div class="bcol"><i style="height:' + Math.max(3, Math.round(v / maxH * 100)) + '%"></i><span class="bl">' + (i % 3 === 0 ? i : '') + '</span></div>';
       }).join('') + '</div>';
+    var topA = (st.topArtists || []).filter(function (x) {
+      return DB.allTracks().some(function (t) { return DB.norm(t.artist) === DB.norm(x.a); });
+    });
+    var topT = (st.topTracks || []).filter(function (x) {
+      var t = DB.D.tracks[x.id];
+      return t && !DB.isPv(t);
+    });
+    st = Object.assign({}, st, { topArtists: topA, topTracks: topT });
     var maxA = st.topArtists.length ? st.topArtists[0].h : 1;
     html += TH('<div class="sec-head"><h3>أكتر فنانين</h3></div>') +
       st.topArtists.slice(0, 12).map(function (x) { return srow(x.a, x.h, maxA, x.h + ' ' + T('ساعة')); }).join('');
@@ -1304,12 +1316,14 @@
     if (!w || !window.Taste) return;
     Taste.compute(true).then(function (p) {
       var st = Taste.stat(), conf = Taste.confidence();
+      var visArt = {};
+      DB.allTracks().forEach(function (t) { visArt[DB.norm(t.artist)] = 1; });
       var arts = Object.keys(p.artists).map(function (k) {
         return { id: k, w: p.artists[k].w, n: p.artists[k].n, name: (DB.D.artists[k] || {}).name || k };
-      }).filter(function (a) { return a.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 8);
+      }).filter(function (a) { return a.w > 0 && visArt[DB.norm(a.name)]; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 8);
       var topTracks = Object.keys(p.tracks).map(function (k) {
         return { id: k, w: p.tracks[k].w, t: DB.D.tracks[k] };
-      }).filter(function (x) { return x.t && x.w > 0; }).sort(function (a, b) { return b.w - a.w; }).slice(0, 6);
+      }).filter(function (x) { return x.t && x.w > 0 && !DB.isPv(x.t); }).sort(function (a, b) { return b.w - a.w; }).slice(0, 6);
       var hourMax = Math.max.apply(null, p.hours.concat([0.0001]));
       var html = '';
       html += '<div class="sec-head"><h3>' + T('ملخص') + '</h3></div>';
@@ -1379,7 +1393,10 @@ w.innerHTML = html;
     Taste.recent(300, null).then(function (ev) {
       var w = $('#histWrap');
       if (!w) return;
-      var plays = (ev || []).filter(function (e) { return e.t && e.type !== 'search' && DB.D.tracks[e.t]; });
+      var plays = (ev || []).filter(function (e) {
+        var t = e.t && DB.D.tracks[e.t];
+        return t && !DB.isPv(t) && e.type !== 'search';
+      });
       var searches = (ev || []).filter(function (e) { return e.type === 'search' && e.q; });
       var html = '';
       html += '<div class="sec-head"><h3>' + T('سمعت') + '</h3>' +
@@ -1615,7 +1632,7 @@ w.innerHTML = html;
   function renderPlaylist() {
     var p = DB.D.playlists[S.playlistId];
     if (!p) { S.view = 'library'; renderLibrary(); return; }
-    var list = DB.playlistTracks(p.id);
+    var list = DB.playlistTracks(p.id).filter(function (t) { return t && !DB.isPv(t); });
     var total = list.reduce(function (a, t) { return a + (t.duration || 0); }, 0);
     var mins = Math.round(total / 60);
     var html = '<div class="pl-head">' +
@@ -1800,6 +1817,18 @@ w.innerHTML = html;
           try { if (window.Taste) Taste.log({ type: DB.isLiked(trackId) ? 'like' : 'unlike', t: trackId, view: S.view }); } catch (e) {}
           toast(DB.isLiked(trackId) ? T('اتضافت للمعجب بها') : T('اتشالت من المعجب بها'));
           if (S.view === 'liked') renderLiked();
+        }
+      });
+    }
+    if (t) {
+      var pvNow = DB.isPv(t);
+      items.push({
+        label: pvNow ? T('↩ رجّعه للمكتبة') : T('🚫 اخفيه من كل حتة'),
+        run: function () {
+          DB.setPv(trackId, !pvNow);
+          toast(pvNow ? T('رجع') : T('اتخبى'));
+          try { if (window.Taste) Taste.log({ type: pvNow ? 'unhide' : 'hide', t: trackId, view: S.view }); } catch (e) {}
+          renderView(S.view);
         }
       });
     }
