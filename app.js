@@ -430,30 +430,58 @@
 
   /* ---- previous follows what actually played, not the queue index ---- */
   var HIST_KEY = 'mb_hist', histMark = null;
-  function histLoad() {
-    try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; }
+  /* history is a list plus a pointer, like a browser's back/forward stack */
+  function histState() {
+    try {
+      var h = JSON.parse(localStorage.getItem(HIST_KEY) || 'null');
+      if (h && h.list && typeof h.ptr === 'number') return h;
+      if (Array.isArray(h)) return { list: h, ptr: h.length - 1 };   // older format
+    } catch (e) {}
+    return { list: [], ptr: -1 };
   }
+  function histSave(st) { try { localStorage.setItem(HIST_KEY, JSON.stringify(st)); } catch (e) {} }
   function histPush(id) {
     if (!id) return;
-    var h = histLoad().filter(function (x) { return x !== id; });
-    h.push(id);
-    if (h.length > 60) h = h.slice(-60);
-    try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) {}
+    var st = histState();
+    if (st.list[st.ptr] === id) return;            // already sitting on this entry
+    st.list = st.list.slice(0, st.ptr + 1);        // going back then playing something new drops the forward part
+    st.list.push(id);
+    st.ptr = st.list.length - 1;
+    if (st.list.length > 80) { st.list = st.list.slice(-80); st.ptr = st.list.length - 1; }
+    histSave(st);
+  }
+  function histBack() {
+    var st = histState();
+    while (st.ptr > 0) {
+      st.ptr--;
+      var id = st.list[st.ptr], t = DB.D.tracks[id];
+      if (t && playable(t) && !failedIds[id]) { histSave(st); return t; }
+    }
+    histSave(st);
+    return null;
+  }
+  function histForward() {
+    var st = histState();
+    while (st.ptr < st.list.length - 1) {
+      st.ptr++;
+      var id = st.list[st.ptr], t = DB.D.tracks[id];
+      if (t && playable(t) && !failedIds[id]) { histSave(st); return t; }
+    }
+    histSave(st);
+    return null;
+  }
+  function histJumpTo(id) {
+    var st = histState();
+    for (var i = st.list.length - 1; i >= 0; i--) if (st.list[i] === id) { st.ptr = i; histSave(st); return true; }
+    return false;
+  }
+  function syncQueueIndex(id) {
+    for (var k = 0; k < S.queue.length; k++) if (S.queue[k] && S.queue[k].id === id) { S.qi = k; return; }
   }
   function prevTrack() {
     if (window.Taste) Taste.end('backbtn', audio.currentTime || 0);
-    var h = histLoad(), cur = S.current && S.current.id;
-    for (var i = h.length - 1; i >= 0; i--) {
-      var id = h[i];
-      if (id === cur || failedIds[id]) continue;   // never bounce back into what just failed
-      var t = DB.D.tracks[id];
-      if (!t || !playable(t)) continue;            // stays in history, we step past it
-      for (var k = 0; k < S.queue.length; k++) {
-        if (S.queue[k] && S.queue[k].id === id) { S.qi = k; break; }
-      }
-      loadTrack(t, true);
-      return;
-    }
+    var t = histBack();
+    if (t) { syncQueueIndex(t.id); histMark = t.id; loadTrack(t, true); return; }
     stepBack();                                    // nothing usable in history: walk the queue back
   }
   /* walk the queue backwards, skipping anything unavailable or already failed */
@@ -518,6 +546,10 @@
     S.qi = Math.max(0, S.queue.indexOf(cur));
   }
   function step(d) {
+    if (d > 0) {
+      var fwd = histForward();
+      if (fwd) { syncQueueIndex(fwd.id); histMark = fwd.id; loadTrack(fwd, true); return; }
+    }
     if (!S.queue.length) return;
     if (window.Taste) Taste.end(d > 0 ? 'fwdbtn' : 'backbtn', audio.currentTime || 0);
     var i = S.qi + d;
@@ -1538,7 +1570,14 @@
       try { localStorage.removeItem(PV_PW_KEY); localStorage.removeItem(PV_LOCK_KEY); sessionStorage.removeItem(PV_OK_KEY); } catch (e) {}
       return true;
     },
-    hasShelfPassword: function () { return !!pvGet(PV_PW_KEY); }
+    hasShelfPassword: function () { return !!pvGet(PV_PW_KEY); },
+    history: {
+      state: histState,
+      push: histPush,
+      back: function () { var t = histBack(); return t ? t.id : null; },
+      forward: function () { var t = histForward(); return t ? t.id : null; },
+      jump: histJumpTo
+    }
   };
 
   function renderLibrary() {
