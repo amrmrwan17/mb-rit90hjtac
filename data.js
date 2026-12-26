@@ -195,7 +195,12 @@
 
   /* ---------- queries ---------- */
   function allTracks() {
-    return Object.keys(D.tracks).map(function (k) { return D.tracks[k]; });
+    return Object.keys(D.tracks).map(function (k) { return D.tracks[k]; })
+      .filter(function (t) { return !t.pv; });      // private shelf: never in browse or search
+  }
+  function privateTracks() {
+    return Object.keys(D.tracks).map(function (k) { return D.tracks[k]; })
+      .filter(function (t) { return !!t.pv; });
   }
   function recentTracks(n) {
     var seen = {}, out = [];
@@ -219,7 +224,8 @@
   /* the ride playlist is pinned first everywhere playlists are listed */
   var PINNED = { 'p:wheel': 1, 'p:boost': 2 };
   function playlists() {
-    var all = Object.keys(D.playlists).map(function (k) { return D.playlists[k]; });
+    var all = Object.keys(D.playlists).map(function (k) { return D.playlists[k]; })
+      .filter(function (p) { return p.id !== 'p:boost'; });   // its songs live in the Private shelf
     var pin = all.filter(function (p) { return PINNED[p.id]; })
       .sort(function (a, b) { return PINNED[a.id] - PINNED[b.id]; });
     var rest = all.filter(function (p) { return !PINNED[p.id]; });
@@ -444,7 +450,7 @@
     load: load, save: save, norm: norm, key: key,
     addTrack: addTrack, addArtist: addArtist, addAlbum: addAlbum, addPlaylist: addPlaylist,
     like: like, isLiked: isLiked, play: play, addPlay: addPlay, search: search,
-    allTracks: allTracks, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
+    allTracks: allTracks, privateTracks: privateTracks, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
     playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,

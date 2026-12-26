@@ -1162,7 +1162,7 @@
   function renderLibrary() {
     var st = DB.stats();
     var flagsN = flaggedTracks().length;
-    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')]];
+    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')], ['private', T('خاص')]];
     var html = TH('<h1 class="greet">مكتبتي</h1><div class="seg">') + tabs.map(function (t) {
       return '<button class="seg-b' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -1175,6 +1175,11 @@
         '<span class="th-a">' + libStats().total + T(' أغنية في مكتبتك · ') + libStats().missing + ' ' + T('من غير صوت') + '</span></span></button></div>';
       html += l.length ? noAudioNote(l) + '<div class="rows">' + l.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
         : emptyState(T('مفيش أغاني معجب بها'), T('اضغط القلب في شاشة التشغيل أو من قائمة ⋯ على أي أغنية.'), T('دوّر على أغنية'), 'search');
+    } else if (S.tab === 'private') {
+      var pv = DB.privateTracks();
+      html += pv.length
+        ? noAudioNote(pv) + '<div class="rows">' + pv.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
+        : emptyState(T('مفيش حاجة هنا'), T('المكتبة الخاصة فاضية.'), T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'playlists') {
       var ps = DB.playlists();
       html += '<div class="cards">' + newCard() + ps.map(plCard).join('') + '</div>';

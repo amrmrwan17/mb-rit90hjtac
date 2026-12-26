@@ -14,6 +14,9 @@
   try { window.TH = TH; } catch (e) {}
 
   var EN = {
+    "خاص": "Private",
+    "مفيش حاجة هنا": "Nothing here",
+    "المكتبة الخاصة فاضية.": "The private shelf is empty.",
     "أعمق تراكات": "Deeper cuts",
     "نفس الإحساس، فنانين تانيين": "Same vibe, other artists",
     "اضغط القلب في شاشة التشغيل على أي أغنية.": "Tap the heart on the player on any song.",
