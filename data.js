@@ -238,12 +238,30 @@
     }
     return out;
   }
+  /* Marwan (2026-12-26): these three stay on top of Most played, in this order */
+  var PIN_TOP = ['Roma', 'Nefsy Ahbek', 'Wahdy'];
   function topTracks(n) {
     var c = {};
     D.history.forEach(function (h) { c[h.t] = (c[h.t] || 0) + 1; });
-    return Object.keys(c).filter(function (id) { return D.tracks[id] && !isPv(D.tracks[id]); })
-      .sort(function (a, b) { return c[b] - c[a]; }).slice(0, n || 10)
+    var list = Object.keys(c).filter(function (id) { return D.tracks[id] && !isPv(D.tracks[id]); })
+      .sort(function (a, b) { return c[b] - c[a]; })
       .map(function (id) { return D.tracks[id]; });
+    var pinned = [];
+    PIN_TOP.forEach(function (name) {
+      var want = norm(name), hit = null;
+      list.some(function (t) { if (norm(t.title) === want) { hit = t; return true; } return false; });
+      if (!hit) {
+        Object.keys(D.tracks).some(function (id) {
+          var t = D.tracks[id];
+          if (!t || isPv(t)) return false;
+          if (norm(t.title) === want) { hit = t; return true; }
+          return false;
+        });
+      }
+      if (hit && pinned.indexOf(hit) === -1) pinned.push(hit);
+    });
+    if (pinned.length) list = pinned.concat(list.filter(function (t) { return pinned.indexOf(t) === -1; }));
+    return list.slice(0, n || 10);
   }
   function likedTracks() { return likeList().map(function (id) { return D.tracks[id]; }).filter(function (t) { return t && !isPv(t); }); }
   /* the ride playlist is pinned first everywhere playlists are listed */
