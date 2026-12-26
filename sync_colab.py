@@ -202,7 +202,12 @@ for t in todo[:BATCH]:
         if unreliable:
             return bool(tt) and (tt in nvt or title_ok)
         if wide:
-            return bool(vd_) and abs(vd_ - want) <= 8.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
+            if not vd_:
+                return False
+            d = abs(vd_ - want)
+            if d <= 5.0:
+                return True
+            return d <= 8.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
         return bool(vd_) and abs(vd_ - want) <= 5.0
 
     good = []
