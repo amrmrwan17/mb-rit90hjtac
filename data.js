@@ -398,7 +398,7 @@
       SERVER_PLS[pid] = 1;
       var before = D.playlists[pid];
       var pl = addPlaylist({ id: p.id, name: p.name, desc: p.desc, cover: p.cover, trackIds: ids,
-        source: p.source, externalId: p.externalId, spotifyMade: p.spotifyMade });
+        source: p.source, externalId: p.externalId, spotifyMade: p.spotifyMade, private: p.private });
       if (pl && !before) added.playlists++;
     });
     /* a playlist that came from the server and is no longer in the payload was
