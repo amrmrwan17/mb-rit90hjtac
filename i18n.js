@@ -58,6 +58,7 @@
     "اتشال من الطابور": "Removed from the queue",
     "الطابور اتمسح": "Queue cleared",
     "امسح الطابور": "Clear queue",
+    "مفيش تراك متاح قبله": "Nothing playable before this",
     "أكتر فنانين": "Top artists",
     "إعجاب": "Like",
     "إعجاب ·": "Liked ·",

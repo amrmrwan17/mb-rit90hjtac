@@ -350,7 +350,9 @@
   /* a track that can't play (no file, 404, zero length) never parks the player:
      it is skipped at once, and five failures in a row stop the attempt. */
   var skipFails = 0;
+  var failedIds = {};
   function advanceAfterFail() {
+    if (S.current && S.current.id) failedIds[S.current.id] = 1;
     skipFails++;
     if (skipFails >= 5) {
       skipFails = 0;
@@ -427,7 +429,7 @@
   }
 
   /* ---- previous follows what actually played, not the queue index ---- */
-  var HIST_KEY = 'mb_hist';
+  var HIST_KEY = 'mb_hist', histMark = null;
   function histLoad() {
     try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; }
   }
@@ -443,16 +445,28 @@
     var h = histLoad(), cur = S.current && S.current.id;
     for (var i = h.length - 1; i >= 0; i--) {
       var id = h[i];
-      if (id === cur) continue;
+      if (id === cur || failedIds[id]) continue;   // never bounce back into what just failed
       var t = DB.D.tracks[id];
-      if (!t || !playable(t)) continue;           // unavailable: stays in history, we step past it
+      if (!t || !playable(t)) continue;            // stays in history, we step past it
       for (var k = 0; k < S.queue.length; k++) {
         if (S.queue[k] && S.queue[k].id === id) { S.qi = k; break; }
       }
       loadTrack(t, true);
       return;
     }
-    step(-1);                                      // no history yet: behave like the old back button
+    stepBack();                                    // nothing usable in history: walk the queue back
+  }
+  /* walk the queue backwards, skipping anything unavailable or already failed */
+  function stepBack() {
+    if (!S.queue.length) return;
+    var n = S.queue.length, i = S.qi;
+    for (var k = 1; k <= n; k++) {
+      var j = (i - k + n) % n;
+      if (j === i) break;
+      var t = S.queue[j];
+      if (t && playable(t) && !failedIds[t.id]) { S.qi = j; loadTrack(t, true); return; }
+    }
+    toast(T('مفيش تراك متاح قبله'));
   }
 
   function loadTrack(t, autoplay, startAt) {
@@ -2808,10 +2822,14 @@ w.innerHTML = html;
       skipFails = 0;
       var t = S.current;
       if (!t) return;
+      histMark = t.id;
       histPush(t.id);
       setTimeout(function () { warmTrack(t); }, 12000);
     });
-    audio.addEventListener('loadedmetadata', function () { if (S.current) histPush(S.current.id); });
+    audio.addEventListener('timeupdate', function () {
+      var t = S.current;
+      if (t && audio.currentTime > 3 && histMark !== t.id) { histMark = t.id; histPush(t.id); }
+    });
   }
 
   var recTimer = null;
