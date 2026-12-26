@@ -1162,7 +1162,7 @@
   function renderLibrary() {
     var st = DB.stats();
     var flagsN = flaggedTracks().length;
-    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')], ['private', T('خاص')]];
+    var tabs = [['liked', T('أغاني معجب بها')], ['playlists', T('قوايم')], ['albums', T('ألبومات')], ['artists', T('فنانين')], ['issues', T('فيها مشكلة') + (flagsN ? ' · ' + flagsN : '')], ['history', T('السجل')], ['taste', T('ذوقك')], ['private', T('حاجات مش مهمة')]];
     var html = TH('<h1 class="greet">مكتبتي</h1><div class="seg">') + tabs.map(function (t) {
       return '<button class="seg-b' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -1179,7 +1179,7 @@
       var pv = DB.privateTracks();
       html += pv.length
         ? noAudioNote(pv) + '<div class="rows">' + pv.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
-        : emptyState(T('مفيش حاجة هنا'), T('المكتبة الخاصة فاضية.'), T('دوّر على أغنية'), 'search');
+        : emptyState(T('مفيش حاجة هنا'), '', T('دوّر على أغنية'), 'search');
     } else if (S.tab === 'playlists') {
       var ps = DB.playlists();
       html += '<div class="cards">' + newCard() + ps.map(plCard).join('') + '</div>';
