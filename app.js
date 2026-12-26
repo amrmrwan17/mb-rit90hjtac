@@ -1235,12 +1235,14 @@
         rows = pin.list.map(function (t) {
           var found = null;
           (st.topTracks || []).forEach(function (x) { if (x.id === t.id) found = x; });
-          return { t: t, n: (found ? found.p : 0) + ((site.byId[t.id] || {}).n || 0) };
+          return { t: t, pinned: true, n: (found ? found.p : 0) + ((site.byId[t.id] || {}).n || 0) };
         }).concat(rows);
       }
       var max = rows.length ? Math.max.apply(null, rows.map(function (r) { return r.n || 1; })) : 1;
       w.innerHTML = rows.length
-        ? rows.slice(0, 12).map(function (r) { return srow(r.t.title + ' — ' + (r.t.artist || ''), r.n, max, r.n + '×'); }).join('')
+        ? rows.slice(0, 12).map(function (r) {
+            return srow(r.t.title + ' — ' + (r.t.artist || ''), r.n, max, (r.pinned && !r.n) ? '★' : r.n + '×');
+          }).join('')
         : TH('<p class="hint">لسه مفيش تشغيل.</p>');
       var sl = $('#srcLine');
       if (sl) {
