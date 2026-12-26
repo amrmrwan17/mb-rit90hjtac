@@ -1,0 +1,269 @@
+# Colab-side downloader: reads the live library, fills missing audio, uploads to the worker.
+# Run with:  KEY=<upload key> BATCH=25 python sync_colab.py
+import json, subprocess, urllib.request, urllib.error, urllib.parse, os, re, unicodedata, time
+KEY = os.environ.get("KEY", "")
+BATCH = int(os.environ.get("BATCH", "25"))
+try:
+    _cq = urllib.request.Request("https://amrmrwan17.github.io/mb-rit90hjtac/sync_config.json?cb=" + str(int(time.time())),
+                                 headers={"Cache-Control": "no-cache", "User-Agent": "Mozilla/5.0"})
+    _cfg = json.load(urllib.request.urlopen(_cq))
+    if _cfg.get("batch"):
+        BATCH = int(_cfg["batch"])
+except Exception:
+    pass
+BASE = "https://mb-audio.amrmrwan17.workers.dev"
+LIB = "https://amrmrwan17.github.io/mb-rit90hjtac/library.json"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+DONE = "/workspace/audio-out/done.json"
+
+def norm(s):
+    s = unicodedata.normalize("NFKC", s or "").lower()
+    s = re.sub("[\u064b-\u065f\u0670\u06d6-\u06ed\u0640]", "", s)
+    s = s.translate(str.maketrans({"\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627",
+                                   "\u0671": "\u0627", "\u0649": "\u064a", "\u0626": "\u064a",
+                                   "\u0624": "\u0648", "\u0629": "\u0647"}))
+    s = re.sub(r"[^\w\u0600-\u06ff]+", " ", s, flags=re.UNICODE)
+    return " ".join(s.split())
+
+def yt(args, to=200):
+    try:
+        r = subprocess.run(["python3", "-m", "yt_dlp", "--no-warnings", "--no-playlist"] + args,
+                           capture_output=True, text=True, timeout=to)
+        return r.stdout.strip(), r.stderr.strip()
+    except Exception:
+        return "", "timeout"
+
+def probe(p):
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                            "-of", "default=nw=1:nk=1", p], capture_output=True, text=True, timeout=60)
+        return float(r.stdout.strip())
+    except Exception:
+        return 0.0
+
+def strict_title(vt):
+    x = re.sub(r"(?i)[\(\[]?\s*(official\s*(music\s*)?(video|audio|lyrics?|visualizer)|lyrics?|audio|visualizer|hq|hd)\s*[\)\]]?\s*$", "", vt or "").strip(" -\u2013|")
+    return norm(x)
+
+def strict_artist(ch):
+    c = re.sub(r"(?i)\s*-\s*topic\s*$", "", ch or "").strip()
+    c = re.sub(r"(?i)\s*(vevo|official)\s*$", "", c).strip()
+    return norm(c)
+
+def fails_of(rec):
+    m = re.search(r"(\d+)$", rec or "")
+    return int(m.group(1)) if m else 0
+
+def bump(rec):
+    return re.sub(r"\d+$", "", rec or "fail") + str(fails_of(rec) + 1)
+
+WIDE = "/workspace/audio-out/tmp/wide.json"
+def log_wide(entry):
+    try:
+        cur = json.load(open(WIDE)) if os.path.exists(WIDE) else []
+    except Exception:
+        cur = []
+    cur.append(entry)
+    try:
+        json.dump(cur, open(WIDE, "w"))
+        upload("wide.json", WIDE)
+    except Exception:
+        pass
+
+def upload(slug, path):
+    data = open(path, "rb").read()
+    req = urllib.request.Request(BASE + "/u/" + KEY + "/" + slug, data=data, method="POST",
+                                 headers={"Content-Type": "audio/mpeg", "User-Agent": UA, "Accept": "*/*"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except Exception:
+        return 0
+
+def dz_dur(artist, title):
+    """Authoritative track length from Deezer (no key). None when unmatched."""
+    try:
+        q = urllib.parse.urlencode({"q": artist + " " + title, "limit": "5"})
+        req = urllib.request.Request("https://api.deezer.com/search?" + q, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            j = json.loads(r.read().decode("utf-8", "replace"))
+        ta = norm(artist); tt = norm(title)
+        for r0 in (j.get("data") or []):
+            ra = norm((r0.get("artist") or {}).get("name")); rt = norm(r0.get("title"))
+            if (ta and (ta in ra or ra in ta)) and (rt == tt or (len(tt) > 4 and (tt in rt or rt in tt))):
+                return float(r0.get("duration") or 0)
+        q2 = urllib.parse.urlencode({"q": title, "limit": "8"})
+        req2 = urllib.request.Request("https://api.deezer.com/search?" + q2, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req2, timeout=12) as r2:
+            j2 = json.loads(r2.read().decode("utf-8", "replace"))
+        for r0 in (j2.get("data") or []):
+            rt = norm(r0.get("title"))
+            if rt == tt and tt:
+                return float(r0.get("duration") or 0) or None
+    except Exception:
+        return None
+    return None
+
+_r = urllib.request.Request(LIB + "?cb=" + str(int(time.time())),
+                            headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": UA})
+d = json.load(urllib.request.urlopen(_r))
+todo = [t for t in d["tracks"] if not t.get("file")]
+todo.sort(key=lambda t: -(t.get("plays") or 0))
+_raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
+done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
+SKIP = ("ok", "ok_wide", "verify_fail", "dlfail")
+todo = [t for t in todo if done.get(t["id"]) not in SKIP]
+FIX = "https://amrmrwan17.github.io/mb-rit90hjtac/fix.json"
+try:
+    _fq = urllib.request.Request(FIX + "?cb=" + str(int(time.time())), headers={"Cache-Control": "no-cache", "User-Agent": UA})
+    FIXES = json.load(urllib.request.urlopen(_fq))
+except Exception:
+    FIXES = []
+if FIXES:
+    BADF = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|instrumental|karaoke)", re.I)
+    for fx in FIXES:
+        q = fx.get("q") or ""
+        want = float(fx.get("dur") or 0)
+        slug = fx.get("slug") or ("fix-" + fx.get("id", "").replace("sp:", ""))
+        out, err = yt(["--flat-playlist", "--print", "%(id)s\t%(duration)s\t%(title)s",
+                       "ytsearch12:" + q], 90)
+        pick = None
+        for line in out.splitlines():
+            f2 = line.split("\t")
+            if len(f2) < 3:
+                continue
+            try:
+                dd = float(f2[1] or 0)
+            except Exception:
+                dd = 0
+            if dd and abs(dd - want) <= 2.0 and not BADF.search(f2[2]):
+                pick = (f2[0], dd, f2[2]); break
+        if not pick:
+            print("FIXFAIL", fx.get("id"), "no candidate within 2s"); continue
+        for fn in os.listdir("/workspace/audio-out/tmp"):
+            if fn.endswith(".mp3"):
+                os.remove("/workspace/audio-out/tmp/" + fn)
+        yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+            "-o", "/workspace/audio-out/tmp/o.%(ext)s", "https://youtu.be/" + pick[0]], 300)
+        if not os.path.exists("/workspace/audio-out/tmp/o.mp3"):
+            print("FIXFAIL", fx.get("id"), "download"); continue
+        got = probe("/workspace/audio-out/tmp/o.mp3")
+        if not got or abs(got - want) > 2.0:
+            print("FIXFAIL", fx.get("id"), "len", got, want); continue
+        code = upload(slug, "/workspace/audio-out/tmp/o.mp3")
+        print("FIXOK" if code == 200 else "FIXFAIL", fx.get("id"), slug, round(got, 1), code)
+print("missing", len(todo), "batch", BATCH)
+ok = bad = 0
+t0 = time.time()
+for t in todo[:BATCH]:
+    artist = (t.get("artist") or "").split(",")[0].strip()
+    title = (t.get("title") or "").strip()
+    dz = dz_dur(artist, title)
+    want = dz or float(t.get("duration") or 0)
+    tt = norm(title); na = norm(artist); nac = na.replace(" ", "")
+    unreliable = (dz is None) or want < 45
+    CONSENSUS = None
+    BAD = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|speed\s*up|instrumental|karaoke|8d audio|mashup|reaction|\u0631\u064a\u0645\u0643\u0633|\u0644\u0627\u064a\u0641|\u0643\u0648\u0641\u0631|\u0643\u0627\u0631\u064a\u0648\u0643\u064a)", re.I)
+    BADCH = re.compile(r"(cover|karaoke|instrumental)", re.I)
+    reqbad = bool(BAD.search(title))
+    fails = fails_of(done.get(t["id"]))
+    wide = fails >= 2 and dz is not None
+
+    def fetch(qs):
+        out, err = yt(["--flat-playlist", "--print",
+                       "%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(uploader)s", "ytsearch12:" + qs], 90)
+        res = []
+        for line in out.splitlines():
+            f = line.split("\t")
+            if len(f) < 3:
+                continue
+            try:
+                dd = float(f[2])
+            except Exception:
+                dd = 0
+            ch = ((f[3] if len(f) > 3 else "") + " " + (f[4] if len(f) > 4 else "")).strip()
+            res.append((f[0], f[1], dd, ch))
+        return res
+
+    def ok_cand(x):
+        vid_, vt_, vd_, ch_ = x
+        nvt = norm(vt_); nch = norm(ch_)
+        if not reqbad and BAD.search(vt_):
+            return False
+        if BADCH.search(ch_):
+            return False
+        blob = (nvt + " " + nch).replace(" ", "")
+        art_ok = bool(nac) and nac in blob
+        title_ok = bool(tt) and tt == nvt
+        if not (art_ok or title_ok):
+            return False
+        if unreliable:
+            return bool(tt) and (tt in nvt or title_ok)
+        if wide:
+            return bool(vd_) and abs(vd_ - want) <= 8.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
+        return bool(vd_) and abs(vd_ - want) <= 5.0
+
+    good = []
+    bare = re.sub(r"\(.*?\)|\[.*?\]", " ", title).strip()
+    clean = re.sub(r"(?i)\b(slowed|reverb|sped up|speed up|nightcore|remix|instrumental|edit)\b", " ", bare)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    qlist = [artist + " " + title, title + " " + artist + " audio",
+             artist + " " + bare + " official"]
+    if clean and clean != bare:
+        qlist.append(artist + " " + clean)
+        qlist.append(clean + " " + artist)
+    for qs in qlist:
+        cand = fetch(qs)
+        good = [x for x in cand if ok_cand(x)]
+        if good:
+            break
+    if not good and dz is None:
+        # no reference length: use a duration that at least two title-matching candidates agree on
+        import collections
+        votes = collections.Counter()
+        for c in cand:
+            nct = norm(c[1])
+            if tt and (tt in nct or (len(nct) > 6 and nct in tt)):
+                votes[int(round(c[2] / 3.0))] += 1
+        for bucket, n in votes.most_common(1):
+            if n >= 2:
+                CONSENSUS = bucket * 3.0
+                good = [c for c in cand if c[2] and abs(c[2] - CONSENSUS) <= 3]
+                if good:
+                    print("CONSENSUS", title[:24], CONSENSUS)
+    if not good:
+        if not cand:
+            done[t["id"]] = bump("nosrch"); bad += 1; print("NOSRCH", title[:30]); continue
+        done[t["id"]] = bump("len"); bad += 1
+        print("LEN", title[:26], (cand[0][2] if cand else 0), want); continue
+    good.sort(key=lambda x: abs((x[2] or 0) - (want or (x[2] or 0))))
+    vid, vt, vd, _ch = good[0]
+    fixed = unreliable
+    if fixed:
+        print("FIXLEN", title[:26], vd, want)
+    for f in os.listdir("/workspace/audio-out/tmp"):
+        if f.endswith(".mp3"):
+            os.remove("/workspace/audio-out/tmp/" + f)
+    out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+                   "-o", "/workspace/audio-out/tmp/o.%(ext)s", "https://youtu.be/" + vid], 300)
+    if not os.path.exists("/workspace/audio-out/tmp/o.mp3"):
+        done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
+    dur = probe("/workspace/audio-out/tmp/o.mp3")
+    if wide and dur and want and abs(dur - want) > 5.0 and abs(dur - want) <= 8.0:
+        print("WIDE", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
+        log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
+                  "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "deezer"})
+        done[t["id"]] = "ok_wide"
+    if want and dur and abs(dur - want) > 5.0 and not fixed and not (wide and abs(dur - want) <= 8.0):
+        os.remove("/workspace/audio-out/tmp/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
+        print("VERIFY", t["title"][:26], dur, want); continue
+    slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
+    code = upload(slug, "/workspace/audio-out/tmp/o.mp3")
+    if code in (200, 409):
+        done[t["id"]] = "ok"; ok += 1; print("OK", code, t["title"][:34])
+    else:
+        done[t["id"]] = bump("upload_fail"); bad += 1; print("UPFAIL", code, t["title"][:30])
+    json.dump(done, open(DONE, "w"))
+print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))

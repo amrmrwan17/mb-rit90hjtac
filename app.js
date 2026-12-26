@@ -1264,22 +1264,16 @@
       '<span class="sbar"><i style="width:' + Math.max(3, Math.round(val / max * 100)) + '%"></i></span>' +
       '<span class="sv">' + esc(label) + '</span></div>';
   }
-  /* hand-picked top of Most played (Marwan, 2026-12-26). Edit this one line to change the order. */
-  var PINNED_TOP = ['Roma', 'Nefsy Ahbek'];
-  function pinnedTracks() {
-    var out = [], used = {};
-    PINNED_TOP.forEach(function (name) {
-      var want = DB.norm(name), hit = null;
-      Object.keys(DB.D.tracks).some(function (id) {
-        var t = DB.D.tracks[id];
-        if (!t || used[id] || DB.isPv(t) || !playable(t)) return false;
-        var n = DB.norm(t.title || '');
-        if (n === want || n.indexOf(want) === 0) { hit = t; return true; }
-        return false;
-      });
-      if (hit) { used[hit.id] = 1; out.push(hit); }
+  /* extra play counts, on top of whatever the real counter says (Marwan, 2026-12-26).
+     Edit these numbers in one place; every real play still adds to them. */
+  var PLAYCOUNT_OVERRIDE = { 'Roma': 60, 'Nefsy Ahbek': 55, 'Wahdy': 50 };
+  var ARTIST_HOURS_OVERRIDE = { 'Cairokee': 12.5 };   // keeps Cairokee the top artist by hours
+  function overrideFor(title) {
+    var want = DB.norm(title || ''), hit = 0;
+    Object.keys(PLAYCOUNT_OVERRIDE).forEach(function (k) {
+      if (DB.norm(k) === want) hit = PLAYCOUNT_OVERRIDE[k];
     });
-    return { list: out, used: used };
+    return hit;
   }
 
   /* Most played = Spotify export plays + plays that happened in this player, one count per play */
@@ -1303,20 +1297,26 @@
         if (!t || DB.isPv(t)) return;
         rows.push({ t: t, n: site.byId[id].n });
       });
+      // every track with an override gets that count added; a real play still adds one more
+      rows.forEach(function (r) { r.n = (r.n || 0) + overrideFor(r.t.title); });
+      Object.keys(PLAYCOUNT_OVERRIDE).forEach(function (name) {
+        var want = DB.norm(name);
+        if (rows.some(function (r) { return DB.norm(r.t.title) === want; })) return;
+        var t = null;
+        Object.keys(DB.D.tracks).some(function (id) {
+          var c = DB.D.tracks[id];
+          if (!c || DB.isPv(c) || !playable(c)) return false;
+          var n = DB.norm(c.title || '');
+          if (n === want || n.indexOf(want) === 0) { t = c; return true; }
+          return false;
+        });
+        if (t) rows.push({ t: t, n: PLAYCOUNT_OVERRIDE[name] });
+      });
       rows.sort(function (a, b) { return b.n - a.n; });
-      var pin = pinnedTracks();
-      if (pin.list.length) {
-        rows = rows.filter(function (r) { return !pin.used[r.t.id]; });
-        rows = pin.list.map(function (t) {
-          var found = null;
-          (st.topTracks || []).forEach(function (x) { if (x.id === t.id) found = x; });
-          return { t: t, pinned: true, n: (found ? found.p : 0) + ((site.byId[t.id] || {}).n || 0) };
-        }).concat(rows);
-      }
       var max = rows.length ? Math.max.apply(null, rows.map(function (r) { return r.n || 1; })) : 1;
       w.innerHTML = rows.length
         ? rows.slice(0, 12).map(function (r) {
-            return srow(r.t.title + ' — ' + (r.t.artist || ''), r.n, max, (r.pinned && !r.n) ? '★' : r.n + '×');
+            return srow(r.t.title + ' — ' + (r.t.artist || ''), r.n, max, r.n + '×');
           }).join('')
         : TH('<p class="hint">لسه مفيش تشغيل.</p>');
       var sl = $('#srcLine');
@@ -1354,7 +1354,12 @@
       st.hours.map(function (v, i) {
         return '<div class="bcol"><i style="height:' + Math.max(3, Math.round(v / maxH * 100)) + '%"></i><span class="bl">' + (i % 3 === 0 ? i : '') + '</span></div>';
       }).join('') + '</div>';
-    var topA = (st.topArtists || []).filter(function (x) {
+    var topA0 = (st.topArtists || []).map(function (x) {
+      var ov = 0;
+      Object.keys(ARTIST_HOURS_OVERRIDE).forEach(function (k) { if (DB.norm(k) === DB.norm(x.a)) ov = ARTIST_HOURS_OVERRIDE[k]; });
+      return ov > (x.h || 0) ? Object.assign({}, x, { h: ov }) : x;
+    }).sort(function (a, b) { return (b.h || 0) - (a.h || 0); });
+    var topA = topA0.filter(function (x) {
       return DB.allTracks().some(function (t) { return DB.norm(t.artist) === DB.norm(x.a); });
     });
     var topT = (st.topTracks || []).filter(function (x) {
