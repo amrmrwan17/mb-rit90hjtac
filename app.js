@@ -487,12 +487,16 @@
   /* walk the queue backwards, skipping anything unavailable or already failed */
   function stepBack() {
     if (!S.queue.length) return;
+    var st = histState();
+    var ahead = {};                                  // what prev already walked back over: never bounce into it
+    st.list.slice(st.ptr + 1).forEach(function (id) { ahead[id] = 1; });
+    if (S.current) ahead[S.current.id] = 1;
     var n = S.queue.length, i = S.qi;
     for (var k = 1; k <= n; k++) {
       var j = (i - k + n) % n;
       if (j === i) break;
       var t = S.queue[j];
-      if (t && playable(t) && !failedIds[t.id]) { S.qi = j; loadTrack(t, true); return; }
+      if (t && playable(t) && !failedIds[t.id] && !ahead[t.id]) { S.qi = j; loadTrack(t, true); return; }
     }
     toast(T('مفيش تراك متاح قبله'));
   }
