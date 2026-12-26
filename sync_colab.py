@@ -184,6 +184,11 @@ for t in todo[:BATCH]:
     fails = fails_of(done.get(t["id"]))
     wide = fails >= 2 and dz is not None
     prio = _prio(t) == 0
+    # Marwan (2026-12-26): the Deezer studio-session cuts have no YouTube upload - record and move on
+    if re.search(r'a3det mazika|deezer sessions', (t.get('title') or '').lower()):
+        done[t['id']] = 'unavailable'
+        print('UNAVAIL', title[:30])
+        continue
 
     def fetch(qs):
         out, err = yt(["--flat-playlist", "--print",
