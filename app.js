@@ -1247,8 +1247,30 @@
     var st = window.LIBSTATS;
     if (!st) return [];
     var list = st.topTaste || st.topTracks || [];
-    return list.map(function (x) { return DB.D.tracks[x.id]; })
-      .filter(function (t) { return t && !DB.isPv(t); }).slice(0, n || 6);
+    /* the boost has to weigh in here too: this list is the one the home page shows,
+       and the export counts alone would hide Roma/Nefsy/Wahdy */
+    var rows = list.map(function (x) {
+      var t = DB.D.tracks[x.id];
+      if (!t || DB.isPv(t)) return null;
+      var ov = overrideFor(t.title);
+      return { t: t, w: (x.p || 0) + ov + (ov && DB.boostFor ? DB.boostFor(t.title, 1) : 0) };
+    }).filter(Boolean);
+    Object.keys(PLAYCOUNT_OVERRIDE).forEach(function (name) {
+      var want = DB.norm(name);
+      if (rows.some(function (r) { return DB.norm(r.t.title) === want; })) return;
+      Object.keys(DB.D.tracks).some(function (id) {
+        var c = DB.D.tracks[id];
+        if (!c || DB.isPv(c) || !playable(c)) return false;
+        var nn = DB.norm(c.title || '');
+        if (nn === want || nn.indexOf(want) === 0) {
+          rows.push({ t: c, w: PLAYCOUNT_OVERRIDE[name] + (DB.boostFor ? DB.boostFor(c.title, 1) : 0) });
+          return true;
+        }
+        return false;
+      });
+    });
+    rows.sort(function (a, b) { return b.w - a.w; });
+    return rows.map(function (r) { return r.t; }).slice(0, n || 6);
   }
 
   /* engine-driven rows: mode comes from behaviour, never from a manual pick */
@@ -1387,7 +1409,7 @@
           if (n === want || n.indexOf(want) === 0) { t = c; return true; }
           return false;
         });
-        if (t) rows.push({ t: t, n: PLAYCOUNT_OVERRIDE[name] });
+        if (t) rows.push({ t: t, n: PLAYCOUNT_OVERRIDE[name] + (DB.boostFor ? DB.boostFor(t.title, 1) : 0) });
       });
       rows.sort(function (a, b) { return b.n - a.n; });
       var max = rows.length ? Math.max.apply(null, rows.map(function (r) { return r.n || 1; })) : 1;
