@@ -1190,7 +1190,7 @@
           '<span class="th-main"><span class="th-t">' + esc(a.name) + T('</span><span class="th-a">فنان</span></span></button>');
       }).join('') + '</div>' : emptyState(T('مفيش فنانين لسه'), T('الفنانين بيتجمعوا من أغانيك المستوردة أو المضافة.'), T('دوّر على أغنية'), 'search');
     }
-    if (S.tab !== 'history') html += '<p class="stats">' + st.tracks + T(' أغنية · ') + st.playlists + T(' قايمة · ') + st.likes + T(' إعجاب · ') + st.history + T(' تشغيل مسجّل</p>');
+    if (S.tab !== 'history') html += '<p class="stats">' + libStats().total + T(' أغنية · ') + st.playlists + T(' قايمة · ') + st.likes + T(' إعجاب · ') + st.history + T(' تشغيل مسجّل</p>');
     $('#view').innerHTML = html;
     setActiveTab('library');
     if (S.tab === 'history') fillHistory();
