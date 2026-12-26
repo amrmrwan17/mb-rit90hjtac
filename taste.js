@@ -272,7 +272,7 @@
       });
     }).then(function (events) {
       var p = { tracks: {}, artists: {}, hours: new Array(24).fill(0), dows: new Array(7).fill(0), n: events.length, lastTs: 0, events: [], hourVibe: new Array(24).fill(null), artistVibe: {} };
-      var SKIP_WINDOW = 14 * 86400000, now = Date.now();
+      var SKIP_WINDOW = 60 * 60 * 1000, now = Date.now();   // a skip hides a track for one hour only
       var hvAcc = [], avAcc = {};
       events.forEach(function (e) {
         // playlist membership is a standing signal, not something that fades with age
@@ -285,7 +285,7 @@
         tr.w += w; tr.n++;
         tr.ms += e.ms || 0;
         if (e.ts > tr.last) tr.last = e.ts;
-        if (e.skipped) { tr.skip++; if (now - e.ts < SKIP_WINDOW) tr.skipRecent = (tr.skipRecent || 0) + 1; }
+        if (e.skipped) { tr.skip++; if (now - e.ts < SKIP_WINDOW) tr.skippedAt = Math.max(tr.skippedAt || 0, e.ts); }
         var meta = (window.DB && DB.D.tracks[e.t]) || null;
         var akey = meta && meta.artist ? DB.norm(meta.artist) : null;
         if (akey) {
@@ -381,13 +381,14 @@
     if (ctx.mode === 'flow' && ctx.recentArtists[a]) s -= 0.35;
     if (opts.notArtist && a === opts.notArtist) s -= 2.5;
     if (ctx.lastIds[id]) s -= 3.0;
-    if (tr.skipRecent) s -= 0.9 * Math.min(3, tr.skipRecent);
+    if (tr.skippedAt && Date.now() - tr.skippedAt < 3600000) return -1e9;   // skipped in the last hour: out of suggestions
+    if (tr.skippedAt && Date.now() - tr.skippedAt < 3 * 3600000) s -= 0.6;   // just past the hour: ease back in
     if (ctx.skippedVibes.length && v) {
       for (var i = 0; i < ctx.skippedVibes.length; i++) {
         if (vdist(ctx.skippedVibes[i], v) < 0.1) { s -= 0.85; break; }
       }
     }
-    if (tr.last && Date.now() - tr.last < 2 * 86400000) s -= 0.7;
+    if (tr.last && Date.now() - tr.last < 12 * 3600000) s -= 0.5;
     var hv = p.hourVibe[ctx.hour];
     if (hv && v) s += (1 - vdist(v, hv)) * 0.5;
     s += (tr.w || 0) * 0.05;
