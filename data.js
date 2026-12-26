@@ -238,30 +238,34 @@
     }
     return out;
   }
-  /* Marwan (2026-12-26): these three stay on top of Most played, in this order */
-  var PIN_TOP = ['Roma', 'Nefsy Ahbek', 'Wahdy'];
+  /* Marwan (2026-12-26 9:25 PM): a big boost now that fades with time.
+     weight = real plays + boost0 * scale * 0.5^(days / half-life). A real play adds to
+     the plays side, so a track he keeps playing stays up and one he drops sinks. */
+  var BOOST0 = { 'Roma': 60, 'Nefsy Ahbek': 55, 'Wahdy': 50 };
+  var BOOST_START = Date.parse('2026-12-26T00:00:00+02:00');
+  var BOOST_HALFLIFE_DAYS = 14;
+  function boostBase(title) {
+    var want = norm(title), base = 0;
+    Object.keys(BOOST0).forEach(function (k) { if (norm(k) === want) base = BOOST0[k]; });
+    return base;
+  }
+  function boostFor(title, scale) {
+    var base = boostBase(title);
+    if (!base) return 0;
+    var days = Math.max(0, (Date.now() - BOOST_START) / 86400000);
+    return base * (scale || 1) * Math.pow(0.5, days / BOOST_HALFLIFE_DAYS);
+  }
   function topTracks(n) {
     var c = {};
     D.history.forEach(function (h) { c[h.t] = (c[h.t] || 0) + 1; });
     var list = Object.keys(c).filter(function (id) { return D.tracks[id] && !isPv(D.tracks[id]); })
-      .sort(function (a, b) { return c[b] - c[a]; })
-      .map(function (id) { return D.tracks[id]; });
-    var pinned = [];
-    PIN_TOP.forEach(function (name) {
-      var want = norm(name), hit = null;
-      list.some(function (t) { if (norm(t.title) === want) { hit = t; return true; } return false; });
-      if (!hit) {
-        Object.keys(D.tracks).some(function (id) {
-          var t = D.tracks[id];
-          if (!t || isPv(t)) return false;
-          if (norm(t.title) === want) { hit = t; return true; }
-          return false;
-        });
-      }
-      if (hit && pinned.indexOf(hit) === -1) pinned.push(hit);
-    });
-    if (pinned.length) list = pinned.concat(list.filter(function (t) { return pinned.indexOf(t) === -1; }));
-    return list.slice(0, n || 10);
+      .map(function (id) { return { t: D.tracks[id], n: c[id] }; });
+    var maxReal = 0;
+    list.forEach(function (r) { if (!boostBase(r.t.title)) maxReal = Math.max(maxReal, r.n); });
+    var scale = maxReal ? (maxReal * 1.15) / 60 : 1;      // today the top boost sits just above the real top
+    list.forEach(function (r) { r.n += boostFor(r.t.title, scale); });
+    list.sort(function (a, b) { return b.n - a.n; });
+    return list.slice(0, n || 10).map(function (r) { return r.t; });
   }
   function likedTracks() { return likeList().map(function (id) { return D.tracks[id]; }).filter(function (t) { return t && !isPv(t); }); }
   /* the ride playlist is pinned first everywhere playlists are listed */
@@ -544,7 +548,7 @@
     like: like, isLiked: isLiked, play: play, addPlay: addPlay, search: search,
     allTracks: allTracks, privateTracks: privateTracks, isPv: isPv, setPv: setPv, pvBase: pvBase, pvList: pvList, pvReload: pvLoad, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
     playlists: playlists, privatePlaylists: privatePlaylists, albums: albums, artists: artists, playlistTracks: playlistTracks,
-    find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
+    find: find, mergeImport: mergeImport, boostFor: boostFor, boostBase: boostBase, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,
     applyPlNames: applyPlNames, plNameOverrides: plNameOverrides,
     addToPlaylist: addToPlaylist, removeFromPlaylist: removeFromPlaylist, moveInPlaylist: moveInPlaylist

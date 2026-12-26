@@ -1374,16 +1374,11 @@
       });
       // every track with an override gets that count added; a real play still adds one more
       rows.forEach(function (r) { r.n = (r.n || 0) + overrideFor(r.t.title); });
-      /* Marwan wants Roma / Nefsy Ahbek / Wahdy on top of Most played no matter how the
-         history grows: they are pinned above the highest real count, in that order. */
+      /* the boost decays (half-life 14 days): playing it keeps it up, dropping it sinks it */
       var _maxReal = 0;
       rows.forEach(function (r) { if (!overrideFor(r.t.title)) _maxReal = Math.max(_maxReal, r.n || 0); });
-      var _pin = 0;
-      Object.keys(PLAYCOUNT_OVERRIDE).forEach(function (name) {
-        var want = DB.norm(name);
-        rows.forEach(function (r) { if (DB.norm(r.t.title) === want) r.n = _maxReal + (30 - _pin * 10); });
-        _pin++;
-      });
+      var _scale = _maxReal ? (_maxReal * 1.15) / 60 : 1;
+      rows.forEach(function (r) { if (overrideFor(r.t.title) && DB.boostFor) r.n += DB.boostFor(r.t.title, _scale); });
       Object.keys(PLAYCOUNT_OVERRIDE).forEach(function (name) {
         var want = DB.norm(name);
         if (rows.some(function (r) { return DB.norm(r.t.title) === want; })) return;
