@@ -260,6 +260,17 @@
     D.history.forEach(function (h) { c[h.t] = (c[h.t] || 0) + 1; });
     var list = Object.keys(c).filter(function (id) { return D.tracks[id] && !isPv(D.tracks[id]); })
       .map(function (id) { return { t: D.tracks[id], n: c[id] }; });
+    /* a boosted track with no plays yet still belongs in the ranking */
+    Object.keys(BOOST0).forEach(function (name) {
+      var want = norm(name);
+      if (list.some(function (r) { return norm(r.t.title) === want; })) return;
+      Object.keys(D.tracks).some(function (id) {
+        var t = D.tracks[id];
+        if (!t || isPv(t)) return false;
+        if (norm(t.title) === want) { list.push({ t: t, n: 0 }); return true; }
+        return false;
+      });
+    });
     var maxReal = 0;
     list.forEach(function (r) { if (!boostBase(r.t.title)) maxReal = Math.max(maxReal, r.n); });
     var scale = maxReal ? (maxReal * 1.15) / 60 : 1;      // today the top boost sits just above the real top
