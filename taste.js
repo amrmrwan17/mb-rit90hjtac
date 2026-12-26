@@ -254,17 +254,26 @@
      keys are normalised artist names (lowercase, no punctuation). 1 = no change. */
   var ARTIST_BOOST = { 'cairokee': 1.30 };   // Cairokee up (Marwan, 2026-12-26)
   var FUNK_W = 0.25;                          // funk at a quarter of its weight (Marwan, 2026-12-26)
+  var PHONK_W = 0.25;                         // phonk too (Marwan, 2026-12-26)
   var FUNK_PAT = /(^|\W)funk|\bmtg\b|\bmc\s|brazilian/;
+  var PHONK_PAT = /phonk|havoc!|murder in my mind|\bslay!|kordhell|eternxlkz|mvsterious|andromeda|sayfalse|ogryzek|xxephyrr|noiprocses|healer|zemvx|\bdxrk\b|\bgxf\b/;
   function isFunk(id) {
     var m = metaOf(id);
     if (!m) return false;
     var hay = DB.norm((m.artist || '') + ' ' + (m.title || '') + ' ' + (m.album || ''));
     return FUNK_PAT.test(hay);
   }
+  function isPhonk(id) {
+    var m = metaOf(id);
+    if (!m) return false;
+    var hay = DB.norm((m.artist || '') + ' ' + (m.title || '') + ' ' + (m.album || ''));
+    return PHONK_PAT.test(hay);
+  }
   function boostOf(id) {
     var a = artistOf(id);
     var w = (a && ARTIST_BOOST[a]) || 1;
     if (isFunk(id)) w *= FUNK_W;
+    if (isPhonk(id)) w *= PHONK_W;
     return w;
   }
   function setBoost(name, w) {
@@ -580,6 +589,7 @@
     features: function () { return FEAT; }, recent: recent, clear: clear, seedPlaylist: seedPlaylist,
     sitePlays: sitePlays, artistBoost: function () { return ARTIST_BOOST; }, setBoost: setBoost,
     setFunk: function (w) { FUNK_W = Number(w) || 1; return FUNK_W; }, funkW: function () { return FUNK_W; },
+    setPhonk: function (w) { PHONK_W = Number(w) || 1; return PHONK_W; }, phonkW: function () { return PHONK_W; },
     supported: !!window.indexedDB
   };
 })();

@@ -513,6 +513,27 @@
     S.qi = i;
     loadTrack(S.queue[i], true);
   }
+  function removeFromQueue(id) {
+    var i = -1;
+    for (var k = 0; k < S.queue.length; k++) if (S.queue[k] && S.queue[k].id === id) { i = k; break; }
+    if (i < 0) return false;
+    var wasCurrent = (i === S.qi);
+    S.queue.splice(i, 1);
+    if (i < S.qi) S.qi--;
+    if (wasCurrent) {
+      if (S.queue.length) { S.qi = Math.min(S.qi, S.queue.length - 1); loadTrack(S.queue[S.qi], true); }
+      else { S.qi = -1; try { audio.pause(); } catch (e) {} }
+    }
+    renderPlayer();
+    return true;
+  }
+  function clearQueue() {
+    var cur = S.current;
+    S.queue = cur ? [cur] : [];
+    S.qi = cur ? 0 : -1;
+    renderPlayer();
+    toast(T('الطابور اتمسح'));
+  }
   function sameCurrent(t) {
     return !!(t && S.current && t.id === S.current.id && audio.src);
   }
@@ -2158,9 +2179,13 @@ w.innerHTML = html;
     $('#pDur').textContent = fmt(d);
     var q = S.queue.slice(S.qi + 1);
     $('#queue').innerHTML = q.length ? q.map(function (x, i) {
-      return '<button class="qrow" data-qi="' + (S.qi + 1 + i) + '">' + cover(x) +
-        '<span class="th-main"><span class="th-t">' + esc(x.title) + '</span><span class="th-a">' + esc(x.artist || '') + '</span></span></button>';
+      return '<div class="qwrap"><button class="qrow" data-qi="' + (S.qi + 1 + i) + '">' + cover(x) +
+        '<span class="th-main"><span class="th-t" dir="auto">' + esc(x.title) + '</span>' +
+        '<span class="th-a" dir="auto">' + esc(x.artist || '') + '</span></span></button>' +
+        '<button class="qx" data-rmq="' + esc(x.id) + '"' + T(' aria-label="شيله من الطابور">✕</button>') + '</div>';
     }).join('') : TH('<p class="hint">مفيش حاجة بعد كده.</p>');
+    var qh = $('#qClear');
+    if (qh) qh.hidden = !S.queue.length;
   }
   function setActiveTab(name) {
     $$('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
@@ -2241,6 +2266,12 @@ w.innerHTML = html;
           try { if (window.Taste) Taste.log({ type: pvNow ? 'unhide' : 'hide', t: trackId, view: S.view }); } catch (e) {}
           renderView(S.view);
         }
+      });
+    }
+    if (t && S.queue.some(function (x) { return x && x.id === trackId; })) {
+      items.push({
+        label: T('✕ شيله من الطابور'),
+        run: function () { removeFromQueue(trackId); toast(T('اتشال من الطابور')); }
       });
     }
     if (plCtx) {
@@ -2535,6 +2566,8 @@ w.innerHTML = html;
       if (el.dataset.album) { S.albumId = el.dataset.album; go('album'); return; }
       if (el.dataset.artistPlay) { playList(artistTracks(S.artistId), 0); return; }
       if (el.dataset.artistShuffle) { var at = artistTracks(S.artistId); S.shuffle = true; playList(at, Math.floor(Math.random() * Math.max(1, at.length))); return; }
+      if (el.dataset.rmq) { removeFromQueue(el.dataset.rmq); return; }
+      if (el.dataset.clearq) { clearQueue(); return; }
       if (el.dataset.albumPlay) { playList(albumTracks(S.albumId), 0); return; }
       if (el.dataset.likedPlay) { playList(DB.likedTracks(), 0); return; }
       if (el.dataset.likedShuffle) { var lt = DB.likedTracks(); S.shuffle = true; playList(lt, Math.floor(Math.random() * Math.max(1, lt.length))); return; }

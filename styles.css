@@ -634,3 +634,10 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .gate-in{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--ln,#2a2a2a);
   background:var(--bg,#0b0b0b);color:var(--tx,#fff);font:inherit;font-size:15px;direction:ltr}
 .gate-err{margin:0;min-height:16px;font-size:12px;color:var(--g,#e11d2e)}
+
+/* queue rows with a remove button */
+.qwrap{display:flex;align-items:center;gap:6px}
+.qwrap .qrow{flex:1;min-width:0}
+.qx{border:0;background:none;color:var(--mu);font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.qx:hover{color:var(--tx)}
+.qclear{font-size:12px;margin-inline-start:8px}
