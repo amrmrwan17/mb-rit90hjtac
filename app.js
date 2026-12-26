@@ -347,12 +347,39 @@
     }
   }
 
+  /* a track that can't play (no file, 404, zero length) never parks the player:
+     it is skipped at once, and five failures in a row stop the attempt. */
+  var skipFails = 0;
+  function advanceAfterFail() {
+    skipFails++;
+    if (skipFails >= 5) {
+      skipFails = 0;
+      try { audio.pause(); } catch (e) {}
+      toast(T('٥ تراكات ورا بعض مش موجودة — وقفت المحاولة'));
+      return;
+    }
+    var n = S.queue.length, i = S.qi;
+    for (var k = 1; k <= n; k++) {
+      var j = (i + k) % n;
+      if (j === i) break;
+      var nx = S.queue[j];
+      if (nx && playable(nx)) { S.qi = j; loadTrack(nx, true); return; }
+    }
+    try { audio.pause(); } catch (e) {}
+    toast(T('مفيش تراك متاح بعده'));
+  }
+
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
     var raw = trackUrl(t);
-    if (!raw) { setMeta(t); renderBar(); renderPlayer(); toast(T('التراك ده لسه من غير ملف صوت — ضيف الملف وهو يشتغل')); return; }
+    if (!raw) {
+      setMeta(t); renderBar(); renderPlayer();
+      toast(T('«') + t.title + T('» لسه من غير صوت — بعدّي للي بعده'));
+      advanceAfterFail();
+      return;
+    }
     setMeta(t);
     ensureAhead(4);
     DB.play(t.id);
@@ -360,7 +387,7 @@
     if (S.extras) loadLyrics(t);
     renderBar(); renderPlayer(); saveState();
     resolveUrl(t).then(function (u) {
-      if (!u) { toast(T('الملف الصوتي مش موجود على الجهاز')); return; }
+      if (!u) { toast(T('«') + t.title + T('» مش موجود على الجهاز — بعدّي')); advanceAfterFail(); return; }
       if (S.current !== t) return;
       try { audio.crossOrigin = (corsClass(t) && !localUrl(u)) ? 'anonymous' : null; } catch (e) {}
       audio.src = u;
@@ -373,8 +400,12 @@
     else audio.pause();
   }
   function setQueue(list, index) {
-    S.queue = list.slice();
-    S.qi = index || 0;
+    var target = list[index || 0];
+    var keep = list.filter(function (t) { return t && playable(t); });
+    var at = target ? keep.indexOf(target) : 0;
+    if (at < 0) at = 0;                       // clicked a track with no audio: start at the next playable one
+    S.queue = keep;
+    S.qi = at;
     if (S.shuffle) shuffleQueue();
   }
   function shuffleQueue() {
@@ -990,7 +1021,8 @@
   function fillEng(sel, ids) {
     var w = document.querySelector(sel);
     if (!w) return;
-    var ts = (ids || []).map(function (id) { return DB.D.tracks[id]; }).filter(function (t) { return t && !DB.isPv(t); });
+    var ts = (ids || []).map(function (id) { return DB.D.tracks[id]; })
+      .filter(function (t) { return t && !DB.isPv(t) && playable(t); });
     w.innerHTML = ts.length ? ts.map(function (t, i) { return rowHTML(t, i); }).join('')
       : TH('<p class="hint">لسه محتاج أسمع منك أكتر.</p>');
   }
@@ -1016,7 +1048,7 @@
   function recSection(row, n) {
     var ids = (row.ids || []).filter(function (id) {
       var t = DB.D.tracks[id];
-      return t && !DB.isPv(t);
+      return t && !DB.isPv(t) && playable(t);
     }).slice(0, n || 6);
     var ts = ids.map(function (id) { return DB.D.tracks[id]; }).filter(Boolean);
     if (!ts.length) return '';
@@ -2389,11 +2421,15 @@ w.innerHTML = html;
     });
     audio.addEventListener('error', function () {
       var t = S.current;
-      var msg = t ? (T('مش قادر أشغّل «') + t.title + T('» — المصدر مش راضي يفتح. جرّب أغنية تانية.'))
-                  : T('المصدر مش راضي يفتح الملف.');
-      toast(msg);
       if (!$('#player').hidden) $('#pDur').textContent = '—';
+      toast(t ? (T('«') + t.title + T('» مش راضي يفتح — بعدّي')) : T('المصدر مش راضي يفتح الملف'));
+      advanceAfterFail();
     });
+    audio.addEventListener('loadedmetadata', function () {
+      if (!audio.duration || !isFinite(audio.duration) || audio.duration <= 0) { advanceAfterFail(); return; }
+      skipFails = 0;
+    });
+    audio.addEventListener('playing', function () { skipFails = 0; });
   }
 
   var recTimer = null;
