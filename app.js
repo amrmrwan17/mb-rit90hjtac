@@ -1389,10 +1389,33 @@
   }
   function pvClearFails() { pvPut(PV_LOCK_KEY, { n: 0, until: 0 }); }
   function closeGate() { var g = $('#pvGate'); if (g) g.remove(); }
+  /* The hidden tracks are not in library.json at all: they live in a separate payload
+     that is only fetched after the gate opens. Today it is plain JSON; the decrypt
+     step for a PBKDF2 + AES-GCM payload belongs right here in loadShelf(). */
+  var shelfPromise = null;
+  function loadShelf() {
+    if (shelfPromise) return shelfPromise;
+    shelfPromise = fetch('pv.json?b=' + (window.BUILD || 0), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : { tracks: [] }; })
+      .then(function (d) {
+        var list = d.tracks || [];
+        if (!window.LIBPV) window.LIBPV = {};
+        list.forEach(function (t) {
+          t.pv = 1;
+          DB.D.tracks[t.id] = t;
+          window.LIBPV[t.id] = 1;
+        });
+        return list;
+      })
+      .catch(function () { shelfPromise = null; return []; });
+    return shelfPromise;
+  }
   function openShelf() {
     closeGate();
-    S.tab = 'private';
-    go('library', { force: true });
+    loadShelf().then(function () {
+      S.tab = 'private';
+      go('library', { force: true });
+    });
   }
   function gateShell(title, sub, fields, btn, onSubmit) {
     closeGate();
@@ -1449,10 +1472,39 @@
       });
   }
   function openPrivate() {
-    if (!window.crypto || !crypto.subtle) { toast(T('المتصفح مش بيدعم الحماية')); return; }
     try { if (sessionStorage.getItem(PV_OK_KEY) === '1') { openShelf(); return; } } catch (e) {}
-    if (!pvGet(PV_PW_KEY)) showSetPassword(); else showAskPassword();
+    if (!pvGet(PV_PW_KEY)) {
+      // no password registered on this device: there is no way in from the UI at all
+      gateShell(T('القسم مقفول'), T('مفيش باسوورد متسجل على الجهاز ده'),
+        '', T('تمام'), closeGate);
+      return;
+    }
+    if (!window.crypto || !crypto.subtle) { toast(T('المتصفح مش بيدعم الحماية')); return; }
+    showAskPassword();
   }
+
+  /* One-time registration, run by hand on his own device from the browser console:
+       MRWAN.setShelfPassword('the password')     then reload is not needed
+       MRWAN.clearShelfPassword()                 to forget this device          */
+  window.MRWAN = {
+    setShelfPassword: function (pw) {
+      pw = String(pw || '');
+      if (pw.length < 4) return Promise.reject(new Error('at least 4 characters'));
+      if (!window.crypto || !crypto.subtle) return Promise.reject(new Error('no crypto'));
+      var salt = pvRand();
+      return pvHash(pw, salt).then(function (h) {
+        pvPut(PV_PW_KEY, { salt: salt, hash: h });
+        pvClearFails();
+        try { sessionStorage.setItem(PV_OK_KEY, '1'); } catch (e) {}
+        return true;
+      });
+    },
+    clearShelfPassword: function () {
+      try { localStorage.removeItem(PV_PW_KEY); localStorage.removeItem(PV_LOCK_KEY); sessionStorage.removeItem(PV_OK_KEY); } catch (e) {}
+      return true;
+    },
+    hasShelfPassword: function () { return !!pvGet(PV_PW_KEY); }
+  };
 
   function renderLibrary() {
     var st = DB.stats();

@@ -41,6 +41,8 @@
     "مفيش تراك متاح بعده": "Nothing playable after this",
     "المتصفح مش سامح بالنافذة العائمة": "The browser blocked the floating window",
     "حط باسوورد للقسم": "Set a password for this section",
+    "مفيش باسوورد متسجل على الجهاز ده": "No password is registered on this device",
+    "تمام": "OK",
     "مرة واحدة بس — هيتخزن مشفّر على الجهاز ده": "Once only - it is stored hashed on this device",
     "حفظ": "Save",
     "٤ حروف على الأقل": "At least 4 characters",
