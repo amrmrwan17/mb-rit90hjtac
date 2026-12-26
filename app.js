@@ -914,7 +914,7 @@
     var quick = (top.length ? top : (recent.length ? recent : DB.allTracks().slice(0, 6)));
     if (!quick.some(playable)) quick = DB.allTracks().filter(playable).slice(0, 6);
     var html = '<h1 class="greet">' + (new Date().getHours() < 12 ? T('صباح الخير') : T('مساء الخير')) + '</h1>';
-    html += '<div class="chips"><button class="chip" data-go="stats">▦ ' + T('رقمك') + ' · 405.7' + T(' ساعة') + '</button>' +
+    html += '<div class="chips"><button class="chip" data-go="stats">▦ ' + T('رقمك') + ' · 405.7' + ' '+T('ساعة') + '</button>' +
       '<button class="chip" data-go="discover">✦ ' + T('اقتراحاتك') + '</button></div>';
     if (!recRows().length) html += forYouBlock();
     if (!stats.tracks) {
@@ -1061,7 +1061,7 @@
       }).join('') + '</div>';
     var maxA = st.topArtists.length ? st.topArtists[0].h : 1;
     html += TH('<div class="sec-head"><h3>أكتر فنانين</h3></div>') +
-      st.topArtists.slice(0, 12).map(function (x) { return srow(x.a, x.h, maxA, x.h + T(' ساعة')); }).join('');
+      st.topArtists.slice(0, 12).map(function (x) { return srow(x.a, x.h, maxA, x.h + ' '+T('ساعة')); }).join('');
     var maxT = st.topTracks.length ? st.topTracks[0].p : 1;
     html += TH('<div class="sec-head"><h3>أكتر تراكات</h3></div>') +
       st.topTracks.slice(0, 12).map(function (x) { return srow(x.t + ' — ' + x.a, x.p, maxT, x.p + '×'); }).join('');
