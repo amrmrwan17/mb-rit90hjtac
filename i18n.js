@@ -222,8 +222,8 @@
     "الصوت اتضاف · ": "Audio added · ",
   };
 
-  var lang = 'en';
-  try { lang = localStorage.getItem('mb_lang') || 'en'; } catch (e) {}
+  var lang = 'ar';
+  try { localStorage.setItem('mb_lang', 'ar'); } catch (e) {}
 
   function t(s) {
     return (lang === 'en' && EN[s] !== undefined) ? EN[s] : s;
@@ -252,7 +252,7 @@
   }
 
   function set(l, save) {
-    lang = (l === 'ar') ? 'ar' : 'en';
+    lang = 'ar';
     if (save) { try { localStorage.setItem('mb_lang', lang); } catch (e) {} }
     var root = document.documentElement;
     root.lang = lang;

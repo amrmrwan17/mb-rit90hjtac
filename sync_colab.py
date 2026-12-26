@@ -174,8 +174,14 @@ for t in todo[:BATCH]:
 
     good = []
     bare = re.sub(r"\(.*?\)|\[.*?\]", " ", title).strip()
-    for qs in [artist + " " + title, title + " " + artist + " audio",
-               artist + " " + bare + " official"]:
+    clean = re.sub(r"(?i)\b(slowed|reverb|sped up|speed up|nightcore|remix|instrumental|edit)\b", " ", bare)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    qlist = [artist + " " + title, title + " " + artist + " audio",
+             artist + " " + bare + " official"]
+    if clean and clean != bare:
+        qlist.append(artist + " " + clean)
+        qlist.append(clean + " " + artist)
+    for qs in qlist:
         cand = fetch(qs)
         good = [x for x in cand if ok_cand(x)]
         if good:
