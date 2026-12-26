@@ -434,7 +434,10 @@
   function histState() {
     try {
       var h = JSON.parse(localStorage.getItem(HIST_KEY) || 'null');
-      if (h && h.list && typeof h.ptr === 'number') return h;
+      if (h && h.list && typeof h.ptr === 'number') {
+        if (h.list.length > 15) { var cut = h.list.length - 15; h.list = h.list.slice(-15); h.ptr = Math.max(0, h.ptr - cut); }
+        return h;
+      }
       if (Array.isArray(h)) return { list: h, ptr: h.length - 1 };   // older format
     } catch (e) {}
     return { list: [], ptr: -1 };
@@ -447,7 +450,7 @@
     st.list = st.list.slice(0, st.ptr + 1);        // going back then playing something new drops the forward part
     st.list.push(id);
     st.ptr = st.list.length - 1;
-    if (st.list.length > 80) { st.list = st.list.slice(-80); st.ptr = st.list.length - 1; }
+    if (st.list.length > 15) { st.list = st.list.slice(-15); st.ptr = st.list.length - 1; }   // 15 steps back is enough
     histSave(st);
   }
   function histBack() {
