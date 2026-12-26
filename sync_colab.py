@@ -70,6 +70,15 @@ def log_wide(entry):
     except Exception:
         pass
 
+def slug_of(tid):
+    """worker slug: no ':' or other unsafe chars. dz:/t:/sp: ids all map to a safe token."""
+    s = tid.split(":", 1)[-1] if ":" in tid else tid
+    s = re.sub(r"[^A-Za-z0-9_-]+", "_", s).strip("_")
+    if not s:
+        import hashlib
+        s = "h" + hashlib.md5(tid.encode("utf-8")).hexdigest()[:16]
+    return s
+
 def upload(slug, path):
     data = open(path, "rb").read()
     req = urllib.request.Request(BASE + "/u/" + KEY + "/" + slug, data=data, method="POST",
@@ -288,7 +297,7 @@ for t in todo[:BATCH]:
     if want and dur and abs(dur - want) > 5.0 and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0):
         os.remove("/content/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
-    slug = t["id"][3:] if t["id"].startswith("sp:") else t["id"]
+    slug = slug_of(t["id"])
     code = upload(slug, "/content/o.mp3")
     if code in (200, 409):
         done[t["id"]] = "ok"; ok += 1; print("OK", code, t["title"][:34])
