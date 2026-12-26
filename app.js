@@ -288,7 +288,7 @@
       if (b.id === 'pLyr') { openLyrSheet(); return; }
       if (b.id === 'pPlay') { togglePlay(); return; }
       if (b.id === 'pNext') { step(1); return; }
-      if (b.id === 'pPrev') { step(-1); return; }
+      if (b.id === 'pPrev') { prevTrack(); return; }
       if (b.id === 'pClose') { closePlayer(); return; }
       if (b.dataset && b.dataset.like) { toggleLike(b.dataset.like); }
     }, true);
@@ -633,7 +633,7 @@
     var h = {
       play: function () { audio.play().catch(function () {}); },
       pause: function () { audio.pause(); },
-      previoustrack: function () { step(-1); },
+      previoustrack: function () { prevTrack(); },
       nexttrack: function () { step(1); },
       seekbackward: function (d) { try { audio.currentTime = Math.max(0, audio.currentTime - (d.seekOffset || 10)); } catch (e) {} },
       seekforward: function (d) { try { audio.currentTime = audio.currentTime + (d.seekOffset || 10); } catch (e) {} },
