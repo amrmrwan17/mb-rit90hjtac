@@ -13,13 +13,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MRWAN">
-<link rel="stylesheet" href="styles.css?v=234">
+<link rel="stylesheet" href="styles.css?v=235">
 <script>
 /* the link he opens never changes: this build stamp is baked into the HTML and
    compared with a tiny no-store version.json, so a cached page still notices a
    newer deploy and picks it up without him touching the URL. */
 (function () {
-  var BUILD = 234;
+  var BUILD = 235;
   window.BUILD = BUILD;
   var LOADED = Date.now(), tries = 0, bar = null;
   try { tries = parseInt(sessionStorage.getItem('mb_upd_tries') || '0', 10) || 0; } catch (e) {}
@@ -152,19 +152,20 @@
   <main id="view" class="view"></main>
 
   <footer id="dock" class="dock">
-    <div class="seekrow">
-      <span id="tCur">0:00</span>
+    <div class="barprog" id="barProg">
+      <i id="barProgFill"></i>
       <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="التقدم" data-en-al="Seek">
-      <span id="tDur">0:00</span>
     </div>
-    <div id="bar" class="bar">
+    <span id="tCur" hidden>0:00</span><span id="tDur" hidden>0:00</span>
+    <div id="bar" class="bar" role="button" tabindex="0" aria-label="افتح المشغل" data-en-al="Open player">
       <span id="barArt" class="bar-art"></span>
       <span class="bar-text">
-        <span id="barTitle" class="bar-t" dir="auto" data-en="Choose a song">اختار أغنية</span>
+        <span class="bar-t"><span id="barTitle" class="bar-ti" dir="auto" data-en="Choose a song">اختار أغنية</span></span>
         <span id="barSub" class="bar-s"></span>
       </span>
+      <button id="barPrev" class="iconbtn bar-btn" aria-label="السابق" data-en-al="Previous"><svg class="ic"><use href="#i-prev"/></svg></button>
       <button id="barPlay" class="playbtn" aria-label="تشغيل" data-en-al="Play"><svg class="ic"><use href="#i-play"/></svg></button>
-      <button id="barNext" class="iconbtn" aria-label="التالي" data-en-al="Next"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button id="barNext" class="iconbtn bar-btn" aria-label="التالي" data-en-al="Next"><svg class="ic"><use href="#i-next"/></svg></button>
     </div>
     <nav class="tabs">
       <button class="tab on" data-tab="home"><svg class="ic"><use href="#i-home"/></svg><span data-en="Home">الرئيسية</span></button>
@@ -327,12 +328,12 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="files.js?v=234"></script>
-<script src="i18n.js?v=234"></script>
-<script src="data.js?v=234"></script>
-<script src="taste.js?v=234"></script>
-<script src="app.js?v=234"></script>
-<script>window.__v="234";</script>
+<script src="files.js?v=235"></script>
+<script src="i18n.js?v=235"></script>
+<script src="data.js?v=235"></script>
+<script src="taste.js?v=235"></script>
+<script src="app.js?v=235"></script>
+<script>window.__v="235";</script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;

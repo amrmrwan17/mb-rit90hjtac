@@ -1758,6 +1758,24 @@ w.innerHTML = html;
     $('#seek').value = d ? Math.round(audio.currentTime / d * 1000) : 0;
     $('#tCur').textContent = fmt(audio.currentTime);
     $('#tDur').textContent = fmt(d);
+    var fill = $('#barProgFill');
+    if (fill) fill.style.width = (d ? Math.min(100, audio.currentTime / d * 100) : 0) + '%';
+    marqTitle();
+  }
+  /* long titles scroll slowly instead of getting cut off */
+  function marqTitle() {
+    var el = $('#barTitle');
+    if (!el) return;
+    var wrap = el.parentNode;
+    wrap.classList.remove('marq');
+    requestAnimationFrame(function () {
+      var over = el.scrollWidth - wrap.clientWidth;
+      if (over > 6) {
+        wrap.style.setProperty('--marq', '-' + over + 'px');
+        wrap.style.setProperty('--marq-dur', Math.max(6, Math.round(over / 26)) + 's');
+        wrap.classList.add('marq');
+      }
+    });
   }
   function openPlayer() { $('#player').hidden = false; renderPlayer(); }
   function closePlayer() { $('#player').hidden = true; }
@@ -2171,7 +2189,11 @@ w.innerHTML = html;
     $('#bar').addEventListener('click', function (e) {
       if (e.target.closest('#barPlay')) { togglePlay(); return; }
       if (e.target.closest('#barNext')) { step(1); return; }
+      if (e.target.closest('#barPrev')) { step(-1); return; }
       openPlayer();
+    });
+    $('#bar').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer(); }
     });
     $('#menuClose').addEventListener('click', closeMenu);
     $('#menu').addEventListener('click', function (e) {
@@ -2326,6 +2348,8 @@ w.innerHTML = html;
         $('#seek').value = String(Math.round(audio.currentTime / d * 1000));
         $('#tCur').textContent = fmt(audio.currentTime);
         $('#tDur').textContent = fmt(d);
+        var bf = $('#barProgFill');
+        if (bf) bf.style.width = Math.min(100, audio.currentTime / d * 100) + '%';
         if (!$('#player').hidden) {
           $('#pSeek').value = String(Math.round(audio.currentTime / d * 1000));
           $('#pCur').textContent = fmt(audio.currentTime);
