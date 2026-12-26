@@ -2,6 +2,10 @@
 (function () {
   'use strict';
   var EN = {
+    "مش متاح": "Unavailable",
+    " في القايمة دي من غير ملف صوت": " in this list have no audio file",
+    " أغنية في مكتبتك · ": " songs in your library · ",
+    " من غير صوت": " without audio",
     "انسخ ذوقي": "Copy my taste",
     "إنت على": "You are on",
     "آخر نسخة": "latest",
@@ -222,8 +226,8 @@
     "الصوت اتضاف · ": "Audio added · ",
   };
 
-  var lang = 'ar';
-  try { localStorage.setItem('mb_lang', 'ar'); } catch (e) {}
+  var lang = 'en';
+  try { localStorage.setItem('mb_lang', 'en'); } catch (e) {}
 
   function t(s) {
     return (lang === 'en' && EN[s] !== undefined) ? EN[s] : s;
@@ -252,7 +256,7 @@
   }
 
   function set(l, save) {
-    lang = 'ar';
+    lang = 'en';
     if (save) { try { localStorage.setItem('mb_lang', lang); } catch (e) {} }
     var root = document.documentElement;
     root.lang = lang;
