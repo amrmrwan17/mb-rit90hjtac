@@ -194,13 +194,16 @@
   }
 
   /* ---------- queries ---------- */
+  function isPv(t) {
+    return !!(t && (t.pv || (window.LIBPV && window.LIBPV[t.id])));
+  }
   function allTracks() {
     return Object.keys(D.tracks).map(function (k) { return D.tracks[k]; })
-      .filter(function (t) { return !t.pv; });      // private shelf: never in browse or search
+      .filter(function (t) { return !isPv(t); });      // private shelf: never in browse or search
   }
   function privateTracks() {
     return Object.keys(D.tracks).map(function (k) { return D.tracks[k]; })
-      .filter(function (t) { return !!t.pv; });
+      .filter(function (t) { return isPv(t); });
   }
   function recentTracks(n) {
     var seen = {}, out = [];
@@ -450,7 +453,7 @@
     load: load, save: save, norm: norm, key: key,
     addTrack: addTrack, addArtist: addArtist, addAlbum: addAlbum, addPlaylist: addPlaylist,
     like: like, isLiked: isLiked, play: play, addPlay: addPlay, search: search,
-    allTracks: allTracks, privateTracks: privateTracks, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
+    allTracks: allTracks, privateTracks: privateTracks, isPv: isPv, recentTracks: recentTracks, topTracks: topTracks, likedTracks: likedTracks,
     playlists: playlists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,

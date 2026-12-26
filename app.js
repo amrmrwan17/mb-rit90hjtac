@@ -2590,10 +2590,13 @@ w.innerHTML = html;
         var added = DB.mergeImport({ tracks: d.tracks, playlists: d.playlists || [] });
         window.LIBSTATS = d.stats || null;
         window.LIBREC = d.rec || null;
+        window.LIBPV = {};
+        (d.tracks || []).forEach(function (t) { if (t.pv) window.LIBPV[t.id] = 1; });
         (d.tracks || []).forEach(function (t) {
           var cur = DB.D.tracks[t.id];
           if (!cur) return;
           cur.lib = 1;
+          if (t.pv) cur.pv = 1;
           if (t.plays) { cur.plays = t.plays; cur.ms = t.ms; cur.last = t.last; }
         });
         /* refresh media fields on tracks this browser already stored, so a new

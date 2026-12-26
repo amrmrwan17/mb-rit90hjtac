@@ -243,7 +243,7 @@
     var m = metaOf(id);
     return m && m.artist ? DB.norm(String(m.artist).split(',')[0]) : '';
   }
-  function playableId(id) { var m = metaOf(id); return !!(m && (m.file || m.stream) && !m.pv); }
+  function playableId(id) { var m = metaOf(id); return !!(m && (m.file || m.stream) && !(m.pv || (window.LIBPV && window.LIBPV[id]))); }
 
   /* ---------------- profile ---------------- */
   function weight(e) {
