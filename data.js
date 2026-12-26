@@ -402,7 +402,9 @@
       (payload.playlists || []).forEach(function (p) { keepIds[p.id || ('p:' + norm(p.name))] = 1; });
       Object.keys(D.playlists).forEach(function (id) {
         var p = D.playlists[id];
-        if (!p || !SERVER_PLS[id]) return;
+        if (!p) return;
+        var fromServer = !!(p.externalId || p.source === 'spotify' || p.source === 'spotify-made' || p.spotifyMade);
+        if (!fromServer) return;
         if (keepIds[id]) return;
         delete D.playlists[id];
         added.removed = (added.removed || 0) + 1;
