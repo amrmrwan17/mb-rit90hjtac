@@ -1458,7 +1458,7 @@
         if (left2) { $('#gateErr').textContent = T('جرّب تاني بعد ') + left2 + T(' ثانية'); return; }
         var pw = ($('#pvPw') || {}).value || '';
         var rec = pvGet(PV_PW_KEY);
-        if (!rec) { showSetPassword(); return; }
+        if (!rec) { closeGate(); gateShell(T('القسم مقفول'), T('مفيش باسوورد متسجل على الجهاز ده'), '', T('تمام'), closeGate); return; }
         pvHash(pw, rec.salt).then(function (h) {
           if (h === rec.hash) {
             pvClearFails();
