@@ -395,6 +395,19 @@
         source: p.source, externalId: p.externalId, spotifyMade: p.spotifyMade });
       if (pl && !before) added.playlists++;
     });
+    /* a playlist that came from the server and is no longer in the payload was
+       merged away or removed: drop the stale local copy so it stops showing up */
+    try {
+      var keepIds = {};
+      (payload.playlists || []).forEach(function (p) { keepIds[p.id || ('p:' + norm(p.name))] = 1; });
+      Object.keys(D.playlists).forEach(function (id) {
+        var p = D.playlists[id];
+        if (!p || !SERVER_PLS[id]) return;
+        if (keepIds[id]) return;
+        delete D.playlists[id];
+        added.removed = (added.removed || 0) + 1;
+      });
+    } catch (e) {}
     if (payload.plays && payload.plays.length) {
       payload.plays.forEach(function (p) {
         if (addPlay(p)) added.plays++;
