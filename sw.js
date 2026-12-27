@@ -7,7 +7,7 @@
    - audio from the worker is passed through; a full (non-Range) fetch such as a
      download is copied into the media cache, and later Range requests are served
      from that copy so a downloaded track plays offline. */
-var VERSION = '328';
+var VERSION = '329';
 var SHELL = 'mb-shell-' + VERSION;
 var STATIC = 'mb-static-' + VERSION;
 var MEDIA = 'mb-media-v1';
@@ -125,7 +125,7 @@ async function networkFirst(request) {
   try {
     var res = await Promise.race([
       fetch(request, { cache: 'no-store' }),
-      new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 4500); })
+      new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 12000); })
     ]);
     if (res && res.ok) {
       try {
