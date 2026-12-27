@@ -7,7 +7,7 @@
    - audio from the worker is passed through; a full (non-Range) fetch such as a
      download is copied into the media cache, and later Range requests are served
      from that copy so a downloaded track plays offline. */
-var VERSION = '313';
+var VERSION = '314';
 var SHELL = 'mb-shell-' + VERSION;
 var STATIC = 'mb-static-' + VERSION;
 var MEDIA = 'mb-media-v1';
@@ -42,7 +42,10 @@ self.addEventListener('install', function (event) {
         }));
       } catch (e) {}
     } catch (e) {}
-    /* no skipWaiting here: the page asks for it when he taps Update */
+    /* the new worker takes over on its own, but the page keeps the script it already
+       loaded: no surprise reload, no cut audio. The next time the app opens it gets
+       the new code without anyone having to tap Update. */
+    try { self.skipWaiting(); } catch (e) {}
   })());
 });
 
