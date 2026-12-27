@@ -562,9 +562,40 @@
     toast(T('مفيش تراك متاح قبله'));
   }
 
+  /* a heartbeat the admin page can trust: the audio itself is served from the service
+     worker's media cache, so those requests never reach the worker and the session log
+     would look frozen. This pings on every track start and once a minute while playing. */
+  var SESS_PING = 'https://mb-audio.amrmrwan17.workers.dev/s/ping';
+  var sessTimer = null;
+  function pingSession(t) {
+    if (!t) return;
+    try {
+      fetch(SESS_PING, {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: String(t.id || '').split(':').pop(), title: t.title || '', artist: t.artist || '' })
+      }).catch(function () {});
+    } catch (e) {}
+    if (sessTimer) { clearInterval(sessTimer); sessTimer = null; }
+    sessTimer = setInterval(function () {
+      var cur = S.current;
+      if (!cur) return;
+      var a = $('#audio') || document.querySelector('audio');
+      if (a && a.paused) return;
+      try {
+        fetch(SESS_PING, {
+          method: 'POST', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug: String(cur.id || '').split(':').pop(), title: cur.title || '', artist: cur.artist || '' })
+        }).catch(function () {});
+      } catch (e) {}
+    }, 60000);
+  }
+
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
+    pingSession(t);
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
     var raw = trackUrl(t);
     if (!raw) {
