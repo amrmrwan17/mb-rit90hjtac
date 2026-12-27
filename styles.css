@@ -657,3 +657,12 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .pl-new{display:flex;gap:8px;align-items:center;margin:12px 0 4px}
 .pl-new .field{flex:1 1 auto;min-width:0}
 .pl-new .btn{flex:0 0 auto;white-space:nowrap}
+
+/* narrow phones: keep the row title readable next to four action buttons */
+@media (max-width:430px){
+  .trow{gap:6px}
+  .rmenu,.drag{width:38px}
+  .likebtn{padding:0 4px;min-width:24px}
+  .flagbtn{min-width:30px;padding:6px 2px}
+  .th-d{font-size:11px}
+}
