@@ -578,24 +578,33 @@
     return v;
   }
   var sessTimer = null;
-  function pingSession(t) {
-    if (!t) return;
+  window.__sessNow = function (st) { try { sessNow(st); } catch (e) {} };
+  function sessAudio() { return $('#audio') || document.querySelector('audio'); }
+  function sessSlug(t) { return String((t && t.id) || '').split(':').pop(); }
+  function sessPing(st, slug, pos) {
     try {
-      fetch(SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&slug=' + encodeURIComponent(String(t.id || '').split(':').pop()), {
+      fetch(SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&st=' + encodeURIComponent(st || 'playing') +
+        '&pos=' + (Math.max(0, Math.floor(pos || 0))) + (slug ? '&slug=' + encodeURIComponent(slug) : ''), {
         method: 'POST', cache: 'no-store', keepalive: true
       }).catch(function () {});
     } catch (e) {}
+  }
+  /* tell the admin page what is actually happening right now: playing, paused or idle */
+  function sessNow(forced) {
+    var a = sessAudio(), cur = S.current;
+    if (!cur) { sessPing('idle', '', 0); return; }
+    var pos = (a && a.currentTime) || 0;
+    var st = forced || ((a && !a.paused && !a.ended) ? 'playing' : 'paused');
+    sessPing(st, sessSlug(cur), pos);
+  }
+  function pingSession(t) {
+    if (!t) return;
+    sessPing('playing', sessSlug(t), (sessAudio() && sessAudio().currentTime) || 0);
     if (sessTimer) { clearInterval(sessTimer); sessTimer = null; }
     sessTimer = setInterval(function () {
-      var cur = S.current;
-      if (!cur) return;
-      var a = $('#audio') || document.querySelector('audio');
-      if (a && a.paused) return;
-      try {
-        fetch(SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&slug=' + encodeURIComponent(String(cur.id || '').split(':').pop()), {
-          method: 'POST', cache: 'no-store', keepalive: true
-        }).catch(function () {});
-      } catch (e) {}
+      if (!S.current) return;
+      var a = sessAudio();
+      sessNow(a && a.paused ? 'paused' : 'playing');
     }, 60000);
   }
 
@@ -3159,11 +3168,13 @@ w.innerHTML = html;
     audio.addEventListener('play', function () {
       if (window.Taste && S.current) Taste.begin(S.current, { reasonStart: 'clickrow', pos: audio.currentTime || 0 });
       renderBar(); renderPlayer(); vizStart();
+      if (window.__sessNow) window.__sessNow('playing');
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
     });
     audio.addEventListener('pause', function () {
       if (window.Taste) Taste.tick(audio.currentTime || 0);
       renderBar(); renderPlayer();
+      if (window.__sessNow) window.__sessNow('paused');
       if (vizTimer) { clearTimeout(vizTimer); vizTimer = 0; }
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     });
