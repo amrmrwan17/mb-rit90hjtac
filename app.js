@@ -614,7 +614,7 @@
         });
         document.body.appendChild(d);
       }
-      d.style.background = ok ? '#22c55e' : '#ef4444';
+      d.style.background = (ok === null || ok === undefined) ? '#666' : (ok ? '#22c55e' : '#ef4444');
       d.title = line || '';
     } catch (e) {}
   }
@@ -660,6 +660,7 @@
     } catch (e) {}
   }, 5000);
   window.__sessNow = function () { try { sessQueue(150); } catch (e) {} };
+  setTimeout(function () { try { sessDot(null, 'no ping yet'); } catch (e) {} }, 1200);
   function sessNow() { sessQueue(150); }
   function pingSession(t) {
     if (!t) return;
