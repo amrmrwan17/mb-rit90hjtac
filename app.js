@@ -1574,15 +1574,58 @@
   /* the repo's hidden list (pv_ids.json) marks those tracks private on every device,
      so a rebuilt library can never make them public again */
   var PVIDS_KEY = 'mb_pvids_v1';
+  function pvMark(ids) { ids.forEach(function (id) { DB.setPv(id, true); }); }
+  /* the published list carries SHA-256 hashes, never the ids themselves: the client
+     hashes the ids it knows and marks a match private. Same single request as before;
+     the answer is cached per device so the hashing runs once, not every boot. */
+  function pvSha(txt) {
+    if (!window.crypto || !crypto.subtle || !window.TextEncoder) return Promise.resolve(null);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)).then(function (buf) {
+      var b = new Uint8Array(buf), out = '';
+      for (var i = 0; i < b.length; i++) out += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+      return out;
+    }).catch(function () { return null; });
+  }
+  function pvResolve(hs, cached) {
+    var key = hs.join(',').length + ':' + hs[0];
+    if (cached && cached.key === key && cached.ids) return;   // already resolved here
+    var want = {}, found = [], tries = 0;
+    hs.forEach(function (x) { want[x] = 1; });
+    function step() {
+      var ids = Object.keys(DB.D.tracks || {});
+      if (!ids.length) {                       // boot order: the library may not be in yet
+        if (++tries < 40) { setTimeout(step, 250); return; }
+        return;
+      }
+      var i = 0;
+      function chunk() {
+        if (i >= ids.length) {
+          if (found.length) pvMark(found);
+          try { localStorage.setItem(PVIDS_KEY, JSON.stringify({ key: key, ids: found })); } catch (e) {}
+          return;
+        }
+        var part = ids.slice(i, i + 250); i += 250;
+        Promise.all(part.map(function (id) {
+          return pvSha(id).then(function (h) { if (h && want[h]) found.push(id); });
+        })).then(chunk, chunk);
+      }
+      chunk();
+    }
+    step();
+  }
   function loadPvIds() {
     var cached = null;
     try { cached = JSON.parse(localStorage.getItem(PVIDS_KEY) || 'null'); } catch (e) {}
-    if (cached && cached.ids) cached.ids.forEach(function (id) { DB.setPv(id, true); });
+    if (cached && cached.ids) pvMark(cached.ids);
     fetch('pv_ids.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (!d || !d.ids) return;
-        d.ids.forEach(function (id) { DB.setPv(id, true); });
-        try { localStorage.setItem(PVIDS_KEY, JSON.stringify({ ids: d.ids })); } catch (e) {}
+        if (!d) return;
+        if (d.ids) {                            /* older plain list, still accepted */
+          pvMark(d.ids);
+          try { localStorage.setItem(PVIDS_KEY, JSON.stringify({ ids: d.ids })); } catch (e) {}
+          return;
+        }
+        if (d.h && d.h.length) pvResolve(d.h, cached);
       }).catch(function () {});
   }
 
