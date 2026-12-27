@@ -618,6 +618,10 @@
       d.title = line || '';
     } catch (e) {}
   }
+  /* a beacon that cannot be blocked: a plain GET on an <img>, no CORS, no preflight */
+  function sessBeacon(q) {
+    try { var im = new Image(); im.src = q + '&b=' + Date.now(); } catch (e) {}
+  }
   function sessQueue(delay) {
     if (sessQ) clearTimeout(sessQ);
     sessQ = setTimeout(sessFlush, delay == null ? 300 : delay);
@@ -632,6 +636,7 @@
       '&st=' + encodeURIComponent(snap.st) + '&pos=' + snap.pos +
       (snap.slug ? '&slug=' + encodeURIComponent(snap.slug) : '');
     var ok = false;
+    sessBeacon(q);                       // always fire the beacon too: it is the guaranteed path
     try {
       fetch(q, { method: 'POST', cache: 'no-store', keepalive: true })
         .then(function (r) { ok = !!r.ok; })
