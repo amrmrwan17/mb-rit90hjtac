@@ -92,6 +92,9 @@
       }
     };
     if (now) write(); else saveTimer = setTimeout(write, 400);
+    /* playlists are mirrored to the worker; the hook debounces and no-ops when
+       nothing about the playlists changed */
+    try { if (window.__plTouch) window.__plTouch(); } catch (e) {}
   }
 
   /* ---------- entities ---------- */

@@ -674,6 +674,85 @@
     sessTimer = setInterval(function () { if (S.current) sessQueue(0); }, 60000);
   }
   var sessTimer = null;
+  /* ---- playlists across devices ------------------------------------------------
+     user playlists were localStorage-only, so a playlist made on one device never
+     existed on another. They are now mirrored to the worker (one small blob) and
+     merged back on every load; private playlists never leave the device. */
+  var PL_API = 'https://mb-audio.amrmrwan17.workers.dev/pl';
+  var plPushTimer = null, plLastSent = '', plBusy = false, plReady = false, plSnap = {};
+  function plPublic(p) {
+    if (!p || !p.id || p.private) return null;
+    return { id: p.id, name: p.name || '', desc: p.desc || '', cover: p.cover || '',
+             owner: p.owner || '', source: p.source || '', externalId: p.externalId || '',
+             spotifyMade: !!p.spotifyMade, mine: !!p.mine, created: p.created || 0,
+             trackIds: (p.trackIds || []).slice(0, 5000), upd: p.upd || p.created || 0 };
+  }
+  function plPayload() {
+    var out = {};
+    Object.keys(DB.D.playlists || {}).forEach(function (k) {
+      var p = plPublic(DB.D.playlists[k]);
+      if (p) out[k] = p;
+    });
+    return out;
+  }
+  function plPush(delay) {
+    if (!plReady) return;                       // never push before the first pull: an empty
+                                                // local map must not wipe what is on the server
+    if (plPushTimer) clearTimeout(plPushTimer);
+    plPushTimer = setTimeout(function () {
+      var body = JSON.stringify({ playlists: plPayload(), updated: Date.now() });
+      if (body === plLastSent || plBusy) return;
+      plBusy = true;
+      fetch(PL_API + '/set', { method: 'POST', body: body, cache: 'no-store' })
+        .then(function (r) { if (r.ok) plLastSent = body; })
+        .catch(function () {})
+        .then(function () { plBusy = false; });
+    }, delay == null ? 1500 : delay);
+  }
+  function plPull() {
+    return fetch(PL_API + '/get', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (d) {
+        var srv = (d && d.playlists) || {}, changed = false;
+        Object.keys(srv).forEach(function (k) {
+          var sp = srv[k];
+          if (!sp || !sp.id || sp.private) return;
+          var lp = DB.D.playlists[sp.id];
+          if (lp && lp.private) return;                      // never overwrite a private one
+          if (!lp || (sp.upd || 0) > (lp.upd || lp.created || 0)) {
+            DB.D.playlists[sp.id] = { id: sp.id, name: sp.name, desc: sp.desc || '', cover: sp.cover || '',
+              owner: sp.owner || 'أنت', source: sp.source || '', externalId: sp.externalId || '',
+              spotifyMade: !!sp.spotifyMade, mine: sp.mine !== false, created: sp.created || Date.now(),
+              trackIds: sp.trackIds || [], upd: sp.upd || 0 };
+            changed = true;
+          }
+        });
+        plReady = true;
+        if (changed) { try { DB.save(true); } catch (e) {} try { if (window.renderAll) window.renderAll(); } catch (e) {} }
+        return changed;
+      });
+  }
+  function plKey(p) {
+    var c = {};
+    Object.keys(p).forEach(function (k) { if (k !== 'upd') c[k] = p[k]; });
+    return JSON.stringify(c);
+  }
+  window.__plTouch = function () {
+    try {
+      var touched = false;
+      Object.keys(DB.D.playlists || {}).forEach(function (k) {
+        var p = DB.D.playlists[k];
+        if (!p) return;
+        var j = plKey(p);
+        if (plSnap[k] !== j) { plSnap[k] = j; p.upd = Date.now(); touched = true; }
+      });
+      if (touched) plPush();
+    } catch (e) {}
+  };
+  window.__plPull = plPull;
+  setTimeout(function () { try { plPull(); } catch (e) {} }, 1200);
+
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
