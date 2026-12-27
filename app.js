@@ -591,6 +591,33 @@
     if (!a.src && a.paused) return null;
     return { st: (a.paused || a.ended) ? 'paused' : 'playing', slug: sessSlug(cur), pos: Math.floor(a.currentTime || 0) };
   }
+  /* a tiny diagnostic dot: green = the last ping reached the server, red = it failed.
+     tap it for the last response (version, state, track, HTTP result). */
+  function sessDot(ok, line) {
+    try {
+      var d = document.getElementById('sessdot');
+      if (!d) {
+        d = document.createElement('div'); d.id = 'sessdot';
+        d.style.cssText = 'position:fixed;left:5px;bottom:5px;width:7px;height:7px;border-radius:50%;' +
+          'z-index:9998;opacity:.5;background:#666';
+        d.addEventListener('click', function () {
+          var p = document.getElementById('sesspanel');
+          if (!p) {
+            p = document.createElement('div'); p.id = 'sesspanel';
+            p.style.cssText = 'position:fixed;left:5px;bottom:18px;max-width:86vw;background:#0b0b0d;color:#ddd;' +
+              'font:11px/1.5 monospace;padding:7px 9px;border-radius:8px;z-index:9999;white-space:pre-wrap;' +
+              'direction:ltr;text-align:left;border:1px solid #333';
+            document.body.appendChild(p);
+          }
+          p.style.display = (p.style.display === 'none' || !p.style.display) ? 'block' : 'none';
+          p.textContent = window.__sessInfo || '(no ping yet)';
+        });
+        document.body.appendChild(d);
+      }
+      d.style.background = ok ? '#22c55e' : '#ef4444';
+      d.title = line || '';
+    } catch (e) {}
+  }
   function sessQueue(delay) {
     if (sessQ) clearTimeout(sessQ);
     sessQ = setTimeout(sessFlush, delay == null ? 300 : delay);
@@ -613,6 +640,12 @@
           sessBusy = false;
           if (ok) { sessSentSt = snap.st; sessSentSlug = snap.slug; sessFail = 0; }
           else { sessFail++; }
+          var ver = '';
+          try { var sc = document.querySelector('script[src*=app]'); ver = ((sc && sc.src) || '').split('v=')[1] || ''; } catch (e) {}
+          window.__sessInfo = 'v' + ver + '  cid=' + sessCid() + '\n' +
+            new Date().toLocaleTimeString('en-GB') + '  st=' + snap.st + '  pos=' + snap.pos + '\n' +
+            'track=' + snap.slug + '\nHTTP ' + (ok ? 'ok' : 'FAILED') + '  fails=' + sessFail;
+          sessDot(ok, 'v' + ver + ' · ' + (ok ? 'ping ok' : 'ping failed') + ' · ' + snap.st);
           if (sessDirty || !ok) sessQueue(ok ? 200 : 2500);   // never drop a failed report
         });
     } catch (e) { sessBusy = false; sessFail++; }
