@@ -577,53 +577,64 @@
     }
     return v;
   }
-  var sessTimer = null, sessLastSt = '', sessLastSlug = '';
-  window.__sessNow = function (st) { try { sessNow(st); } catch (e) {} };
-  /* the element can change track under us and an event can be missed, so a small
-     reconciler compares the real element with what we last reported and corrects it */
-  setInterval(function () {
-    try {
-      var a = sessAudio(), cur = S.current;
-      if (!a || !cur || !a.src) return;
-      var st = a.paused ? 'paused' : 'playing', slug = sessSlug(cur);
-      if (st !== sessLastSt || slug !== sessLastSlug) {
-        sessLastSt = st; sessLastSlug = slug;
-        sessPing(st, slug, a.currentTime || 0);
-      }
-    } catch (e) {}
-  }, 5000);
+  /* ---- playback state reporting -------------------------------------------------
+     one sender, one request in flight, always a fresh snapshot of the real element.
+     (listeners on a single <audio> survive src changes; what loses state is a failed
+     or out-of-order request, so nothing is marked sent until the server answers) */
+  var sessBusy = false, sessDirty = false, sessQ = null, sessSeq = 0;
+  var sessSentSt = '', sessSentSlug = '', sessFail = 0;
   function sessAudio() { return window.__audio || $('#audio') || document.querySelector('audio'); }
   function sessSlug(t) { return String((t && t.id) || '').split(':').pop(); }
-  function sessPing(st, slug, pos) {
-    try {
-      var q = SESS_PING + '?cid=' + encodeURIComponent(sessCid()) +
-        '&pos=' + (Math.max(0, Math.floor(pos || 0)));
-      /* only a real play/pause/ended event carries a state: the periodic tick never
-         does, so an old or default value can never overwrite the true one */
-      if (st) { q += '&st=' + encodeURIComponent(st); sessLastSt = st; sessLastSlug = String(slug || ''); }
-      if (slug) q += '&slug=' + encodeURIComponent(slug);
-      fetch(q, { method: 'POST', cache: 'no-store', keepalive: true }).catch(function () {});
-    } catch (e) {}
-  }
-  /* tell the admin page what is actually happening right now: playing, paused or idle */
-  function sessNow(forced) {
+  function sessSnapshot() {
     var a = sessAudio(), cur = S.current;
-    if (!cur) { sessPing('idle', '', 0); return; }
-    var pos = (a && a.currentTime) || 0;
-    var st = forced || ((a && !a.paused && !a.ended) ? 'playing' : 'paused');
-    sessPing(st, sessSlug(cur), pos);
+    if (!a || !cur) return null;
+    if (!a.src && a.paused) return null;
+    return { st: (a.paused || a.ended) ? 'paused' : 'playing', slug: sessSlug(cur), pos: Math.floor(a.currentTime || 0) };
   }
+  function sessQueue(delay) {
+    if (sessQ) clearTimeout(sessQ);
+    sessQ = setTimeout(sessFlush, delay == null ? 300 : delay);
+  }
+  function sessFlush() {
+    if (sessBusy) { sessDirty = true; return; }
+    var snap = sessSnapshot();
+    if (!snap) return;
+    sessBusy = true; sessDirty = false;
+    sessSeq = Math.max(Date.now(), sessSeq + 1);
+    var q = SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&seq=' + sessSeq +
+      '&st=' + encodeURIComponent(snap.st) + '&pos=' + snap.pos +
+      (snap.slug ? '&slug=' + encodeURIComponent(snap.slug) : '');
+    var ok = false;
+    try {
+      fetch(q, { method: 'POST', cache: 'no-store', keepalive: true })
+        .then(function (r) { ok = !!r.ok; })
+        .catch(function () { ok = false; })
+        .then(function () {
+          sessBusy = false;
+          if (ok) { sessSentSt = snap.st; sessSentSlug = snap.slug; sessFail = 0; }
+          else { sessFail++; }
+          if (sessDirty || !ok) sessQueue(ok ? 200 : 2500);   // never drop a failed report
+        });
+    } catch (e) { sessBusy = false; sessFail++; }
+  }
+  /* the reconciler: compare the real element with what the server confirmed, and
+     re-send when they differ or when the last attempt failed */
+  setInterval(function () {
+    try {
+      var snap = sessSnapshot();
+      if (!snap) return;
+      if (sessFail > 0 || snap.st !== sessSentSt || snap.slug !== sessSentSlug) sessQueue(0);
+    } catch (e) {}
+  }, 5000);
+  window.__sessNow = function () { try { sessQueue(150); } catch (e) {} };
+  function sessNow() { sessQueue(150); }
   function pingSession(t) {
     if (!t) return;
-    sessPing('playing', sessSlug(t), (sessAudio() && sessAudio().currentTime) || 0);
+    sessQueue(400);
     if (sessTimer) { clearInterval(sessTimer); sessTimer = null; }
-    sessTimer = setInterval(function () {
-      var cur = S.current, a = sessAudio();
-      if (!cur || !a) return;
-      sessPing('', sessSlug(cur), a.currentTime || 0);   // heartbeat: no state, only "still here"
-    }, 60000);
+    sessTimer = setInterval(function () { if (S.current) sessQueue(0); }, 60000);
   }
-
+  var sessTimer = null;
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
@@ -3182,16 +3193,18 @@ w.innerHTML = html;
       if (pendingSeek != null) { try { audio.currentTime = Math.min(pendingSeek, (audio.duration || pendingSeek) - 1); } catch (e) {} pendingSeek = null; }
       renderBar(); renderPlayer();
     });
+    audio.addEventListener('loadstart', function () { if (window.__sessNow) window.__sessNow(); });
+    audio.addEventListener('loadedmetadata', function () { if (window.__sessNow) window.__sessNow(); });
     audio.addEventListener('play', function () {
       if (window.Taste && S.current) Taste.begin(S.current, { reasonStart: 'clickrow', pos: audio.currentTime || 0 });
       renderBar(); renderPlayer(); vizStart();
-      if (window.__sessNow) window.__sessNow('playing');
+      if (window.__sessNow) window.__sessNow();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
     });
     audio.addEventListener('pause', function () {
       if (window.Taste) Taste.tick(audio.currentTime || 0);
       renderBar(); renderPlayer();
-      if (window.__sessNow) window.__sessNow('paused');
+      if (window.__sessNow) window.__sessNow();
       if (vizTimer) { clearTimeout(vizTimer); vizTimer = 0; }
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     });
@@ -3199,7 +3212,7 @@ w.innerHTML = html;
       if (window.__sessNow) window.__sessNow();
     });
     audio.addEventListener('ended', function () {
-      if (window.__sessNow) window.__sessNow('paused');
+      if (window.__sessNow) window.__sessNow();
       if (window.Taste) Taste.end('trackdone', audio.duration || 0);
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
       var atEnd = S.qi >= S.queue.length - 1;
