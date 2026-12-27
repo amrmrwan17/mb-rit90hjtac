@@ -646,3 +646,14 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
 .plcell{position:relative;display:block}
 .plmenu{position:absolute;top:6px;inset-inline-end:6px;border:0;background:rgba(0,0,0,.45);
   color:#fff;width:28px;height:28px;border-radius:50%;font-size:15px;line-height:1;cursor:pointer}
+
+/* add-to-playlist sheet (player bar + row menu) */
+.plrow{justify-content:flex-start;text-align:start}
+.plck{flex:0 0 22px;width:22px;text-align:center;color:var(--mu);font-size:14px;line-height:1}
+.plrow[aria-pressed="true"] .plck{color:var(--acc)}
+.plrow[aria-pressed="true"] .plnm{color:var(--acc)}
+.plnm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plct{flex:0 0 auto;color:var(--mu);font-size:12px;font-variant-numeric:tabular-nums}
+.pl-new{display:flex;gap:8px;align-items:center;margin:12px 0 4px}
+.pl-new .field{flex:1 1 auto;min-width:0}
+.pl-new .btn{flex:0 0 auto;white-space:nowrap}

@@ -2510,13 +2510,87 @@ w.innerHTML = html;
     openMenu(t ? T('أضف «') + t.title + T('» إلى') : T('أضف إلى بلاي ليست'), items);
   }
 
+  /* ---- add-to-playlist sheet: opens from the player bar and from any row menu ---- */
+  var plSheetTrack = null;
+  function plSheetRender() {
+    var body = $('#plSheetBody');
+    if (!body) return;
+    var tid = plSheetTrack;
+    var t = tid ? DB.D.tracks[tid] : null;
+    var ps = DB.playlists();
+    var sub = $('#plSheetSub');
+    if (sub) sub.textContent = t ? (t.title + (t.artist ? ' · ' + t.artist : '')) : '';
+    body.innerHTML = ps.length
+      ? ps.map(function (p) {
+          var has = p.trackIds.indexOf(tid) > -1;
+          return '<button class="mitem plrow" data-pl="' + esc(p.id) + '" aria-pressed="' + (has ? 'true' : 'false') + '">' +
+            '<span class="plck">' + (has ? '\u2713' : '\uff0b') + '</span>' +
+            '<span class="plnm">' + esc(p.name) + '</span>' +
+            '<span class="plct">' + p.trackIds.length + '</span></button>';
+        }).join('')
+      : TH('<p class="sheet-hint">لسه مفيش قوايم.</p>');
+  }
+  function openPlSheet(trackId) {
+    if (!trackId || !DB.D.tracks[trackId]) { toast(T('شغّل تراك الأول')); return; }
+    plSheetTrack = trackId;
+    plSheetRender();
+    var sh = $('#plSheet');
+    if (sh) sh.hidden = false;
+    var inp = $('#plNewName');
+    if (inp) inp.value = '';
+  }
+  function closePlSheet() { var sh = $('#plSheet'); if (sh) sh.hidden = true; plSheetTrack = null; }
+  function plToggle(pid) {
+    var tid = plSheetTrack;
+    if (!tid) return;
+    var p = DB.D.playlists[pid];
+    if (!p) return;
+    var has = p.trackIds.indexOf(tid) > -1;
+    var ok = has ? DB.removeFromPlaylist(pid, tid) : DB.addToPlaylist(pid, tid);
+    if (ok) toast(has ? (T('اتشالت من ') + p.name) : (T('اتضافت في ') + p.name));
+    plSheetRender();
+    if (S.view === 'playlist' && S.playlistId === pid) renderPlaylist();
+    else if (S.view === 'library') renderLibrary();
+  }
+  function plCreateAdd() {
+    var tid = plSheetTrack;
+    var inp = $('#plNewName');
+    var name = ((inp && inp.value) || '').trim();
+    if (!name) { toast(T('اكتب اسم القائمة')); try { if (inp) inp.focus(); } catch (e) {} return; }
+    var p = DB.createPlaylist(name);
+    if (tid) DB.addToPlaylist(p.id, tid);
+    if (inp) inp.value = '';
+    toast(T('اتعملت ') + p.name);
+    plSheetRender();
+    if (S.view === 'library') renderLibrary();
+  }
+  function bindPlSheet() {
+    var b1 = $('#barAdd'), b2 = $('#pAdd'), cl = $('#plSheetClose'), go = $('#plNewGo'),
+      sheet = $('#plSheet'), body = $('#plSheetBody'), ni = $('#plNewName');
+    function open() {
+      if (S.current && S.current.id) openPlSheet(S.current.id);
+      else toast(T('شغّل تراك الأول'));
+    }
+    if (b1) b1.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); open(); });
+    if (b2) b2.addEventListener('click', function (e) { e.stopPropagation(); open(); });
+    if (cl) cl.addEventListener('click', closePlSheet);
+    if (go) go.addEventListener('click', plCreateAdd);
+    if (body) body.addEventListener('click', function (e) {
+      var el = e.target;
+      while (el && el !== body && !(el.getAttribute && el.getAttribute('data-pl'))) el = el.parentNode;
+      if (el && el !== body) plToggle(el.getAttribute('data-pl'));
+    });
+    if (sheet) sheet.addEventListener('click', function (e) { if (e.target === sheet) closePlSheet(); });
+    if (ni) ni.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); plCreateAdd(); } });
+  }
+
   function rowMenu(trackId, plCtx) {
     var t = DB.D.tracks[trackId];
     menuTrack = trackId;
     menuPl = plCtx || null;
     var items = [{
       label: T('＋ أضف إلى بلاي ليست'),
-      run: function () { addToPlaylistMenu(trackId); }
+      run: function () { openPlSheet(trackId); }
     }];
     if (t && DB.D.tracks[trackId]) {
       items.push({
@@ -3318,6 +3392,7 @@ w.innerHTML = html;
     safe('rowGestures', bindRowGestures);
     safe('playerSwipe', bindPlayerSwipe);
     safe('bind', bind);
+    safe('plsheet', bindPlSheet);
     safe('importFile', function () { $('#importFile').addEventListener('change', function () { runImport(this.files); }); });
     safe('importClose', function () { $('#importClose').addEventListener('click', closeImport); });
     safe('audioFile', function () {
