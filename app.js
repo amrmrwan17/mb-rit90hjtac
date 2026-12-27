@@ -570,10 +570,8 @@
   function pingSession(t) {
     if (!t) return;
     try {
-      fetch(SESS_PING, {
-        method: 'POST', cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug: String(t.id || '').split(':').pop(), title: t.title || '', artist: t.artist || '' })
+      fetch(SESS_PING + '?slug=' + encodeURIComponent(String(t.id || '').split(':').pop()), {
+        method: 'POST', cache: 'no-store', keepalive: true
       }).catch(function () {});
     } catch (e) {}
     if (sessTimer) { clearInterval(sessTimer); sessTimer = null; }
@@ -583,10 +581,8 @@
       var a = $('#audio') || document.querySelector('audio');
       if (a && a.paused) return;
       try {
-        fetch(SESS_PING, {
-          method: 'POST', cache: 'no-store',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slug: String(cur.id || '').split(':').pop(), title: cur.title || '', artist: cur.artist || '' })
+        fetch(SESS_PING + '?slug=' + encodeURIComponent(String(cur.id || '').split(':').pop()), {
+          method: 'POST', cache: 'no-store', keepalive: true
         }).catch(function () {});
       } catch (e) {}
     }, 60000);
