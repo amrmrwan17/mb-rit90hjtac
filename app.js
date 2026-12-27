@@ -1651,6 +1651,8 @@
     var list = (d && d.tracks) || [];
     if (!window.LIBPV) window.LIBPV = {};
     list.forEach(function (t) { t.pv = 1; DB.D.tracks[t.id] = t; window.LIBPV[t.id] = 1; });
+    /* private playlists ride with the payload now, so their ids stay out of library.json */
+    (d && d.playlists || []).forEach(function (p) { if (p && p.id) DB.D.playlists[p.id] = p; });
     return list;
   }
   function shelfLegacy() {
