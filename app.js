@@ -566,11 +566,22 @@
      worker's media cache, so those requests never reach the worker and the session log
      would look frozen. This pings on every track start and once a minute while playing. */
   var SESS_PING = 'https://mb-audio.amrmrwan17.workers.dev/s/ping';
+  /* a stable id for THIS device: two phones on the same wifi (or two tabs with the same
+     user agent) used to collide on one session key and overwrite each other */
+  function sessCid() {
+    var k = 'mb_cid', v = '';
+    try { v = localStorage.getItem(k) || ''; } catch (e) {}
+    if (!v) {
+      v = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      try { localStorage.setItem(k, v); } catch (e) {}
+    }
+    return v;
+  }
   var sessTimer = null;
   function pingSession(t) {
     if (!t) return;
     try {
-      fetch(SESS_PING + '?slug=' + encodeURIComponent(String(t.id || '').split(':').pop()), {
+      fetch(SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&slug=' + encodeURIComponent(String(t.id || '').split(':').pop()), {
         method: 'POST', cache: 'no-store', keepalive: true
       }).catch(function () {});
     } catch (e) {}
@@ -581,7 +592,7 @@
       var a = $('#audio') || document.querySelector('audio');
       if (a && a.paused) return;
       try {
-        fetch(SESS_PING + '?slug=' + encodeURIComponent(String(cur.id || '').split(':').pop()), {
+        fetch(SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&slug=' + encodeURIComponent(String(cur.id || '').split(':').pop()), {
           method: 'POST', cache: 'no-store', keepalive: true
         }).catch(function () {});
       } catch (e) {}
