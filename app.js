@@ -579,7 +579,7 @@
   }
   var sessTimer = null;
   window.__sessNow = function (st) { try { sessNow(st); } catch (e) {} };
-  function sessAudio() { return $('#audio') || document.querySelector('audio'); }
+  function sessAudio() { return window.__audio || $('#audio') || document.querySelector('audio'); }
   function sessSlug(t) { return String((t && t.id) || '').split(':').pop(); }
   function sessPing(st, slug, pos) {
     try {
