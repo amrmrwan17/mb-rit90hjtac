@@ -14,7 +14,8 @@ except Exception:
 BASE = "https://mb-audio.amrmrwan17.workers.dev"
 LIB = "https://amrmrwan17.github.io/mb-rit90hjtac/library.json"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-DONE = "/content/done.json"
+CONTENT = os.environ.get("CONTENT_DIR", "/content")
+DONE = os.environ.get("DONE_PATH", "/content/done.json")
 
 def norm(s):
     s = unicodedata.normalize("NFKC", s or "").lower()
@@ -25,7 +26,11 @@ def norm(s):
     s = re.sub(r"[^\w\u0600-\u06ff]+", " ", s, flags=re.UNICODE)
     return " ".join(s.split())
 
+COOKIES = os.environ.get("COOKIES_FILE", "")
+
 def yt(args, to=200):
+    if COOKIES and os.path.exists(COOKIES) and "--cookies" not in args:
+        args = ["--cookies", COOKIES] + list(args)
     try:
         r = subprocess.run(["python", "-m", "yt_dlp", "--no-warnings", "--no-playlist"] + args,
                            capture_output=True, text=True, timeout=to)
@@ -57,7 +62,7 @@ def fails_of(rec):
 def bump(rec):
     return re.sub(r"\d+$", "", rec or "fail") + str(fails_of(rec) + 1)
 
-WIDE = "/content/wide.json"
+WIDE = os.environ.get("WIDE_PATH", "/content/wide.json")
 def log_wide(entry):
     try:
         cur = json.load(open(WIDE)) if os.path.exists(WIDE) else []
@@ -115,6 +120,26 @@ def upload(slug, path, replace=False):
     except Exception:
         return 0
 
+def it_dur(artist, title):
+    """Reference length from the public iTunes search API - used when Deezer has no match."""
+    try:
+        time.sleep(1.1)
+        q = urllib.parse.urlencode({"term": (artist + " " + title).strip(), "entity": "song", "limit": "5"})
+        req = urllib.request.Request("https://itunes.apple.com/search?" + q, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            j = json.loads(r.read().decode("utf-8", "replace"))
+        ta = norm(artist); tt = norm(title)
+        for r0 in (j.get("results") or []):
+            ms = r0.get("trackTimeMillis") or 0
+            if not ms:
+                continue
+            ra = norm(r0.get("artistName")); rt = norm(r0.get("trackName"))
+            if (ta and (ta in ra or ra in ta)) and (rt == tt or (len(tt) > 4 and (tt in rt or rt in tt))):
+                return round(float(ms) / 1000.0, 1)
+    except Exception:
+        return None
+    return None
+
 def dz_dur(artist, title):
     """Authoritative track length from Deezer (no key). None when unmatched."""
     try:
@@ -158,7 +183,7 @@ try:
     FIXES = json.load(urllib.request.urlopen(_fq))
 except Exception:
     FIXES = []
-if FIXES:
+if FIXES and os.environ.get('SKIP_FIX') != '1':
     BADF = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|instrumental|karaoke)", re.I)
     for fx in FIXES:
         q = fx.get("q") or ""
@@ -179,18 +204,26 @@ if FIXES:
                 pick = (f2[0], dd, f2[2]); break
         if not pick:
             print("FIXFAIL", fx.get("id"), "no candidate within 2s"); continue
-        for fn in os.listdir("/content"):
+        for fn in os.listdir(CONTENT):
             if fn.endswith(".mp3"):
-                os.remove("/content/" + fn)
+                os.remove(CONTENT + "/" + fn)
         yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
-            "-o", "/content/o.%(ext)s", "https://youtu.be/" + pick[0]], 300)
-        if not os.path.exists("/content/o.mp3"):
+            "-o", CONTENT + "/o.%(ext)s", "https://youtu.be/" + pick[0]], 300)
+        if not os.path.exists(CONTENT + "/o.mp3"):
             print("FIXFAIL", fx.get("id"), "download"); continue
-        got = probe("/content/o.mp3")
+        got = probe(CONTENT + "/o.mp3")
         if not got or abs(got - want) > 2.0:
             print("FIXFAIL", fx.get("id"), "len", got, want); continue
-        code = upload(slug, "/content/o.mp3", bool(fx.get("replace")))
+        code = upload(slug, CONTENT + "/o.mp3", bool(fx.get("replace")))
         print("FIXOK" if code == 200 else "FIXFAIL", fx.get("id"), slug, round(got, 1), code)
+if os.environ.get('NORMAL_ONLY', '1') == '1':
+    _v = re.compile(r'(slow|sped|speed|nightcore|reverb|8d|bass boost|tiktok|funk|montagem|phonk)', re.I)
+    todo = [x for x in todo if (x.get('duration') or 0)
+            and not _v.search(((x.get('title') or '') + ' ' + (x.get('album') or '') + ' ' + (x.get('artist') or '')))]
+    print('normal-only', len(todo))
+if os.environ.get('NODUR_ONLY') == '1':
+    todo = [x for x in todo if not (x.get('duration') or 0)]
+    print('nodur-only', len(todo))
 print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
 t0 = time.time()
@@ -198,9 +231,12 @@ for t in todo[:BATCH]:
     artist = (t.get("artist") or "").split(",")[0].strip()
     title = (t.get("title") or "").strip()
     dz = dz_dur(artist, title)
-    want = dz or float(t.get("duration") or 0)
+    it = it_dur(artist, title) if dz is None else None
+    if it:
+        print("ITUNES", title[:26], it)
+    want = dz or it or float(t.get("duration") or 0)
     tt = norm(title); na = norm(artist); nac = na.replace(" ", "")
-    unreliable = (dz is None) or want < 45
+    unreliable = (dz is None and it is None) or want < 45
     CONSENSUS = None
     BAD = re.compile(r"(remix|re-?mix|live|cover|slowed|nightcore|sped\s*up|speed\s*up|instrumental|karaoke|8d audio|mashup|reaction|\u0631\u064a\u0645\u0643\u0633|\u0644\u0627\u064a\u0641|\u0643\u0648\u0641\u0631|\u0643\u0627\u0631\u064a\u0648\u0643\u064a)", re.I)
     BADCH = re.compile(r"(cover|karaoke|instrumental)", re.I)
@@ -216,7 +252,7 @@ for t in todo[:BATCH]:
 
     def fetch(qs):
         out, err = yt(["--flat-playlist", "--print",
-                       "%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(uploader)s", "ytsearch12:" + qs], 90)
+                       "%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(uploader)s", "ytsearch12:" + qs], 35)
         res = []
         for line in out.splitlines():
             f = line.split("\t")
@@ -232,7 +268,7 @@ for t in todo[:BATCH]:
 
     def fetch_sc(qs):
         out, err = yt(["--flat-playlist", "--print",
-                       "%(webpage_url)s\t%(title)s\t%(duration)s\t%(uploader)s", "scsearch10:" + qs], 90)
+                       "%(webpage_url)s\t%(title)s\t%(duration)s\t%(uploader)s", "scsearch10:" + qs], 30)
         res = []
         for line in out.splitlines():
             f = line.split("\t")
@@ -305,6 +341,31 @@ for t in todo[:BATCH]:
             if good:
                 print("SOURCE soundcloud", title[:26])
                 break
+    if not good and not want and os.environ.get('RELAX_NODUR', '1') == '1':
+        # no reference length anywhere (library duration 0 and Deezer has no match):
+        # accept only a candidate whose title matches, whose channel/title names the
+        # artist, that is at least 100s, and where the top candidates do not disagree
+        # about the length (a conflict means two different versions -> skip).
+        strict = []
+        for c in cand:
+            nct = norm(c[1])
+            if not c[2] or c[2] < 100:
+                continue
+            if BADCH.search(c[3] or ''):
+                continue
+            if not tt or not (nct == tt or tt in nct or (len(nct) > 6 and nct in tt)):
+                continue
+            blob = norm((c[3] or '') + ' ' + (c[1] or '')).replace(' ', '')
+            officialish = bool(re.search(r'(topic|official|records|music|channel)', (c[3] or ''), re.I))
+            if not (nac and nac.replace(' ', '') in blob) and not officialish:
+                continue
+            strict.append(c)
+        durs = sorted(set(int(round(c[2])) for c in strict[:4]))
+        if strict and (len(durs) < 2 or durs[-1] - durs[0] <= 20):
+            good = strict
+            print('RELAX', title[:26], '|', (strict[0][3] or '')[:24], '|', strict[0][2])
+        elif strict:
+            print('RELAX-AMBIG', title[:26], durs[:4])
     if not good and dz is None:
         # no reference length: use a duration that at least two title-matching candidates agree on
         import collections
@@ -329,15 +390,15 @@ for t in todo[:BATCH]:
     fixed = unreliable
     if fixed:
         print("FIXLEN", title[:26], vd, want)
-    for f in os.listdir("/content"):
+    for f in os.listdir(CONTENT):
         if f.endswith(".mp3"):
-            os.remove("/content/" + f)
+            os.remove(CONTENT + "/" + f)
     src_url = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
     out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
-                   "-o", "/content/o.%(ext)s", src_url], 300)
-    if not os.path.exists("/content/o.mp3"):
+                   "-o", CONTENT + "/o.%(ext)s", src_url], 300)
+    if not os.path.exists(CONTENT + "/o.mp3"):
         done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
-    dur = probe("/content/o.mp3")
+    dur = probe(CONTENT + "/o.mp3")
     _prio_ok = bool(prio and dur and dur >= 100.0 and _official(artist, _ch) and _named(artist, vt, _ch)
                     and (not want or abs(dur - want) <= 90.0 or want < 100.0))
     if _prio_ok:
@@ -351,10 +412,10 @@ for t in todo[:BATCH]:
                   "want": round(want, 1), "src": src_url, "ref": "deezer"})
         done[t["id"]] = "ok_wide"
     if want and dur and abs(dur - want) > 5.0 and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0):
-        os.remove("/content/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
+        os.remove(CONTENT + "/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = slug_of(t["id"])
-    code = upload(slug, "/content/o.mp3")
+    code = upload(slug, CONTENT + "/o.mp3")
     if code in (200, 409):
         done[t["id"]] = "ok"; ok += 1; print("OK", code, t["title"][:34])
     else:
