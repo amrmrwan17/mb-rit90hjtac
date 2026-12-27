@@ -230,6 +230,21 @@ for t in todo[:BATCH]:
             res.append((f[0], f[1], dd, ch))
         return res
 
+    def fetch_sc(qs):
+        out, err = yt(["--flat-playlist", "--print",
+                       "%(webpage_url)s\t%(title)s\t%(duration)s\t%(uploader)s", "scsearch10:" + qs], 90)
+        res = []
+        for line in out.splitlines():
+            f = line.split("\t")
+            if len(f) < 4 or not f[0].startswith("http"):
+                continue
+            try:
+                dd = float(f[2])
+            except Exception:
+                dd = 0
+            res.append((f[0], f[1], dd, f[3]))
+        return res
+
     def ok_cand(x):
         vid_, vt_, vd_, ch_ = x
         nvt = norm(vt_); nch = norm(ch_)
@@ -279,6 +294,17 @@ for t in todo[:BATCH]:
         good = [x for x in cand if ok_cand(x)]
         if good:
             break
+    if not good:
+        # YouTube refuses this network ("confirm you're not a bot"); SoundCloud still answers
+        for qs in qlist:
+            try:
+                sc = fetch_sc(qs)
+            except Exception:
+                sc = []
+            good = [x for x in sc if ok_cand(x)]
+            if good:
+                print("SOURCE soundcloud", title[:26])
+                break
     if not good and dz is None:
         # no reference length: use a duration that at least two title-matching candidates agree on
         import collections
@@ -306,8 +332,9 @@ for t in todo[:BATCH]:
     for f in os.listdir("/content"):
         if f.endswith(".mp3"):
             os.remove("/content/" + f)
+    src_url = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
     out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
-                   "-o", "/content/o.%(ext)s", "https://youtu.be/" + vid], 300)
+                   "-o", "/content/o.%(ext)s", src_url], 300)
     if not os.path.exists("/content/o.mp3"):
         done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
     dur = probe("/content/o.mp3")
@@ -316,12 +343,12 @@ for t in todo[:BATCH]:
     if _prio_ok:
         print("PRIO90", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
-                  "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "deezer", "rule": "prio90"})
+                  "want": round(want, 1), "src": src_url, "ref": "deezer", "rule": "prio90"})
         done[t["id"]] = "ok_wide"
     if wide and dur and want and abs(dur - want) > 5.0 and abs(dur - want) <= 8.0:
         print("WIDE", title[:30], "|", artist[:20], "|", round(dur, 1), "vs", round(want, 1), "|", vid)
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
-                  "want": round(want, 1), "src": "https://youtu.be/" + vid, "ref": "deezer"})
+                  "want": round(want, 1), "src": src_url, "ref": "deezer"})
         done[t["id"]] = "ok_wide"
     if want and dur and abs(dur - want) > 5.0 and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0):
         os.remove("/content/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
