@@ -583,10 +583,13 @@
   function sessSlug(t) { return String((t && t.id) || '').split(':').pop(); }
   function sessPing(st, slug, pos) {
     try {
-      fetch(SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&st=' + encodeURIComponent(st || 'playing') +
-        '&pos=' + (Math.max(0, Math.floor(pos || 0))) + (slug ? '&slug=' + encodeURIComponent(slug) : ''), {
-        method: 'POST', cache: 'no-store', keepalive: true
-      }).catch(function () {});
+      var q = SESS_PING + '?cid=' + encodeURIComponent(sessCid()) +
+        '&pos=' + (Math.max(0, Math.floor(pos || 0)));
+      /* only a real play/pause/ended event carries a state: the periodic tick never
+         does, so an old or default value can never overwrite the true one */
+      if (st) q += '&st=' + encodeURIComponent(st);
+      if (slug) q += '&slug=' + encodeURIComponent(slug);
+      fetch(q, { method: 'POST', cache: 'no-store', keepalive: true }).catch(function () {});
     } catch (e) {}
   }
   /* tell the admin page what is actually happening right now: playing, paused or idle */
@@ -602,9 +605,9 @@
     sessPing('playing', sessSlug(t), (sessAudio() && sessAudio().currentTime) || 0);
     if (sessTimer) { clearInterval(sessTimer); sessTimer = null; }
     sessTimer = setInterval(function () {
-      if (!S.current) return;
-      var a = sessAudio();
-      sessNow(a && a.paused ? 'paused' : 'playing');
+      var cur = S.current, a = sessAudio();
+      if (!cur || !a) return;
+      sessPing('', sessSlug(cur), a.currentTime || 0);   // heartbeat: no state, only "still here"
     }, 60000);
   }
 
@@ -3178,7 +3181,11 @@ w.innerHTML = html;
       if (vizTimer) { clearTimeout(vizTimer); vizTimer = 0; }
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     });
+    audio.addEventListener('seeked', function () {
+      if (window.__sessNow) window.__sessNow();
+    });
     audio.addEventListener('ended', function () {
+      if (window.__sessNow) window.__sessNow('paused');
       if (window.Taste) Taste.end('trackdone', audio.duration || 0);
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
       var atEnd = S.qi >= S.queue.length - 1;
