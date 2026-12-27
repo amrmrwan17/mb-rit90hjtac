@@ -102,9 +102,10 @@ def slug_of(tid):
         s = "h" + hashlib.md5(tid.encode("utf-8")).hexdigest()[:16]
     return s
 
-def upload(slug, path):
+def upload(slug, path, replace=False):
     data = open(path, "rb").read()
-    req = urllib.request.Request(BASE + "/u/" + KEY + "/" + slug, data=data, method="POST",
+    url = BASE + "/u/" + KEY + "/" + slug + ("?replace=1" if replace else "")
+    req = urllib.request.Request(url, data=data, method="POST",
                                  headers={"Content-Type": "audio/mpeg", "User-Agent": UA, "Accept": "*/*"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
@@ -188,7 +189,7 @@ if FIXES:
         got = probe("/content/o.mp3")
         if not got or abs(got - want) > 2.0:
             print("FIXFAIL", fx.get("id"), "len", got, want); continue
-        code = upload(slug, "/content/o.mp3")
+        code = upload(slug, "/content/o.mp3", bool(fx.get("replace")))
         print("FIXOK" if code == 200 else "FIXFAIL", fx.get("id"), slug, round(got, 1), code)
 print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
