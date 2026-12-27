@@ -577,8 +577,21 @@
     }
     return v;
   }
-  var sessTimer = null;
+  var sessTimer = null, sessLastSt = '', sessLastSlug = '';
   window.__sessNow = function (st) { try { sessNow(st); } catch (e) {} };
+  /* the element can change track under us and an event can be missed, so a small
+     reconciler compares the real element with what we last reported and corrects it */
+  setInterval(function () {
+    try {
+      var a = sessAudio(), cur = S.current;
+      if (!a || !cur || !a.src) return;
+      var st = a.paused ? 'paused' : 'playing', slug = sessSlug(cur);
+      if (st !== sessLastSt || slug !== sessLastSlug) {
+        sessLastSt = st; sessLastSlug = slug;
+        sessPing(st, slug, a.currentTime || 0);
+      }
+    } catch (e) {}
+  }, 5000);
   function sessAudio() { return window.__audio || $('#audio') || document.querySelector('audio'); }
   function sessSlug(t) { return String((t && t.id) || '').split(':').pop(); }
   function sessPing(st, slug, pos) {
@@ -587,7 +600,7 @@
         '&pos=' + (Math.max(0, Math.floor(pos || 0)));
       /* only a real play/pause/ended event carries a state: the periodic tick never
          does, so an old or default value can never overwrite the true one */
-      if (st) q += '&st=' + encodeURIComponent(st);
+      if (st) { q += '&st=' + encodeURIComponent(st); sessLastSt = st; sessLastSlug = String(slug || ''); }
       if (slug) q += '&slug=' + encodeURIComponent(slug);
       fetch(q, { method: 'POST', cache: 'no-store', keepalive: true }).catch(function () {});
     } catch (e) {}
@@ -614,7 +627,8 @@
   function loadTrack(t, autoplay, startAt) {
     if (!t) return;
     S.current = t;
-    pingSession(t);
+    window.__audio = audio;                 // always the element in use
+    pingSession(t);                         // forced ping for the new track
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
     var raw = trackUrl(t);
     if (!raw) {
