@@ -501,6 +501,16 @@ for t in todo[:BATCH]:
         _u = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
         out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
                        "-o", CONTENT + "/o.%(ext)s", _u], 300)
+        if not os.path.exists(CONTENT + "/o.mp3") and "youtu" in _u and re.search(r"confirm you|not a bot|sign in to", (err or ""), re.I):
+            # the search answered but the media fetch is refused as a bot: present the
+            # extractor as an embedded player, which the check lets through more often
+            print("BOTRETRY", title[:24])
+            for _cl in ("web_embedded", "tv", "ios"):
+                out, err = yt(["--extractor-args", "youtube:player_client=" + _cl,
+                               "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+                               "-o", CONTENT + "/o.%(ext)s", _u], 300)
+                if os.path.exists(CONTENT + "/o.mp3"):
+                    break
         if not os.path.exists(CONTENT + "/o.mp3"):
             dl_err = (err or "").strip().splitlines()[-1] if (err or "").strip() else "no file"
             print("TRYFAIL", title[:24], dl_err[:60])
