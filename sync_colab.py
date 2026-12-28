@@ -261,6 +261,7 @@ if os.environ.get('NODUR_ONLY') == '1':
 print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
 ok_sc = ok_yt = review = 0
+DIAG = []
 t0 = time.time()
 for t in todo[:BATCH]:
     artist = (t.get("artist") or "").split(",")[0].strip()
@@ -450,6 +451,9 @@ for t in todo[:BATCH]:
                 good = [c for c in cand if c[2] and abs(c[2] - CONSENSUS) <= 3]
                 if good:
                     print("CONSENSUS", title[:24], CONSENSUS)
+    if len(DIAG) < 6:
+        DIAG.append({"t": title[:28], "want": round(want or 0, 1), "sc": len(sc_cand),
+                     "sc_ok": len(sc_good), "yt": len(cand), "yt_ok": len(good)})
     if not good:
         if not cand and sc_cand:
             done[t["id"]] = "needs_review"; review += 1; bad += 1
@@ -509,7 +513,7 @@ print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))
 try:
     done["_last"] = {"at": int(time.time()), "missing": len(todo), "batch": BATCH,
                      "ok": ok, "bad": bad, "sc": ok_sc, "yt": ok_yt, "review": review,
-                     "key": bool(KEY), "put": _LAST_PUT}
+                     "key": bool(KEY), "put": _LAST_PUT, "diag": DIAG}
     fx_save(done)
 except Exception:
     pass
