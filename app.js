@@ -670,10 +670,79 @@
   function pingSession(t) {
     if (!t) return;
     sessQueue(400);
+    setTimeout(liveFetch, 900);
     if (sessTimer) { clearInterval(sessTimer); sessTimer = null; }
     sessTimer = setInterval(function () { if (S.current) sessQueue(0); }, 60000);
   }
   var sessTimer = null;
+
+  /* ---- live session bar ---------------------------------------------------------
+     what is playing right now, which session it is, and whether it is live. The
+     worker sends a track slug and a session number only: no IP, no device, nothing
+     about the network ever reaches this page. */
+  var LIVE_API = 'https://mb-audio.amrmrwan17.workers.dev/s/live';
+  var liveTimer = null, liveIdx = null;
+  function liveIndex() {
+    if (liveIdx) return liveIdx;
+    var m = {};
+    try {
+      Object.keys(DB.D.tracks || {}).forEach(function (k) {
+        var t = DB.D.tracks[k];
+        if (!t || !t.id) return;
+        var bare = String(t.id).split(':').pop();
+        if (bare && !m[bare]) m[bare] = t;
+      });
+    } catch (e) {}
+    liveIdx = m;
+    return m;
+  }
+  function livePaint(d) {
+    var bar = document.getElementById('liveBar');
+    if (!bar) return;
+    var dot = document.getElementById('lbDot'), cov = document.getElementById('lbCover'),
+        ttl = document.getElementById('lbTitle'), art = document.getElementById('lbArtist'),
+        stt = document.getElementById('lbState'), ses = document.getElementById('lbSess');
+    var online = !!(d && d.online), playing = !!(d && d.playing), paused = !!(d && d.paused);
+    var t = (d && d.slug) ? liveIndex()[d.slug] : null;
+    /* the bar lives by the same 10-minute rule as the session itself: no playback for
+       10 minutes and it disappears, then it comes straight back with the next track */
+    bar.hidden = !online;
+    document.body.classList.toggle('live-on', online);
+    if (!online) return;
+    dot.className = 'lb-dot' + (playing ? ' on' : (online && paused ? ' off' : ''));
+    stt.className = playing ? 'on' : (online && paused ? 'off' : '');
+    stt.textContent = playing ? 'شغّال دلوقتي' : (online && paused ? 'متوقف مؤقتاً' : 'مفيش تشغيل');
+    if (online && t) {
+      ttl.textContent = t.title || t.name || '—';
+      art.textContent = t.artist || '';
+      cov.innerHTML = t.cover
+        ? '<img src="' + esc(t.cover) + '" alt="" loading="lazy" decoding="async">'
+        : esc(initials(t.title || t.name || ''));
+    } else if (online) {
+      ttl.textContent = 'بيشغّل حاجة';
+      art.textContent = 'الاسم مش متسجل';
+      cov.innerHTML = '';
+    } else {
+      ttl.textContent = 'مفيش تشغيل دلوقتي';
+      art.textContent = '';
+      cov.innerHTML = '';
+    }
+    ses.hidden = !(online && d.no);
+    if (online && d.no) ses.textContent = 'سيشن ' + d.no;
+  }
+  function liveFetch() {
+    fetch(LIVE_API, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d) livePaint(d); })
+      .catch(function () {});
+  }
+  function liveStart() {
+    try { livePaint(null); } catch (e) {}
+    liveFetch();
+    if (liveTimer) clearInterval(liveTimer);
+    liveTimer = setInterval(liveFetch, 20000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) liveFetch(); });
+  }
   /* ---- playlists across devices ------------------------------------------------
      user playlists were localStorage-only, so a playlist made on one device never
      existed on another. They are now mirrored to the worker (one small blob) and
@@ -3614,6 +3683,7 @@ w.innerHTML = html;
     seedTaste();
     renderHome();
     renderBar();
+    safe('live', liveStart);
     var now = null;
     try { now = JSON.parse(localStorage.getItem('mb_now') || 'null'); } catch (e) {}
     var savedCur = now && (now.cur || (now.id ? DB.D.tracks[now.id] : null));
