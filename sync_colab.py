@@ -270,7 +270,16 @@ for t in todo[:BATCH]:
     it = it_dur(artist, title) if dz is None else None
     if it:
         print("ITUNES", title[:26], it)
-    want = dz or it or float(t.get("duration") or 0)
+    libdur = float(t.get("duration") or 0)
+    ref = dz or it or 0
+    # the library length is the one the site shows and the one Marwan knows. Deezer often
+    # has a different cut (344s album version for a 197s single, 192s for a 66s track), and
+    # that single wrong reference made every candidate fail. When the two disagree, a
+    # candidate matching EITHER length is the same song.
+    want = libdur or ref
+    alt = ref if (ref and libdur and abs(ref - libdur) > 5.0) else 0
+    if alt:
+        print("REF", title[:26], "lib", round(libdur, 1), "vs ref", round(ref, 1))
     tt = norm(title); na = norm(artist); nac = na.replace(" ", "")
     unreliable = (dz is None and it is None) or want < 45
     CONSENSUS = None
@@ -335,7 +344,7 @@ for t in todo[:BATCH]:
             if not vd_:
                 return False
             d = abs(vd_ - want)
-            if d <= 5.0:
+            if d <= 5.0 or (alt and abs(vd_ - alt) <= 5.0):
                 return True
             # Marwan (2026-12-26 10:54 PM): official channel + the artist named in the title or
             # the channel + a real full-song length. Exact title match is NOT required when the
@@ -347,10 +356,10 @@ for t in todo[:BATCH]:
             if not vd_:
                 return False
             d = abs(vd_ - want)
-            if d <= 5.0:
+            if d <= 5.0 or (alt and abs(vd_ - alt) <= 5.0):
                 return True
             return d <= 8.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
-        return bool(vd_) and abs(vd_ - want) <= 5.0
+        return bool(vd_) and (abs(vd_ - want) <= 5.0 or (bool(alt) and abs(vd_ - alt) <= 5.0))
 
     def sc_ok(x):
         # SoundCloud is tried first: full length only (no 30s previews), and the length must
@@ -360,7 +369,9 @@ for t in todo[:BATCH]:
             return False
         if not reqbad and BAD.search(vt_ or ""):
             return False
-        if not want or abs(vd_ - want) > 5.0:
+        if not want and not alt:
+            return False
+        if abs(vd_ - want) > 5.0 and not (alt and abs(vd_ - alt) <= 5.0):
             return False
         nvt = norm(vt_ or ""); nch = norm(ch_ or "")
         blob = (nvt + " " + nch).replace(" ", "")
@@ -509,7 +520,8 @@ for t in todo[:BATCH]:
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
                   "want": round(want, 1), "src": src_url, "ref": "deezer"})
         done[t["id"]] = "ok_wide"
-    if want and dur and abs(dur - want) > 5.0 and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0):
+    if (want and dur and abs(dur - want) > 5.0 and not (alt and abs(dur - alt) <= 5.0)
+            and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0)):
         os.remove(CONTENT + "/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = slug_of(t["id"])
