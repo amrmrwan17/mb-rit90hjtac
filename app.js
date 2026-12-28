@@ -696,39 +696,40 @@
     liveIdx = m;
     return m;
   }
+  /* one row per live session: cover, title/artist, PLAYING/PAUSED and its session number.
+     all copy is English - the bar is public and reads the same for every visitor */
+  function lbRow(s) {
+    var t = (s && s.slug) ? liveIndex()[s.slug] : null;
+    var title = t ? (t.title || t.name || '') : '';
+    var artist = t ? (t.artist || '') : '';
+    var stateCls = s.playing ? 'on' : 'off';
+    var cov = (t && t.cover)
+      ? '<img src="' + esc(t.cover) + '" alt="" loading="lazy" decoding="async">'
+      : esc(title ? initials(title) : '\u266b');
+    return '<div class="lb-row">'
+      + '<span class="lb-dot ' + stateCls + '"></span>'
+      + '<span class="lb-cover">' + cov + '</span>'
+      + '<span class="lb-text"><b>' + esc(title || 'Untitled') + '</b><i>' + esc(artist) + '</i></span>'
+      + '<span class="lb-right"><em class="' + stateCls + '">' + (s.playing ? 'PLAYING' : 'PAUSED') + '</em>'
+      + (s.no ? '<span class="lb-sess">SESSION ' + s.no + '</span>' : '')
+      + '</span></div>';
+  }
   function livePaint(d) {
     var bar = document.getElementById('liveBar');
     if (!bar) return;
-    var dot = document.getElementById('lbDot'), cov = document.getElementById('lbCover'),
-        ttl = document.getElementById('lbTitle'), art = document.getElementById('lbArtist'),
-        stt = document.getElementById('lbState'), ses = document.getElementById('lbSess');
-    var online = !!(d && d.online), playing = !!(d && d.playing), paused = !!(d && d.paused);
-    var t = (d && d.slug) ? liveIndex()[d.slug] : null;
-    /* the bar lives by the same 10-minute rule as the session itself: no playback for
-       10 minutes and it disappears, then it comes straight back with the next track */
-    bar.hidden = !online;
-    document.body.classList.toggle('live-on', online);
-    if (!online) return;
-    dot.className = 'lb-dot' + (playing ? ' on' : (online && paused ? ' off' : ''));
-    stt.className = playing ? 'on' : (online && paused ? 'off' : '');
-    stt.textContent = playing ? 'شغّال دلوقتي' : (online && paused ? 'متوقف مؤقتاً' : 'مفيش تشغيل');
-    if (online && t) {
-      ttl.textContent = t.title || t.name || '—';
-      art.textContent = t.artist || '';
-      cov.innerHTML = t.cover
-        ? '<img src="' + esc(t.cover) + '" alt="" loading="lazy" decoding="async">'
-        : esc(initials(t.title || t.name || ''));
-    } else if (online) {
-      ttl.textContent = 'بيشغّل حاجة';
-      art.textContent = 'الاسم مش متسجل';
-      cov.innerHTML = '';
-    } else {
-      ttl.textContent = 'مفيش تشغيل دلوقتي';
-      art.textContent = '';
-      cov.innerHTML = '';
-    }
-    ses.hidden = !(online && d.no);
-    if (online && d.no) ses.textContent = 'سيشن ' + d.no;
+    var list = document.getElementById('lbList'), cnt = document.getElementById('lbCount');
+    /* the worker sends every session that is playing or paused; an older worker sends one */
+    var arr = [];
+    if (d && d.sessions && d.sessions.length) arr = d.sessions.slice(0);
+    else if (d && d.online && d.slug) arr = [{ no: d.no, slug: d.slug, playing: !!d.playing, paused: !!d.paused }];
+    var on = arr.length > 0;
+    bar.hidden = !on;
+    document.body.classList.toggle('live-on', on);
+    if (!on) { document.body.style.setProperty('--lbex', '0px'); return; }
+    if (cnt) cnt.textContent = arr.length === 1 ? '1 SESSION' : arr.length + ' SESSIONS';
+    if (list) list.innerHTML = arr.map(lbRow).join('');
+    /* the bar grows with the number of rows, so the page below it moves down by the extra height */
+    document.body.style.setProperty('--lbex', Math.max(0, bar.offsetHeight - 54) + 'px');
   }
   function liveFetch() {
     fetch(LIVE_API, { cache: 'no-store' })
