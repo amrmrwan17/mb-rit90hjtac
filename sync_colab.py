@@ -514,6 +514,10 @@ for t in todo[:BATCH]:
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = slug_of(t["id"])
     code = upload(slug, CONTENT + "/o.mp3")
+    if code not in (200, 409):
+        # the worker pushes to object storage and occasionally answers 502 under load
+        time.sleep(3)
+        code = upload(slug, CONTENT + "/o.mp3")
     if code in (200, 409):
         done[t["id"]] = "ok_sc" if SRC == "sc" else "ok_yt"
         ok += 1
