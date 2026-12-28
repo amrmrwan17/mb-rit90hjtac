@@ -209,7 +209,7 @@ if _raw is None:
 done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
 if not isinstance(done, dict):
     done = {}
-SKIP = ("ok", "ok_wide", "verify_fail", "dlfail", "unavailable")
+SKIP = ("ok", "ok_wide", "ok_sc", "ok_yt", "needs_review", "verify_fail", "dlfail", "unavailable")
 todo = [t for t in todo if done.get(t["id"]) not in SKIP]
 FIX = "https://amrmrwan17.github.io/mb-rit90hjtac/fix.json"
 try:
@@ -260,6 +260,7 @@ if os.environ.get('NODUR_ONLY') == '1':
     print('nodur-only', len(todo))
 print("missing", len(todo), "batch", BATCH)
 ok = bad = 0
+ok_sc = ok_yt = review = 0
 t0 = time.time()
 for t in todo[:BATCH]:
     artist = (t.get("artist") or "").split(",")[0].strip()
@@ -350,6 +351,22 @@ for t in todo[:BATCH]:
             return d <= 8.0 and strict_title(vt_) == tt and strict_artist(ch_) == nac
         return bool(vd_) and abs(vd_ - want) <= 5.0
 
+    def sc_ok(x):
+        # SoundCloud is tried first: full length only (no 30s previews), and the length must
+        # land within 5s of the reference, otherwise it is a remix or a cut -> skip it
+        u, vt_, vd_, ch_ = x
+        if not vd_ or vd_ < 60:
+            return False
+        if not reqbad and BAD.search(vt_ or ""):
+            return False
+        if not want or abs(vd_ - want) > 5.0:
+            return False
+        nvt = norm(vt_ or ""); nch = norm(ch_ or "")
+        blob = (nvt + " " + nch).replace(" ", "")
+        art_ok = bool(nac) and nac in blob
+        title_ok = bool(tt) and (tt in nvt or nvt in tt)
+        return art_ok or title_ok
+
     good = []
     bare = re.sub(r"\(.*?\)|\[.*?\]", " ", title).strip()
     clean = re.sub(r"(?i)\b(slowed|reverb|sped up|speed up|nightcore|remix|instrumental|edit)\b", " ", bare)
@@ -359,11 +376,30 @@ for t in todo[:BATCH]:
     if clean and clean != bare:
         qlist.append(artist + " " + clean)
         qlist.append(clean + " " + artist)
-    for qs in qlist:
-        cand = fetch(qs)
-        good = [x for x in cand if ok_cand(x)]
-        if good:
-            break
+    SRC = "yt"
+    sc_cand = []
+    sc_good = []
+    if want and want >= 60:
+        for qs in qlist:
+            try:
+                sc_cand += fetch_sc(qs)
+            except Exception:
+                pass
+            sc_good = [x for x in sc_cand if sc_ok(x)]
+            if sc_good:
+                break
+    cand = []
+    good = []
+    if sc_good:
+        good = sc_good
+        SRC = "sc"
+        print("SOURCE soundcloud", title[:26], round(good[0][2], 1), "vs", round(want, 1))
+    else:
+        for qs in qlist:
+            cand = fetch(qs)
+            good = [x for x in cand if ok_cand(x)]
+            if good:
+                break
     if not good:
         # YouTube refuses this network ("confirm you're not a bot"); SoundCloud still answers
         for qs in qlist:
@@ -415,6 +451,9 @@ for t in todo[:BATCH]:
                 if good:
                     print("CONSENSUS", title[:24], CONSENSUS)
     if not good:
+        if not cand and sc_cand:
+            done[t["id"]] = "needs_review"; review += 1; bad += 1
+            print("REVIEW", title[:30], "| soundcloud candidates:", len(sc_cand)); continue
         if not cand:
             done[t["id"]] = "unavailable"; bad += 1; print("UNAVAIL", title[:30]); continue
         done[t["id"]] = bump("len"); bad += 1
@@ -451,7 +490,13 @@ for t in todo[:BATCH]:
     slug = slug_of(t["id"])
     code = upload(slug, CONTENT + "/o.mp3")
     if code in (200, 409):
-        done[t["id"]] = "ok"; ok += 1; print("OK", code, t["title"][:34])
+        done[t["id"]] = "ok_sc" if SRC == "sc" else "ok_yt"
+        ok += 1
+        if SRC == "sc":
+            ok_sc += 1
+        else:
+            ok_yt += 1
+        print("OK", code, t["title"][:34])
     else:
         done[t["id"]] = bump("upload_fail"); bad += 1; print("UPFAIL", code, t["title"][:30])
     try:
@@ -463,7 +508,8 @@ print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))
 # a small heartbeat so the run can be inspected from outside without the Actions log
 try:
     done["_last"] = {"at": int(time.time()), "missing": len(todo), "batch": BATCH,
-                     "ok": ok, "bad": bad, "key": bool(KEY), "put": _LAST_PUT}
+                     "ok": ok, "bad": bad, "sc": ok_sc, "yt": ok_yt, "review": review,
+                     "key": bool(KEY), "put": _LAST_PUT}
     fx_save(done)
 except Exception:
     pass
