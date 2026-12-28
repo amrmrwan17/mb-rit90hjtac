@@ -388,11 +388,20 @@ for t in todo[:BATCH]:
     if clean and clean != bare:
         qlist.append(artist + " " + clean)
         qlist.append(clean + " " + artist)
+    # SoundCloud indexes Arabic titles badly: the query "latin artist + arabic title" comes
+    # back empty even when the track is there (checked 2026-12-29: "Amir Eid جمالك غير" -> 0
+    # results, "جمالك غير" -> the track at 196.7s). So SoundCloud is also asked by title only;
+    # the length check still decides.
+    sc_qlist = []
+    for qs in [title, bare, clean] + qlist:
+        qs = (qs or "").strip()
+        if qs and qs not in sc_qlist:
+            sc_qlist.append(qs)
     SRC = "yt"
     sc_cand = []
     sc_good = []
     if want and want >= 60:
-        for qs in qlist:
+        for qs in sc_qlist:
             try:
                 sc_cand += fetch_sc(qs)
             except Exception:
@@ -414,7 +423,7 @@ for t in todo[:BATCH]:
                 break
     if not good:
         # YouTube refuses this network ("confirm you're not a bot"); SoundCloud still answers
-        for qs in qlist:
+        for qs in sc_qlist:
             try:
                 sc = fetch_sc(qs)
             except Exception:
