@@ -16,6 +16,24 @@ LIB = "https://amrmrwan17.github.io/mb-rit90hjtac/library.json"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 CONTENT = os.environ.get("CONTENT_DIR", "/content")
 DONE = os.environ.get("DONE_PATH", "/content/done.json")
+FX_API = "https://mb-audio.amrmrwan17.workers.dev/fx"
+
+def fx_load():
+    try:
+        req = urllib.request.Request(FX_API + "/get?cb=" + str(int(time.time())), headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return None
+
+def fx_save(d):
+    try:
+        req = urllib.request.Request(FX_API + "/set", data=json.dumps(d).encode(), method="POST",
+                                     headers={"Content-Type": "text/plain", "User-Agent": UA})
+        urllib.request.urlopen(req, timeout=20).read()
+    except Exception:
+        pass
 
 def norm(s):
     s = unicodedata.normalize("NFKC", s or "").lower()
@@ -173,8 +191,12 @@ def _prio(t):
     a=norm(((t.get("artist") or "").split(",")[0]))
     return 0 if any(k in a for k in PRIO_KEYS) else 1
 todo.sort(key=lambda t: (_prio(t), -(t.get("plays") or 0)))
-_raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
+_raw = fx_load()
+if _raw is None:
+    _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
 done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
+if not isinstance(done, dict):
+    done = {}
 SKIP = ("ok", "ok_wide", "verify_fail", "dlfail", "unavailable")
 todo = [t for t in todo if done.get(t["id"]) not in SKIP]
 FIX = "https://amrmrwan17.github.io/mb-rit90hjtac/fix.json"
@@ -420,5 +442,9 @@ for t in todo[:BATCH]:
         done[t["id"]] = "ok"; ok += 1; print("OK", code, t["title"][:34])
     else:
         done[t["id"]] = bump("upload_fail"); bad += 1; print("UPFAIL", code, t["title"][:30])
-    json.dump(done, open(DONE, "w"))
+    try:
+        json.dump(done, open(DONE, "w"))
+    except Exception:
+        pass
+    fx_save(done)
 print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))
