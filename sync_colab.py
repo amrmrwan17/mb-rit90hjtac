@@ -27,6 +27,7 @@ def fx_load():
     except Exception:
         return None
 
+_LAST_PUT = ""
 def fx_save(d):
     # the edge turns away POSTs from runner IPs, so the map goes up as a gzipped GET
     raw = json.dumps(d).encode()
@@ -34,7 +35,8 @@ def fx_save(d):
         import gzip, base64
         enc = base64.urlsafe_b64encode(gzip.compress(raw, 9)).decode().rstrip("=")
         req = urllib.request.Request(FX_API + "/put?d=" + enc, headers={"User-Agent": UA})
-        urllib.request.urlopen(req, timeout=20).read()
+        global _LAST_PUT
+        _LAST_PUT = urllib.request.urlopen(req, timeout=20).read()[:80].decode("utf-8", "replace")
         return
     except Exception:
         pass
@@ -458,3 +460,10 @@ for t in todo[:BATCH]:
         pass
     fx_save(done)
 print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))
+# a small heartbeat so the run can be inspected from outside without the Actions log
+try:
+    done["_last"] = {"at": int(time.time()), "missing": len(todo), "batch": BATCH,
+                     "ok": ok, "bad": bad, "key": bool(KEY), "put": _LAST_PUT}
+    fx_save(done)
+except Exception:
+    pass
