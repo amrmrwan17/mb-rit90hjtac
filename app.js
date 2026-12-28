@@ -699,7 +699,7 @@
   /* one row per live session: cover, title/artist, PLAYING/PAUSED and its session number.
      all copy is English - the bar is public and reads the same for every visitor */
   function lbRow(s) {
-    var t = (s && s.slug) ? liveIndex()[s.slug] : null;
+    var t = (s && s.slug) ? (liveIndex()[s.slug] || liveIndex()[String(s.slug).split(':').pop()]) : null;
     var title = t ? (t.title || t.name || '') : '';
     var artist = t ? (t.artist || '') : '';
     var stateCls = s.playing ? 'on' : 'off';
