@@ -583,7 +583,7 @@
      every ~15 seconds, never a request per click. The worker stamps the IP and the
      device; the page itself sends nothing about the person. */
   var EV_URL = 'https://mb-audio.amrmrwan17.workers.dev/ev';
-  var evQ = [], evTimer = null, evAcc = 0, evT0 = 0, evSlug = '';
+  var evQ = [], evTimer = null, evAcc = 0, evT0 = 0, evSlug = '', evLast = {};
   function evBody(list) { return JSON.stringify({ cid: sessCid(), v: 1, ev: list }); }
   function evFlush(sync) {
     try {
@@ -615,15 +615,23 @@
   }
   /* real listening time: counted a second at a time, only while the element advances */
   function evPlay(t) {
+    /* one line per real listen: the player fires 'play' again for every source it tries,
+       and those repeats used to fill the log with the same track three times */
+    var slug = sessSlug(t);
+    if (!slug) return;
+    if (evSlug === slug) return;                       // already counting this one
+    if (Date.now() - (evLast[slug] || 0) < 15000) return;   // a retry, not a new listen
     try { evStop(); } catch (e) {}
-    evSlug = sessSlug(t); evAcc = 0; evT0 = 0;
-    evAdd('play', { s: evSlug, n: (t && t.title) || '', a: (t && t.artist) || '' });
+    evLast[slug] = Date.now();
+    evSlug = slug; evAcc = 0; evT0 = 0;
+    evAdd('play', { s: slug, n: (t && t.title) || '', a: (t && t.artist) || '' });
   }
   function evStop() {
     if (!evSlug) return;
     var slug = evSlug, ms = Math.round(evAcc);
     evSlug = ''; evAcc = 0; evT0 = 0;
-    evAdd('stop', { s: slug, ms: ms });
+    /* under a second is a switch, not listening: it is logged, but never counted */
+    evAdd(ms >= 1200 ? 'stop' : 'skip', { s: slug, ms: ms });
   }
   setInterval(function () {
     try {
