@@ -463,19 +463,40 @@ for t in todo[:BATCH]:
         done[t["id"]] = bump("len"); bad += 1
         print("LEN", title[:26], (cand[0][2] if cand else 0), want); continue
     good.sort(key=lambda x: abs((x[2] or 0) - (want or (x[2] or 0))))
-    vid, vt, vd, _ch = good[0]
+    # a candidate that is DRM-protected, blocked or the wrong length must not sink the track:
+    # walk down the list (SoundCloud first, then whatever YouTube offered) before giving up
     fixed = unreliable
-    if fixed:
-        print("FIXLEN", title[:26], vd, want)
-    for f in os.listdir(CONTENT):
-        if f.endswith(".mp3"):
-            os.remove(CONTENT + "/" + f)
-    src_url = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
-    out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
-                   "-o", CONTENT + "/o.%(ext)s", src_url], 300)
-    if not os.path.exists(CONTENT + "/o.mp3"):
-        done[t["id"]] = bump("dlfail"); bad += 1; print("DLFAIL", t["title"][:30], err[-70:]); continue
-    dur = probe(CONTENT + "/o.mp3")
+    src_url = None
+    dur = None
+    vt = ""
+    _ch = ""
+    dl_err = ""
+    for _cand in good[:3]:
+        vid, vt, vd, _ch = _cand
+        if fixed:
+            print("FIXLEN", title[:26], vd, want)
+        for f in os.listdir(CONTENT):
+            if f.endswith(".mp3"):
+                os.remove(CONTENT + "/" + f)
+        _u = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
+        out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+                       "-o", CONTENT + "/o.%(ext)s", _u], 300)
+        if not os.path.exists(CONTENT + "/o.mp3"):
+            dl_err = (err or "").strip().splitlines()[-1] if (err or "").strip() else "no file"
+            print("TRYFAIL", title[:24], dl_err[:60])
+            continue
+        _d = probe(CONTENT + "/o.mp3")
+        if want and _d and abs(_d - want) > 5.0 and not fixed:
+            os.remove(CONTENT + "/o.mp3")
+            print("TRYVERIFY", title[:24], _d, want)
+            continue
+        src_url = _u
+        dur = _d
+        break
+    if not src_url:
+        done[t["id"]] = bump("dlfail"); bad += 1
+        print("DLFAIL", t["title"][:30], dl_err[:60])
+        continue
     _prio_ok = bool(prio and dur and dur >= 100.0 and _official(artist, _ch) and _named(artist, vt, _ch)
                     and (not want or abs(dur - want) <= 90.0 or want < 100.0))
     if _prio_ok:
