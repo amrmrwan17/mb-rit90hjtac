@@ -634,7 +634,8 @@
     sessSeq = Math.max(Date.now(), sessSeq + 1);
     var q = SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&seq=' + sessSeq +
       '&st=' + encodeURIComponent(snap.st) + '&pos=' + snap.pos +
-      (snap.slug ? '&slug=' + encodeURIComponent(snap.slug) : '');
+      (snap.slug ? '&slug=' + encodeURIComponent(snap.slug) : '') +
+      (ownCode() ? '&own=' + encodeURIComponent(ownCode()) : '');
     var ok = false;
     sessBeacon(q);                       // always fire the beacon too: it is the guaranteed path
     try {
@@ -667,6 +668,19 @@
   window.__sessNow = function () { try { sessQueue(150); } catch (e) {} };
   setTimeout(function () { try { sessDot(null, 'no ping yet'); } catch (e) {} }, 1200);
   function sessNow() { sessQueue(150); }
+  /* the live bar is for the owner's own devices only: opening the site once with the
+     owner link (?own=...) marks this device, and every session ping carries that code */
+  function ownCode() {
+    try {
+      var u = new URL(location.href), c = u.searchParams.get('own');
+      if (c) {
+        localStorage.setItem('mb_own', c);
+        u.searchParams.delete('own');
+        history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + (u.hash || ''));
+      }
+      return localStorage.getItem('mb_own') || '';
+    } catch (e) { return ''; }
+  }
   function pingSession(t) {
     if (!t) return;
     sessQueue(400);
