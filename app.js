@@ -577,6 +577,67 @@
     }
     return v;
   }
+  /* ---- the event log -------------------------------------------------------------
+     every meaningful move on the site (a page, a play, a stop with the real listening
+     time, next/prev, a search, a playlist) is buffered here and sent in one small batch
+     every ~15 seconds, never a request per click. The worker stamps the IP and the
+     device; the page itself sends nothing about the person. */
+  var EV_URL = 'https://mb-audio.amrmrwan17.workers.dev/ev';
+  var evQ = [], evTimer = null, evAcc = 0, evT0 = 0, evSlug = '';
+  function evBody(list) { return JSON.stringify({ cid: sessCid(), v: 1, ev: list }); }
+  function evFlush(sync) {
+    try {
+      if (evTimer) { clearTimeout(evTimer); evTimer = null; }
+      if (!evQ.length) return;
+      var batch = evQ.splice(0, 30);
+      if (sync) {
+        try {
+          if (navigator.sendBeacon && navigator.sendBeacon(EV_URL, new Blob([evBody(batch)], { type: 'text/plain' }))) return;
+        } catch (e) {}
+      }
+      fetch(EV_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: evBody(batch), keepalive: true, cache: 'no-store' })
+        .catch(function () { try { if (evQ.length < 120) evQ = batch.concat(evQ); } catch (e) {} });
+    } catch (e) {}
+  }
+  function evAdd(t, d) {
+    try {
+      var e = { t: String(t || '').slice(0, 12), ts: Date.now() };
+      if (!e.t) return;
+      if (d) for (var k in d) {
+        var v = d[k];
+        if (v === undefined || v === null || v === '') continue;
+        e[k] = String(v).slice(0, 90);
+      }
+      evQ.push(e);
+      if (evQ.length >= 30) evFlush(false);
+      else if (!evTimer) evTimer = setTimeout(function () { evFlush(false); }, 15000);
+    } catch (e) {}
+  }
+  /* real listening time: counted a second at a time, only while the element advances */
+  function evPlay(t) {
+    try { evStop(); } catch (e) {}
+    evSlug = sessSlug(t); evAcc = 0; evT0 = 0;
+    evAdd('play', { s: evSlug, n: (t && t.title) || '', a: (t && t.artist) || '' });
+  }
+  function evStop() {
+    if (!evSlug) return;
+    var slug = evSlug, ms = Math.round(evAcc);
+    evSlug = ''; evAcc = 0; evT0 = 0;
+    evAdd('stop', { s: slug, ms: ms });
+  }
+  setInterval(function () {
+    try {
+      var a = sessAudio();
+      if (!a) return;
+      if (!a.paused && !a.ended) { if (evT0) evAcc += Math.min(2000, Date.now() - evT0); evT0 = Date.now(); }
+      else evT0 = 0;
+    } catch (e) {}
+  }, 1000);
+  window.addEventListener('pagehide', function () { try { evStop(); } catch (e) {} evFlush(true); }, true);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') evFlush(true);
+  });
+
   /* ---- playback state reporting -------------------------------------------------
      one sender, one request in flight, always a fresh snapshot of the real element.
      (listeners on a single <audio> survive src changes; what loses state is a failed
@@ -866,6 +927,7 @@
     });
   }
   function togglePlay() {
+    try { evAdd('press', { a: audio.paused ? 'play' : 'pause' }); } catch (e) {}
     if (!S.current) { if (S.queue.length) { S.qi = 0; loadTrack(S.queue[0], true); } return; }
     if (audio.paused) { if (!audio.src) loadTrack(S.current, true); else audio.play().catch(function () {}); }
     else audio.pause();
@@ -887,7 +949,8 @@
     }
     S.qi = Math.max(0, S.queue.indexOf(cur));
   }
-  function step(d) {
+  function step(d, auto) {
+    if (!auto) evAdd(d > 0 ? 'next' : 'prev');
     if (d > 0) {
       var fwd = histForward();
       if (fwd) { syncQueueIndex(fwd.id); histMark = fwd.id; loadTrack(fwd, true); return; }
@@ -3105,6 +3168,7 @@ w.innerHTML = html;
       try { history.pushState({ mb: navStack.length }, ''); } catch (e) {}
     }
     S.view = view;
+    evAdd('page', { p: view });
     var vw = $('#view');
     if (vw) { vw.classList.remove('anim'); void vw.offsetWidth; vw.classList.add('anim'); vw.scrollTop = 0; }
     renderView(view);
@@ -3152,7 +3216,7 @@ w.innerHTML = html;
         playList(tracks, Math.max(0, idx));
         return;
       }
-      if (el.dataset.pl) { S.playlistId = el.dataset.pl; go('playlist'); return; }
+      if (el.dataset.pl) { evAdd('pl', { p: el.dataset.pl }); S.playlistId = el.dataset.pl; go('playlist'); return; }
       if (el.dataset.tab) { S.tab = el.dataset.tab; renderLibrary(); return; }
       if (el.dataset.go) {
         var g = el.dataset.go;
@@ -3398,12 +3462,14 @@ w.innerHTML = html;
     audio.addEventListener('loadstart', function () { if (window.__sessNow) window.__sessNow(); });
     audio.addEventListener('loadedmetadata', function () { if (window.__sessNow) window.__sessNow(); });
     audio.addEventListener('play', function () {
+      evPlay(S.current);
       if (window.Taste && S.current) Taste.begin(S.current, { reasonStart: 'clickrow', pos: audio.currentTime || 0 });
       renderBar(); renderPlayer(); vizStart();
       if (window.__sessNow) window.__sessNow();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
     });
     audio.addEventListener('pause', function () {
+      evStop();
       if (window.Taste) Taste.tick(audio.currentTime || 0);
       renderBar(); renderPlayer();
       if (window.__sessNow) window.__sessNow();
@@ -3414,6 +3480,7 @@ w.innerHTML = html;
       if (window.__sessNow) window.__sessNow();
     });
     audio.addEventListener('ended', function () {
+      evStop();
       if (window.__sessNow) window.__sessNow();
       if (window.Taste) Taste.end('trackdone', audio.duration || 0);
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
@@ -3422,7 +3489,7 @@ w.innerHTML = html;
         autoExtend();
         return;
       }
-      step(1);
+      step(1, 1);
     });
     audio.addEventListener('error', function () {
       var t = S.current;
@@ -3507,6 +3574,7 @@ w.innerHTML = html;
     renderSearch();
     clearTimeout(recTimer);
     var pending = q.trim();
+    evAdd('search', { q: pending });
     recTimer = setTimeout(function () { commitSearch(pending); }, 1400);
   }
 
