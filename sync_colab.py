@@ -333,6 +333,7 @@ for t in todo[:BATCH]:
     # Marwan (2026-12-26): the Deezer studio-session cuts have no YouTube upload - record and move on
     if re.search(r'a3det mazika|deezer sessions', (t.get('title') or '').lower()):
         done[t['id']] = 'unavailable'
+        fx_save(done)
         print('UNAVAIL', title[:30])
         continue
 
@@ -533,11 +534,11 @@ for t in todo[:BATCH]:
                      "sc_ok": len(sc_good), "yt": len(cand), "yt_ok": len(good)})
     if not good:
         if not cand and sc_cand:
-            done[t["id"]] = "needs_review"; review += 1; bad += 1
+            done[t["id"]] = "needs_review"; review += 1; bad += 1; fx_save(done)
             print("REVIEW", title[:30], "| soundcloud candidates:", len(sc_cand)); continue
         if not cand:
-            done[t["id"]] = "unavailable"; bad += 1; print("UNAVAIL", title[:30]); continue
-        done[t["id"]] = bump("len"); bad += 1
+            done[t["id"]] = "unavailable"; bad += 1; fx_save(done); print("UNAVAIL", title[:30]); continue
+        done[t["id"]] = bump("len"); bad += 1; fx_save(done)
         print("LEN", title[:26], (cand[0][2] if cand else 0), want); continue
     good.sort(key=lambda x: abs((x[2] or 0) - (want or (x[2] or 0))))
     # a candidate that is DRM-protected, blocked or the wrong length must not sink the track:
@@ -581,7 +582,7 @@ for t in todo[:BATCH]:
         dur = _d
         break
     if not src_url:
-        done[t["id"]] = bump("dlfail"); bad += 1
+        done[t["id"]] = bump("dlfail"); bad += 1; fx_save(done)
         print("DLFAIL", t["title"][:30], dl_err[:60])
         continue
     _prio_ok = bool(prio and dur and dur >= 100.0 and _official(artist, _ch) and _named(artist, vt, _ch)
@@ -601,7 +602,7 @@ for t in todo[:BATCH]:
         print("NAMEOK", title[:26], round(dur, 1), "vs stored", round(want, 1))
     if (want and dur and abs(dur - want) > 5.0 and not (alt and abs(dur - alt) <= 5.0)
             and not _ident and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0)):
-        os.remove(CONTENT + "/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
+        os.remove(CONTENT + "/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1; fx_save(done)
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = slug_of(t["id"])
     # a track the owner marked as the wrong file is replaced, not skipped: the worker
@@ -621,7 +622,7 @@ for t in todo[:BATCH]:
             ok_yt += 1
         print("OK", code, t["title"][:34])
     else:
-        done[t["id"]] = bump("upload_fail"); bad += 1; print("UPFAIL", code, t["title"][:30])
+        done[t["id"]] = bump("upload_fail"); bad += 1; fx_save(done); print("UPFAIL", code, t["title"][:30])
     try:
         json.dump(done, open(DONE, "w"))
     except Exception:
