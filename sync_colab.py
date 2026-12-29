@@ -4,6 +4,12 @@ import json, subprocess, urllib.request, urllib.error, urllib.parse, os, re, uni
 KEY = os.environ.get("KEY", "")
 BATCH = int(os.environ.get("BATCH", "25"))
 try:
+    import hashlib as _hl
+    SC_VER = _hl.sha256(open(__file__, "rb").read()).hexdigest()[:10]
+except Exception:
+    SC_VER = "?"
+print("sync_colab version", SC_VER)
+try:
     _cq = urllib.request.Request("https://amrmrwan17.github.io/mb-rit90hjtac/sync_config.json?cb=" + str(int(time.time())),
                                  headers={"Cache-Control": "no-cache", "User-Agent": "Mozilla/5.0"})
     _cfg = json.load(urllib.request.urlopen(_cq))
@@ -608,7 +614,7 @@ for t in todo[:BATCH]:
 print("BATCH DONE ok", ok, "bad", bad, "secs", int(time.time() - t0))
 # a small heartbeat so the run can be inspected from outside without the Actions log
 try:
-    done["_last"] = {"at": int(time.time()), "missing": len(todo), "batch": BATCH,
+    done["_last"] = {"at": int(time.time()), "missing": len(todo), "batch": BATCH, "ver": SC_VER,
                      "ok": ok, "bad": bad, "sc": ok_sc, "yt": ok_yt, "review": review,
                      "key": bool(KEY), "put": _LAST_PUT, "diag": DIAG}
     fx_save(done)
