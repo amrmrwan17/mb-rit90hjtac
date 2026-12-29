@@ -82,6 +82,13 @@ def probe(p):
     except Exception:
         return 0.0
 
+def same_name(vt, tt):
+    """the candidate is the same song title, allowing an artist prefix and a suffix"""
+    n = norm(vt or "")
+    if not tt or not n:
+        return False
+    return tt == strict_title(vt or "") or tt in n or (len(tt) > 4 and n in tt)
+
 def strict_title(vt):
     x = re.sub(r"(?i)[\(\[]?\s*(official\s*(music\s*)?(video|audio|lyrics?|visualizer)|lyrics?|audio|visualizer|hq|hd)\s*[\)\]]?\s*$", "", vt or "").strip(" -\u2013|")
     return norm(x)
@@ -362,19 +369,26 @@ for t in todo[:BATCH]:
 
     def ok_cand(x):
         vid_, vt_, vd_, ch_ = x
+        _dbg = os.environ.get('DBG_CAND') == '1'
+        if _dbg:
+            _n0 = norm(vt_ or "")
+            print("  CAND", round(vd_ or 0, 1), "|", (vt_ or "")[:40], "|", (ch_ or "")[:22],
+                  "| tt=", tt, "| nac=", nac, "| ident=", same_name(vt_, tt) and bool(nac) and nac.replace(" ", "") in (_n0 + " " + norm(ch_ or "")).replace(" ", ""))
+        if vd_ and (vd_ < 30.0 or vd_ > 600.0):
+            vd_ = 0            # a 4-hour or 3-second "duration" is a bad value, not a length
         nvt = norm(vt_); nch = norm(ch_)
         if not reqbad and BAD.search(vt_):
             return False
         if BADCH.search(ch_):
             return False
         blob = (nvt + " " + nch).replace(" ", "")
-        art_ok = bool(nac) and nac in blob
+        art_ok = bool(nac) and nac.replace(" ", "") in blob
         title_ok = bool(tt) and tt == nvt
         if not (art_ok or title_ok):
             return False
         # this library's stored lengths are often wrong, so a candidate whose name and
         # artist both match exactly is accepted on identity alone (warned, not silent)
-        if bool(tt) and strict_title(vt_) == tt and art_ok:
+        if same_name(vt_, tt) and art_ok:
             return True
         if unreliable:
             return bool(tt) and (tt in nvt or title_ok)
@@ -403,12 +417,14 @@ for t in todo[:BATCH]:
         # SoundCloud is tried first: full length only (no 30s previews), and the length must
         # land within 5s of the reference, otherwise it is a remix or a cut -> skip it
         u, vt_, vd_, ch_ = x
+        if vd_ and vd_ > 600.0:
+            vd_ = 0
         if not vd_ or vd_ < 60:
             return False
         if not reqbad and BAD.search(vt_ or ""):
             return False
         nvt0 = norm(vt_ or ""); nch0 = norm(ch_ or "")
-        _ident0 = bool(tt) and strict_title(vt_) == tt and bool(nac) and nac in (nvt0 + " " + nch0).replace(" ", "")
+        _ident0 = same_name(vt_, tt) and bool(nac) and nac.replace(" ", "") in (nvt0 + " " + nch0).replace(" ", "")
         if not _ident0:
             if not want and not alt:
                 return False
@@ -416,7 +432,7 @@ for t in todo[:BATCH]:
                 return False
         nvt = norm(vt_ or ""); nch = norm(ch_ or "")
         blob = (nvt + " " + nch).replace(" ", "")
-        art_ok = bool(nac) and nac in blob
+        art_ok = bool(nac) and nac.replace(" ", "") in blob
         title_ok = bool(tt) and (tt in nvt or nvt in tt)
         return art_ok or title_ok
 
@@ -580,7 +596,7 @@ for t in todo[:BATCH]:
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
                   "want": round(want, 1), "src": src_url, "ref": "deezer"})
         done[t["id"]] = "ok_wide"
-    _ident = bool(tt) and strict_title(vt) == tt and strict_artist(_ch) == nac
+    _ident = same_name(vt, tt) and strict_artist(_ch) == nac
     if _ident and want and dur and abs(dur - want) > 5.0:
         print("NAMEOK", title[:26], round(dur, 1), "vs stored", round(want, 1))
     if (want and dur and abs(dur - want) > 5.0 and not (alt and abs(dur - alt) <= 5.0)
