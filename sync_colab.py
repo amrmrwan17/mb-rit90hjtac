@@ -202,12 +202,6 @@ PRIO_KEYS=("cairokee","amir eid","امير عيد")
 def _prio(t):
     a=norm(((t.get("artist") or "").split(",")[0]))
     return 0 if any(k in a for k in PRIO_KEYS) else 1
-def _tries(t):
-    m = re.search(r"(\d+)$", str(done.get(t["id"]) or ""))
-    return int(m.group(1)) if m else 0
-# never-tried tracks first: sorting by artist alone kept the same 50 Cairokee tracks at the
-# head of every batch, so the notebook spent hours retrying them and never reached the rest
-todo.sort(key=lambda t: (_tries(t), _prio(t), -(t.get("plays") or 0)))
 _raw = fx_load()
 if _raw is None:
     _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
@@ -216,6 +210,18 @@ if not isinstance(done, dict):
     done = {}
 SKIP = ("ok", "ok_wide", "ok_sc", "ok_yt", "needs_review", "verify_fail", "dlfail", "unavailable")
 todo = [t for t in todo if done.get(t["id"]) not in SKIP]
+def _tries(t):
+    m = re.search(r"(\d+)$", str(done.get(t["id"]) or ""))
+    return int(m.group(1)) if m else 0
+# never-tried tracks first: sorting by artist alone kept the same 50 Cairokee tracks at the
+# head of every batch, so the notebook spent hours retrying them and never reached the rest
+todo.sort(key=lambda t: (_tries(t), _prio(t), -(t.get("plays") or 0)))
+# debugging hook: ONLY_IDS=id1,id2 runs just those tracks
+_only = os.environ.get("ONLY_IDS")
+if _only:
+    _ids = set(x.strip() for x in _only.split(",") if x.strip())
+    todo = [t for t in todo if t["id"] in _ids]
+    print("only-ids", len(todo))
 FIX = "https://amrmrwan17.github.io/mb-rit90hjtac/fix.json"
 try:
     _fq = urllib.request.Request(FIX + "?cb=" + str(int(time.time())), headers={"Cache-Control": "no-cache", "User-Agent": UA})
@@ -283,8 +289,17 @@ for t in todo[:BATCH]:
     it = it_dur(artist, title) if dz is None else None
     if it:
         print("ITUNES", title[:26], it)
+    def _ok_len(x):
+        return 30.0 <= float(x or 0) <= 600.0
     libdur = float(t.get("duration") or 0)
     ref = dz or it or 0
+    # a stored length of 4 hours, or 47s for a full song, is a bad value, not a real one:
+    # comparing candidates against it rejected every correct file
+    if libdur and not _ok_len(libdur):
+        print("BADLEN", title[:26], libdur)
+        libdur = 0.0
+    if ref and not _ok_len(ref):
+        ref = 0.0
     # the library length is the one the site shows and the one Marwan knows. Deezer often
     # has a different cut (344s album version for a 197s single, 192s for a 66s track), and
     # that single wrong reference made every candidate fail. When the two disagree, a
@@ -351,6 +366,10 @@ for t in todo[:BATCH]:
         title_ok = bool(tt) and tt == nvt
         if not (art_ok or title_ok):
             return False
+        # this library's stored lengths are often wrong, so a candidate whose name and
+        # artist both match exactly is accepted on identity alone (warned, not silent)
+        if bool(tt) and strict_title(vt_) == tt and art_ok:
+            return True
         if unreliable:
             return bool(tt) and (tt in nvt or title_ok)
         if prio:
@@ -382,10 +401,13 @@ for t in todo[:BATCH]:
             return False
         if not reqbad and BAD.search(vt_ or ""):
             return False
-        if not want and not alt:
-            return False
-        if abs(vd_ - want) > 5.0 and not (alt and abs(vd_ - alt) <= 5.0):
-            return False
+        nvt0 = norm(vt_ or ""); nch0 = norm(ch_ or "")
+        _ident0 = bool(tt) and strict_title(vt_) == tt and bool(nac) and nac in (nvt0 + " " + nch0).replace(" ", "")
+        if not _ident0:
+            if not want and not alt:
+                return False
+            if abs(vd_ - want) > 5.0 and not (alt and abs(vd_ - alt) <= 5.0):
+                return False
         nvt = norm(vt_ or ""); nch = norm(ch_ or "")
         blob = (nvt + " " + nch).replace(" ", "")
         art_ok = bool(nac) and nac in blob
@@ -552,8 +574,11 @@ for t in todo[:BATCH]:
         log_wide({"id": t["id"], "title": title, "artist": artist, "dur": round(dur, 1),
                   "want": round(want, 1), "src": src_url, "ref": "deezer"})
         done[t["id"]] = "ok_wide"
+    _ident = bool(tt) and strict_title(vt) == tt and strict_artist(_ch) == nac
+    if _ident and want and dur and abs(dur - want) > 5.0:
+        print("NAMEOK", title[:26], round(dur, 1), "vs stored", round(want, 1))
     if (want and dur and abs(dur - want) > 5.0 and not (alt and abs(dur - alt) <= 5.0)
-            and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0)):
+            and not _ident and not fixed and not _prio_ok and not (wide and abs(dur - want) <= 8.0)):
         os.remove(CONTENT + "/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = slug_of(t["id"])
