@@ -1899,33 +1899,6 @@
      This is a static public site, so the password keeps the shelf out of sight,
      it is not real encryption of the files themselves. Only a salted SHA-256
      hash is stored, on this device, never a plain password. */
-  var PV_PW_KEY = 'mb_pv_pw', PV_LOCK_KEY = 'mb_pv_lock', PV_OK_KEY = 'mb_pv_ok';
-  function pvHex(buf) {
-    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-  }
-  function pvRand() {
-    var a = new Uint8Array(16);
-    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
-    else for (var i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256);
-    return pvHex(a);
-  }
-  function pvHash(pw, salt) {
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pw)).then(pvHex);
-  }
-  function pvGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
-  function pvPut(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function pvLockLeft() {
-    var l = pvGet(PV_LOCK_KEY);
-    return l && l.until && l.until > Date.now() ? Math.ceil((l.until - Date.now()) / 1000) : 0;
-  }
-  function pvFailed() {
-    var l = pvGet(PV_LOCK_KEY) || { n: 0, until: 0 };
-    l.n = (l.n || 0) + 1;
-    if (l.n >= 5) { l.until = Date.now() + 60000; l.n = 0; }
-    pvPut(PV_LOCK_KEY, l);
-    return pvLockLeft();
-  }
-  function pvClearFails() { pvPut(PV_LOCK_KEY, { n: 0, until: 0 }); }
   function closeGate() { var g = $('#pvGate'); if (g) g.remove(); }
   /* The hidden tracks are not in library.json at all: they live in a separate payload
      that is only fetched after the gate opens. Today it is plain JSON; the decrypt
@@ -2020,21 +1993,20 @@
       .then(shelfApply)
       .catch(function () { return []; });
   }
+  /* One field, one check, on the server: the value goes out in x-pv-code and the
+     worker compares it with PV_CODE. A correct code stays on this device. */
   function askCode(done) {
-    gateShell(T('Activation code'), T('Once on this device'),
-      '<input id="pvCode" class="gate-in" type="text" autocomplete="off" spellcheck="false" aria-label="activation code">',
-      T('Activate'), function () {
+    gateShell('Private', '',
+      '<input id="pvCode" class="gate-in" type="password" autocomplete="off" spellcheck="false" aria-label="password">',
+      'Enter', function () {
         var code = (($('#pvCode') || {}).value || '').trim();
         var err = $('#gateErr');
-        if (code.length < 8) { err.textContent = T('Code is not complete'); return; }
-        err.textContent = T('Checking...');
+        if (!code) return;
+        err.textContent = 'Checking...';
         shelfFetch(code).then(function (res) {
           if (res.status === 200) { pvCodeSet(code); done(shelfApply(res.data)); return; }
-          if (res.status === 401) { err.textContent = T('Wrong code'); return; }
-          shelfLegacy().then(function (l) {
-            if (l.length) { done(l); return; }
-            err.textContent = T('Cannot reach the server, try again');
-          });
+          if (res.status === 401 || res.status === 403) { err.textContent = 'كود غلط'; return; }
+          err.textContent = 'Cannot reach the server, try again';
         });
       });
   }
@@ -2069,79 +2041,14 @@
     $('#gateGo').addEventListener('click', onSubmit);
     setTimeout(function () { var i = d.querySelector('input'); if (i) try { i.focus(); } catch (e) {} }, 80);
   }
-  function showSetPassword() {
-    gateShell(T('حط باسوورد للقسم'), T('مرة واحدة بس — هيتخزن مشفّر على الجهاز ده'),
-      '<input id="pvNew" class="gate-in" type="password" autocomplete="new-password" aria-label="password">' +
-      '<input id="pvNew2" class="gate-in" type="password" autocomplete="new-password" aria-label="confirm password">',
-      T('حفظ'), function () {
-        var a = ($('#pvNew') || {}).value || '', b = ($('#pvNew2') || {}).value || '';
-        var err = $('#gateErr');
-        if (a.length < 4) { err.textContent = T('٤ حروف على الأقل'); return; }
-        if (a !== b) { err.textContent = T('مش متطابقين'); return; }
-        var salt = pvRand();
-        pvHash(a, salt).then(function (h) {
-          pvPut(PV_PW_KEY, { salt: salt, hash: h });
-          pvClearFails();
-          try { sessionStorage.setItem(PV_OK_KEY, '1'); } catch (e) {}
-          openShelf();
-        });
-      });
-  }
-  function showAskPassword() {
-    var left = pvLockLeft();
-    gateShell(T('القسم مقفول'), left ? T('جرّب تاني بعد ') + left + T(' ثانية') : '',
-      '<input id="pvPw" class="gate-in" type="password" autocomplete="current-password" aria-label="password">',
-      T('دخول'), function () {
-        var left2 = pvLockLeft();
-        if (left2) { $('#gateErr').textContent = T('جرّب تاني بعد ') + left2 + T(' ثانية'); return; }
-        var pw = ($('#pvPw') || {}).value || '';
-        var rec = pvGet(PV_PW_KEY);
-        if (!rec) { closeGate(); gateShell(T('القسم مقفول'), T('مفيش باسوورد متسجل على الجهاز ده'), '', T('تمام'), closeGate); return; }
-        pvHash(pw, rec.salt).then(function (h) {
-          if (h === rec.hash) {
-            pvClearFails();
-            try { sessionStorage.setItem(PV_OK_KEY, '1'); } catch (e) {}
-            openShelf();
-          } else {
-            var lock = pvFailed();
-            $('#gateErr').textContent = lock ? (T('٥ محاولات غلط — استنى ') + lock + T(' ثانية')) : T('باسوورد غلط');
-          }
-        });
-      });
-  }
   function openPrivate() {
-    try { if (sessionStorage.getItem(PV_OK_KEY) === '1') { openShelf(); return; } } catch (e) {}
-    if (!pvGet(PV_PW_KEY)) {
-      // no password registered on this device: there is no way in from the UI at all
-      gateShell(T('القسم مقفول'), T('مفيش باسوورد متسجل على الجهاز ده'),
-        '', T('تمام'), closeGate);
-      return;
-    }
-    if (!window.crypto || !crypto.subtle) { toast(T('المتصفح مش بيدعم الحماية')); return; }
-    showAskPassword();
+    if (pvCodeGet()) { openShelf(); return; }
+    askCode(function () { openShelf(); });
   }
 
-  /* One-time registration, run by hand on his own device from the browser console:
-       MRWAN.setShelfPassword('the password')     then reload is not needed
-       MRWAN.clearShelfPassword()                 to forget this device          */
+  /* Console helpers for this device, run by hand:
+       MRWAN.setActivationCode('...')   MRWAN.clearActivationCode()          */
   window.MRWAN = {
-    setShelfPassword: function (pw) {
-      pw = String(pw || '');
-      if (pw.length < 4) return Promise.reject(new Error('at least 4 characters'));
-      if (!window.crypto || !crypto.subtle) return Promise.reject(new Error('no crypto'));
-      var salt = pvRand();
-      return pvHash(pw, salt).then(function (h) {
-        pvPut(PV_PW_KEY, { salt: salt, hash: h });
-        pvClearFails();
-        try { sessionStorage.setItem(PV_OK_KEY, '1'); } catch (e) {}
-        return true;
-      });
-    },
-    clearShelfPassword: function () {
-      try { localStorage.removeItem(PV_PW_KEY); localStorage.removeItem(PV_LOCK_KEY); sessionStorage.removeItem(PV_OK_KEY); } catch (e) {}
-      return true;
-    },
-    hasShelfPassword: function () { return !!pvGet(PV_PW_KEY); },
     setActivationCode: function (code) { code = String(code || '').trim(); if (!code) return false; pvCodeSet(code); shelfPromise = null; return true; },
     clearActivationCode: function () { pvCodeClear(); shelfPromise = null; return true; },
     hasActivationCode: function () { return !!pvCodeGet(); },
