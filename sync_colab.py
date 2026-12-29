@@ -549,11 +549,14 @@ for t in todo[:BATCH]:
         os.remove(CONTENT + "/o.mp3"); done[t["id"]] = bump("verify_fail"); bad += 1
         print("VERIFY", t["title"][:26], dur, want); continue
     slug = slug_of(t["id"])
-    code = upload(slug, CONTENT + "/o.mp3")
+    # a track the owner marked as the wrong file is replaced, not skipped: the worker
+    # refuses to overwrite by default, so a re-download would otherwise keep the old audio
+    _rep = bool(t.get("redo"))
+    code = upload(slug, CONTENT + "/o.mp3", _rep)
     if code not in (200, 409):
         # the worker pushes to object storage and occasionally answers 502 under load
         time.sleep(3)
-        code = upload(slug, CONTENT + "/o.mp3")
+        code = upload(slug, CONTENT + "/o.mp3", _rep)
     if code in (200, 409):
         done[t["id"]] = "ok_sc" if SRC == "sc" else "ok_yt"
         ok += 1
