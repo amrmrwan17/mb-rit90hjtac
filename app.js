@@ -696,34 +696,45 @@
     sessQ = setTimeout(sessFlush, delay == null ? 300 : delay);
   }
   function sessFlush() {
-    if (sessBusy) { sessDirty = true; return; }
     var snap = sessSnapshot();
     if (!snap) return;
-    sessBusy = true; sessDirty = false;
     sessSeq = Math.max(Date.now(), sessSeq + 1);
     var q = SESS_PING + '?cid=' + encodeURIComponent(sessCid()) + '&seq=' + sessSeq +
       '&st=' + encodeURIComponent(snap.st) + '&pos=' + snap.pos +
       (snap.slug ? '&slug=' + encodeURIComponent(snap.slug) : '') +
       (ownCode() ? '&own=' + encodeURIComponent(ownCode()) : '');
-    var ok = false;
-    sessBeacon(q);                       // always fire the beacon too: it is the guaranteed path
+    /* the beacon goes out on every flush, even while a fetch is still hanging: one stuck
+       request used to freeze every ping after it and the session disappeared from the bar */
+    sessBeacon(q);
+    if (sessBusy) { sessDirty = true; return; }
+    sessBusy = true; sessDirty = false;
+    var ok = false, settled = false;
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) { ctl = null; }
+    var finish = function (good) {
+      if (settled) return;
+      settled = true;
+      sessBusy = false;
+      if (good) { sessSentSt = snap.st; sessSentSlug = snap.slug; sessFail = 0; }
+      else { sessFail++; }
+      var ver = '';
+      try { var sc = document.querySelector('script[src*=app]'); ver = ((sc && sc.src) || '').split('v=')[1] || ''; } catch (e) {}
+      window.__sessInfo = 'v' + ver + '  cid=' + sessCid() + '\n' +
+        new Date().toLocaleTimeString('en-GB') + '  st=' + snap.st + '  pos=' + snap.pos + '\n' +
+        'track=' + snap.slug + '\nHTTP ' + (good ? 'ok' : 'FAILED') + '  fails=' + sessFail;
+      sessDot(good, 'v' + ver + ' · ' + (good ? 'ping ok' : 'ping failed') + ' · ' + snap.st);
+      if (sessDirty || !good) sessQueue(good ? 200 : 2500);
+    };
+    /* a request that never answers must not hold the sender hostage */
+    setTimeout(function () { if (!settled) { try { if (ctl) ctl.abort(); } catch (e) {} finish(false); } }, 9000);
     try {
-      fetch(q, { method: 'POST', cache: 'no-store', keepalive: true })
+      var opts = { method: 'POST', cache: 'no-store', keepalive: true };
+      if (ctl) opts.signal = ctl.signal;
+      fetch(q, opts)
         .then(function (r) { ok = !!r.ok; })
         .catch(function () { ok = false; })
-        .then(function () {
-          sessBusy = false;
-          if (ok) { sessSentSt = snap.st; sessSentSlug = snap.slug; sessFail = 0; }
-          else { sessFail++; }
-          var ver = '';
-          try { var sc = document.querySelector('script[src*=app]'); ver = ((sc && sc.src) || '').split('v=')[1] || ''; } catch (e) {}
-          window.__sessInfo = 'v' + ver + '  cid=' + sessCid() + '\n' +
-            new Date().toLocaleTimeString('en-GB') + '  st=' + snap.st + '  pos=' + snap.pos + '\n' +
-            'track=' + snap.slug + '\nHTTP ' + (ok ? 'ok' : 'FAILED') + '  fails=' + sessFail;
-          sessDot(ok, 'v' + ver + ' · ' + (ok ? 'ping ok' : 'ping failed') + ' · ' + snap.st);
-          if (sessDirty || !ok) sessQueue(ok ? 200 : 2500);   // never drop a failed report
-        });
-    } catch (e) { sessBusy = false; sessFail++; }
+        .then(function () { finish(ok); });
+    } catch (e) { finish(false); }
   }
   /* the reconciler: compare the real element with what the server confirmed, and
      re-send when they differ or when the last attempt failed */
