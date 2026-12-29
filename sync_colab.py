@@ -227,31 +227,39 @@ if FIXES and os.environ.get('SKIP_FIX') != '1':
     for fx in FIXES:
         q = fx.get("q") or ""
         want = float(fx.get("dur") or 0)
+        tol = float(fx.get("tol") or 2.0)
         slug = fx.get("slug") or ("fix-" + fx.get("id", "").replace("sp:", ""))
-        out, err = yt(["--flat-playlist", "--print", "%(id)s\t%(duration)s\t%(title)s",
-                       "ytsearch12:" + q], 90)
-        pick = None
-        for line in out.splitlines():
-            f2 = line.split("\t")
-            if len(f2) < 3:
-                continue
-            try:
-                dd = float(f2[1] or 0)
-            except Exception:
-                dd = 0
-            if dd and abs(dd - want) <= 2.0 and not BADF.search(f2[2]):
-                pick = (f2[0], dd, f2[2]); break
+        direct = str(fx.get("url") or "")
+        if direct:
+            # a link the owner sent himself: download this exact video, no searching
+            pick = (direct, want, q)
+            print("FIXURL", slug, direct)
+        else:
+            out, err = yt(["--flat-playlist", "--print", "%(id)s\t%(duration)s\t%(title)s",
+                           "ytsearch12:" + q], 90)
+            pick = None
+            for line in out.splitlines():
+                f2 = line.split("\t")
+                if len(f2) < 3:
+                    continue
+                try:
+                    dd = float(f2[1] or 0)
+                except Exception:
+                    dd = 0
+                if dd and abs(dd - want) <= tol and not BADF.search(f2[2]):
+                    pick = (f2[0], dd, f2[2]); break
         if not pick:
             print("FIXFAIL", fx.get("id"), "no candidate within 2s"); continue
         for fn in os.listdir(CONTENT):
             if fn.endswith(".mp3"):
                 os.remove(CONTENT + "/" + fn)
+        _fu = pick[0] if str(pick[0]).startswith("http") else "https://youtu.be/" + pick[0]
         yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
-            "-o", CONTENT + "/o.%(ext)s", "https://youtu.be/" + pick[0]], 300)
+            "-o", CONTENT + "/o.%(ext)s", _fu], 300)
         if not os.path.exists(CONTENT + "/o.mp3"):
             print("FIXFAIL", fx.get("id"), "download"); continue
         got = probe(CONTENT + "/o.mp3")
-        if not got or abs(got - want) > 2.0:
+        if not got or abs(got - want) > tol:
             print("FIXFAIL", fx.get("id"), "len", got, want); continue
         code = upload(slug, CONTENT + "/o.mp3", bool(fx.get("replace")))
         print("FIXOK" if code == 200 else "FIXFAIL", fx.get("id"), slug, round(got, 1), code)
