@@ -202,7 +202,12 @@ PRIO_KEYS=("cairokee","amir eid","امير عيد")
 def _prio(t):
     a=norm(((t.get("artist") or "").split(",")[0]))
     return 0 if any(k in a for k in PRIO_KEYS) else 1
-todo.sort(key=lambda t: (_prio(t), -(t.get("plays") or 0)))
+def _tries(t):
+    m = re.search(r"(\d+)$", str(done.get(t["id"]) or ""))
+    return int(m.group(1)) if m else 0
+# never-tried tracks first: sorting by artist alone kept the same 50 Cairokee tracks at the
+# head of every batch, so the notebook spent hours retrying them and never reached the rest
+todo.sort(key=lambda t: (_tries(t), _prio(t), -(t.get("plays") or 0)))
 _raw = fx_load()
 if _raw is None:
     _raw = json.load(open(DONE)) if os.path.exists(DONE) else {}
