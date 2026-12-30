@@ -43,8 +43,12 @@ def fx_save(d):
         req = urllib.request.Request(FX_API + "/put?d=" + enc, headers={"User-Agent": UA})
         global _LAST_PUT
         _LAST_PUT = urllib.request.urlopen(req, timeout=20).read()[:80].decode("utf-8", "replace")
+        if os.environ.get('DBG_FX') == '1':
+            print('FXSAVE ok', len(enc), _LAST_PUT[:60])
         return
-    except Exception:
+    except Exception as _e:
+        if os.environ.get('DBG_FX') == '1':
+            print('FXSAVE FAIL', type(_e).__name__, str(_e)[:120], 'urllen', len(enc))
         pass
     try:
         req = urllib.request.Request(FX_API + "/set", data=raw, method="POST",
