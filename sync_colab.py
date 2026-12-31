@@ -585,6 +585,42 @@ for t in todo[:BATCH]:
         src_url = _u
         dur = _d
         break
+    # every SoundCloud candidate can be DRM-protected (a growing share of them are).
+    # The track is not lost: fall back to YouTube and try its best three.
+    if not src_url and SRC == "sc":
+        yt_try = []
+        for qs in qlist:
+            cand2 = fetch(qs)
+            yt_try = [x for x in cand2 if ok_cand(x)]
+            if yt_try:
+                break
+        yt_try.sort(key=lambda x: abs((x[2] or 0) - (want or (x[2] or 0))))
+        for _cand in yt_try[:3]:
+            vid, vt, vd, _ch = _cand
+            for f in os.listdir(CONTENT):
+                if f.endswith(".mp3"):
+                    os.remove(CONTENT + "/" + f)
+            _u = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
+            print("SCFAIL-YT", title[:24], round(vd or 0, 1))
+            out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+                           "-o", CONTENT + "/o.%(ext)s", _u], 300)
+            if not os.path.exists(CONTENT + "/o.mp3") and re.search(r"confirm you|not a bot|sign in to", (err or ""), re.I):
+                for _cl in ("web_embedded", "tv", "ios"):
+                    out, err = yt(["--extractor-args", "youtube:player_client=" + _cl,
+                                   "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+                                   "-o", CONTENT + "/o.%(ext)s", _u], 300)
+                    if os.path.exists(CONTENT + "/o.mp3"):
+                        break
+            if not os.path.exists(CONTENT + "/o.mp3"):
+                dl_err = (err or "").strip().splitlines()[-1] if (err or "").strip() else "no file"
+                print("TRYFAIL-YT", title[:24], dl_err[:60])
+                continue
+            _d = probe(CONTENT + "/o.mp3")
+            if want and _d and abs(_d - want) > 5.0 and not fixed:
+                os.remove(CONTENT + "/o.mp3")
+                print("TRYVERIFY-YT", title[:24], _d, want)
+                continue
+            src_url = _u; dur = _d; SRC = "yt"; break
     if not src_url:
         done[t["id"]] = bump("dlfail"); bad += 1; fx_save(done)
         print("DLFAIL", t["title"][:30], dl_err[:60])
