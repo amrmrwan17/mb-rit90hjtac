@@ -7,6 +7,14 @@
 (function () {
   'use strict';
   var API = 'https://mb-audio.amrmrwan17.workers.dev/pl';
+  /* the worker only answers /pl/* for a client that carries this key */
+  var KEY = 'pl_rlgksfrxinbypu3mgey96v';
+  function withKey(u) {
+    u = String(u && u.url ? u.url : u);
+    if (u.indexOf('/pl/') < 0) return u;
+    if (u.indexOf('k=') > -1) return u;
+    return u + (u.indexOf('?') > -1 ? '&' : '?') + 'k=' + KEY;
+  }
   var PREV_KEY = 'mb_sync_prev_v1';
   var SIG_KEY = 'mb_sync_sig_v1';
   var DEL_KEY = 'mb_sync_del_v1';
@@ -89,27 +97,6 @@
     el._t = setTimeout(function () { el.style.opacity = '0'; }, 2200);
   }
 
-  function fab() {
-    var b = document.getElementById('syncFab');
-    if (!b) {
-      b = document.createElement('button');
-      b.id = 'syncFab';
-      b.type = 'button';
-      b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:9998;' +
-        'display:none;align-items:center;gap:8px;background:#17384a;color:#eaf3ff;border:1px solid #2f6b86;' +
-        'border-radius:999px;padding:11px 18px;font:700 14px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;' +
-        'box-shadow:0 10px 28px rgba(0,0,0,.45);cursor:pointer';
-      b.innerHTML = '<span style="font-size:15px">&#8593;</span><span>Upload to server</span>';
-      b.addEventListener('click', function () { push(true); });
-      document.body.appendChild(b);
-    }
-    return b;
-  }
-
-  function refreshFab() {
-    var b = fab();
-    b.style.display = (ready && dirty()) ? 'inline-flex' : 'none';
-  }
 
   function serverPayload() {
     var pls = {};
@@ -136,8 +123,6 @@
         if (!res || !res.ok) throw new Error('push failed');
         try { localStorage.setItem(SIG_KEY, sig); } catch (e) {}
         lastSig = sig;
-        if (manual) toast('Uploaded \u2713');
-        refreshFab();
       })
       .catch(function () { if (manual) toast('Upload failed \u2014 try again'); })
       .then(function () { busy = false; });
@@ -226,10 +211,9 @@
           try { if (window.renderAll) window.renderAll(); } catch (e) {}
         }
         diffTombstones();
-        refreshFab();
         return changed;
       })
-      .catch(function () { ready = true; refreshFab(); });
+      .catch(function () { ready = true; });
   }
 
   /* app.js pushes its own playlist body on every change; carry the rest of the
@@ -238,6 +222,8 @@
   window.fetch = function (url, opt) {
     try {
       var u = String(url && url.url ? url.url : url);
+      var ku = withKey(u);
+      if (ku !== u) { url = ku; u = ku; }
       if (opt && opt.method && String(opt.method).toUpperCase() === 'POST' && u.indexOf('/pl/set') > -1 && typeof opt.body === 'string') {
         var b = JSON.parse(opt.body);
         var full = serverPayload();
@@ -282,7 +268,7 @@
     window.__plTouch = function () {
       try { if (prev) prev.apply(window, arguments); } catch (e) {}
       try { if (syncFav()) { try { DB.save(true); } catch (e2) {} } } catch (e) {}
-      try { diffTombstones(); refreshFab(); autoPush(); } catch (e) {}
+      try { diffTombstones(); autoPush(); } catch (e) {}
     };
   }
 
@@ -296,7 +282,6 @@
       if (!document.hidden) pull(false);
     });
     setInterval(function () { if (!document.hidden) pull(false); }, 45000);
-    refreshFab();
   }
 
   window.ORBITSync = { push: function () { push(true); }, pull: pull, dirty: dirty, del: DEL };
