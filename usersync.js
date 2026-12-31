@@ -43,7 +43,7 @@
     var cur = localSnapshot();
     /* a difference that came from adopting the server's copy is not a deletion:
        tombstoning it would delete the same track on every other device */
-    if (justMerged) { justMerged = false; jset(PREV_KEY, cur); saveDel(); return cur; }
+    if (!ready || justMerged) { justMerged = false; jset(PREV_KEY, cur); saveDel(); return cur; }
     if (prev) {
       var t = now();
       Object.keys(prev.pls || {}).forEach(function (id) {
@@ -253,7 +253,7 @@
   function boot() {
     loadDel();
     hookTouch();
-    diffTombstones();
+    jset(PREV_KEY, localSnapshot());   // the first look is a baseline, never a deletion
     setTimeout(function () { pull(true); }, 1800);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) pull(false);
