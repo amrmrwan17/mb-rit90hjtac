@@ -29,15 +29,23 @@
     var d = jget(DEL_KEY, null);
     if (d && d.pl) DEL = { pl: d.pl || {}, tr: d.tr || {}, lk: d.lk || {} };
     adoptDead();
-    clearResurrect();
   }
-  /* the two test deletions must not stay tombstoned on the server either */
-  function clearResurrect() {
+  /* one-time restore for two playlists deleted by mistake during a live test. It runs once
+     per device, only AFTER the pull merge, so the tombstone still sitting on the server cannot
+     put them back. The flag keeps it one-shot: deleting either playlist later still sticks. */
+  var RES_KEY = 'mb_res_done_v1', RES = ['p:wheel', 'p:uncs47r9fs10'];
+  function resClear() {
+    try { if (localStorage.getItem(RES_KEY)) return false; } catch (e) { return false; }
     var ch = false;
-    ['p:wheel', 'p:uncs47r9fs10'].forEach(function (id) {
-      if (DEL.pl[id]) { delete DEL.pl[id]; ch = true; }
-    });
+    RES.forEach(function (id) { if (DEL.pl[id]) { delete DEL.pl[id]; ch = true; } });
+    try {
+      var dead = jget('mb_pl_dead', {}) || {};
+      RES.forEach(function (id) { if (dead[id]) { delete dead[id]; ch = true; } });
+      localStorage.setItem('mb_pl_dead', JSON.stringify(dead));
+    } catch (e) {}
+    try { localStorage.setItem(RES_KEY, String(now())); } catch (e) {}
     if (ch) saveDel();
+    return ch;
   }
   /* every playlist the user deleted is remembered by the data layer for good; mirror that
      list into the tombstones so it is pushed, merged and applied on every device */
@@ -315,8 +323,8 @@
     });
     setInterval(function () { if (!document.hidden) pull(false); }, 45000);
     /* the library payload lands a moment after boot and rebuilds its own playlists */
-    var n = 0, t = setInterval(function () { resClear(); adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { resClear(); adoptDead(); reap(); } });
+    var n = 0, t = setInterval(function () { adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { adoptDead(); reap(); } });
   }
 
   window.ORBITSync = { push: function () { push(true); }, pull: pull, dirty: dirty, del: DEL };
