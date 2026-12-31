@@ -173,6 +173,10 @@
         changed = true;
         return;
       }
+      if (id === FAV_ID) {
+        if (plUpd(s) > plUpd(lp)) { lp.trackIds = (s.trackIds || []).slice(); lp.upd = s.upd; changed = true; }
+        return;
+      }
       /* union the tracks, then drop only what was removed on both sides */
       var seen = {}, tracks = [];
       (lp.trackIds || []).concat(s.trackIds || []).forEach(function (t) {
@@ -239,6 +243,24 @@
   };
 
   /* every DB.save() runs the playlist hook, so this is the single change signal */
+  /* the heart feeds one dedicated playlist of its own («المفضلة»), separate from the
+     "Liked songs" playlist that came in with the Spotify import */
+  var FAV_ID = 'p:fav';
+  function syncFav() {
+    var likes = (D().likes || []).slice();
+    var p = (D().playlists || {})[FAV_ID];
+    if (!p) {
+      p = { id: FAV_ID, name: 'المفضلة', desc: '', cover: '', trackIds: likes.slice(),
+            created: now(), owner: 'أنت', mine: true, upd: now() };
+      D().playlists[FAV_ID] = p;
+      return true;
+    }
+    var cur = p.trackIds || [];
+    if (cur.length === likes.length && likes.every(function (x, i) { return cur[i] === x; })) return false;
+    p.trackIds = likes.slice();
+    p.upd = now();
+    return true;
+  }
   var autoT = null;
   function autoPush() {
     /* after the first pull a change goes up on its own; before that the button waits */
@@ -250,12 +272,14 @@
     var prev = window.__plTouch;
     window.__plTouch = function () {
       try { if (prev) prev.apply(window, arguments); } catch (e) {}
+      try { if (syncFav()) { try { DB.save(true); } catch (e2) {} } } catch (e) {}
       try { diffTombstones(); refreshFab(); autoPush(); } catch (e) {}
     };
   }
 
   function boot() {
     loadDel();
+    try { if (syncFav()) { try { DB.save(true); } catch (e) {} } } catch (e) {}
     hookTouch();
     jset(PREV_KEY, localSnapshot());   // the first look is a baseline, never a deletion
     setTimeout(function () { pull(true); }, 1800);
