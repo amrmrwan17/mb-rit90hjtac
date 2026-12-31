@@ -45,7 +45,20 @@
     } catch (e) {}
     if (ch) saveDel();
     return ch;
-  }  /* the library rebuilds some playlists on every load; a tombstoned id is removed again here */
+  }
+  /* every playlist the user deleted is remembered by the data layer for good; mirror that
+     list into the tombstones so it is pushed, merged and applied on every device */
+  function adoptDead() {
+    try {
+      var dead = (window.DB && DB.plDead) ? DB.plDead() : jget('mb_pl_dead', {});
+      Object.keys(dead || {}).forEach(function (id) {
+        var ts = dead[id] || now();
+        if (!DEL.pl[id] || ts > DEL.pl[id]) DEL.pl[id] = ts;
+      });
+      saveDel();
+    } catch (e) {}
+  }
+  /* the library rebuilds some playlists on every load; a tombstoned id is removed again here */
   function reap() {
     var dead = DEL.pl, changed = false;
     Object.keys(D().playlists || {}).forEach(function (id) {
