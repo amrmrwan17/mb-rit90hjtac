@@ -1031,7 +1031,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 #pSeek{width:100%;flex:0 0 auto}
 
 /* an RTL title flips the whole row: thumb right, text right, remove on the left */
-.queue .qwrap[dir="rtl"]{flex-direction:row-reverse;text-align:right}
+.queue .qwrap[dir="rtl"]{flex-direction:row;text-align:right}
 .queue .qwrap .qrow{height:auto;min-height:52px;flex:1 1 auto;min-width:0;padding-inline:6px}
 .queue .qwrap .th-main{flex:1 1 auto;min-width:0;overflow:hidden}
 .queue .qwrap .th-t{white-space:normal;overflow-wrap:anywhere;line-height:1.25;
@@ -1048,4 +1048,20 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
      it gets every pixel left between the header and the bottom of the screen */
   .player .queue{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   .player{overscroll-behavior:contain}
+}
+
+/* v469 — one thumb only: our rail, our fill, our knob; the input rides on top */
+.p-seek{position:relative}
+.seek-rail{position:relative;height:14px;width:100%}
+.seek-rail::before{content:"";position:absolute;left:0;right:0;top:5.5px;height:3px;border-radius:3px;background:var(--ln)}
+#pSeekFill{position:absolute;left:0;top:5.5px;height:3px;border-radius:3px;background:var(--g);width:0}
+#pSeekKnob{position:absolute;top:1.5px;left:0;width:11px;height:11px;border-radius:50%;background:var(--tx);
+  transform:translateX(-50%);box-shadow:0 0 0 0 transparent}
+.p-seek #pSeek{position:absolute;left:0;right:0;top:0;width:100%;height:14px;margin:0;opacity:0;cursor:pointer}
+@media (max-width:640px){
+  /* give the queue more of the phone screen without shrinking the sleeve on
+     the themes that already keep it small */
+  .player .p-art{max-width:min(64vw,250px);max-height:min(64vw,250px)}
+  .player .p-info{margin-top:12px}
+  .player .queue-head{margin-top:12px}
 }
