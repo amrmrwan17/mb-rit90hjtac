@@ -29,6 +29,15 @@
     var d = jget(DEL_KEY, null);
     if (d && d.pl) DEL = { pl: d.pl || {}, tr: d.tr || {}, lk: d.lk || {} };
     adoptDead();
+    clearResurrect();
+  }
+  /* the two test deletions must not stay tombstoned on the server either */
+  function clearResurrect() {
+    var ch = false;
+    ['p:wheel', 'p:uncs47r9fs10'].forEach(function (id) {
+      if (DEL.pl[id]) { delete DEL.pl[id]; ch = true; }
+    });
+    if (ch) saveDel();
   }
   /* every playlist the user deleted is remembered by the data layer for good; mirror that
      list into the tombstones so it is pushed, merged and applied on every device */
