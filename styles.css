@@ -986,3 +986,14 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 [data-theme="zine"] .volrow,
 [data-theme="tape"] .volrow,
 [data-theme="pixel"] .volrow{margin-top:12px}
+
+/* wider screens: the same families, with shelves sized for a laptop */
+@media (min-width:760px){
+  [data-theme="orbit"] .grid,[data-theme="aurora"] .grid,[data-theme="glass2"] .grid,
+  [data-theme="sunset"] .grid,[data-theme="vapor"] .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:14px}
+  [data-theme="after-hours"] .grid,[data-theme="zine"] .grid,
+  [data-theme="tape"] .grid,[data-theme="pixel"] .grid{grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:16px}
+  [data-theme="minimal"] .grid,[data-theme="paper"] .grid,[data-theme="manga"] .grid{max-width:760px}
+  [data-theme="neon2"] .tile,[data-theme="grid"] .tile,
+  [data-theme="neon"] .tile,[data-theme="film"] .tile{flex:0 0 168px}
+}
