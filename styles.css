@@ -665,6 +665,15 @@ html[dir="ltr"] #backBtn .ic{transform:rotate(180deg)}
   .likebtn{padding:0 4px;min-width:24px}
   .flagbtn{min-width:30px;padding:6px 2px}
   .th-d{font-size:11px}
+  /* the mini player has five controls and a title on a 360px screen: give the title
+     the room back and keep every control a comfortable 34px tap target */
+  .bar{padding:6px 6px 4px 8px;gap:5px}
+  .bar-art{width:40px;height:40px}
+  .bar-btn{width:34px;height:34px}
+  .bar .playbtn{width:38px;height:38px}
+  .bar-t{font-size:13px}
+  .bar-s{font-size:10.5px;margin-top:1px}
+  .bar-text{flex:1 1 0%;min-width:0;overflow:hidden}
 }
 
 /* live session bar under the search: what is playing, on which session, and whether
