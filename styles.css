@@ -1065,3 +1065,8 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   .player .p-info{margin-top:12px}
   .player .queue-head{margin-top:12px}
 }
+
+/* v470 — both lines of a queue row share the row's alignment (a Latin artist
+   under an Arabic title no longer drifts to the far side) */
+.queue .qwrap[dir="rtl"] .th-t,.queue .qwrap[dir="rtl"] .th-a{text-align:right}
+.queue .qwrap:not([dir="rtl"]) .th-t,.queue .qwrap:not([dir="rtl"]) .th-a{text-align:left}
