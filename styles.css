@@ -1090,3 +1090,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   #player.player{height:100dvh;overflow-y:auto;overscroll-behavior:contain;grid-template-rows:none;grid-auto-rows:min-content;align-content:start}
   #player .queue{overflow:visible;flex:none;min-height:min-content}
 }
+
+/* v485: the update pill owns a strip above the dock; content is pushed clear of it */
+body.upd-on .view{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))}
+body.upd-on #player{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
