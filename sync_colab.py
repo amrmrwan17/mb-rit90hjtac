@@ -23,7 +23,7 @@ try:
 except Exception:
     pass
 BASE = "https://mb-audio.amrmrwan17.workers.dev"
-LIB = "https://amrmrwan17.github.io/mb-rit90hjtac/library.json"
+LIB = os.environ.get("LIB_PATH") or "https://amrmrwan17.github.io/mb-rit90hjtac/library.json"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 CONTENT = os.environ.get("CONTENT_DIR", "/content")
 DONE = os.environ.get("DONE_PATH", "/content/done.json")
@@ -279,9 +279,12 @@ def dz_dur(artist, title):
         return None
     return None
 
-_r = urllib.request.Request(LIB + "?cb=" + str(int(time.time())),
-                            headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": UA})
-d = json.load(urllib.request.urlopen(_r))
+if os.environ.get("LIB_PATH"):
+    d = json.load(open(LIB, encoding="utf-8"))
+else:
+    _r = urllib.request.Request(LIB + "?cb=" + str(int(time.time())),
+                                headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": UA})
+    d = json.load(urllib.request.urlopen(_r))
 todo = [t for t in d["tracks"] if not t.get("file")]
 PRIO_KEYS=("cairokee","amir eid","امير عيد")
 def _prio(t):
@@ -294,7 +297,8 @@ done = {k: "old" for k in _raw} if isinstance(_raw, list) else _raw
 if not isinstance(done, dict):
     done = {}
 SKIP = ("ok", "ok_wide", "ok_sc", "ok_yt", "needs_review", "verify_fail", "dlfail", "unavailable")
-todo = [t for t in todo if done.get(t["id"]) not in SKIP]
+if os.environ.get("RETRY") != "1":
+    todo = [t for t in todo if done.get(t["id"]) not in SKIP]
 def _tries(t):
     m = re.search(r"(\d+)$", str(done.get(t["id"]) or ""))
     return int(m.group(1)) if m else 0
