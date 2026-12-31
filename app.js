@@ -92,7 +92,8 @@
 
   /* ---------------- audio ---------------- */
   var audio = new Audio();
-  audio.preload = 'metadata';
+  audio.preload = 'auto';
+  try { audio.setAttribute('playsinline', ''); audio.setAttribute('webkit-playsinline', ''); } catch (e) {}
   window.__audio = audio;
   var seeking = false, pendingSeek = null;
 
@@ -942,7 +943,7 @@
       try { audio.crossOrigin = (corsClass(t) && !localUrl(u)) ? 'anonymous' : null; } catch (e) {}
       audio.src = u;
       preloadNext();
-      if (autoplay) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+      if (autoplay) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); kickPlay(t); }
     });
   }
   function togglePlay() {
@@ -982,6 +983,30 @@
     if (i >= S.queue.length) i = S.repeat === 'off' ? S.queue.length - 1 : 0;
     S.qi = i;
     loadTrack(S.queue[i], true);
+  }
+  /* the track that just ended has to be followed by one that really starts. The pick is
+     synchronous (no promise between the ended event and the play call), and the queue
+     refill happens afterwards in the background. */
+  function kickPlay(t) {
+    setTimeout(function () {
+      if (S.current !== t) return;
+      if (!audio.paused || !audio.src) return;
+      try { var p = audio.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    }, 450);
+  }
+  function autoAdvance() {
+    if (!S.queue.length) return;
+    var n = S.queue.length, i = S.qi, nx = null, j;
+    for (var k = 1; k <= n; k++) {
+      j = (i + k) % n;
+      if (j === i) break;
+      var c = S.queue[j];
+      if (c && playable(c) && !failedIds[c.id]) { nx = c; S.qi = j; break; }
+    }
+    if (!nx) { autoExtend(); return; }
+    loadTrack(nx, true);
+    kickPlay(nx);
+    if (S.qi >= S.queue.length - 3) { try { extendSync(8); } catch (e) {} }
   }
   function removeFromQueue(id) {
     var i = -1;
@@ -1167,6 +1192,21 @@
       });
     } catch (e) {}
   }
+  var msPosAt = 0;
+  function msPosition(force) {
+    if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+    var now = Date.now();
+    if (!force && now - msPosAt < 1200) return;
+    msPosAt = now;
+    try {
+      var d = audio.duration;
+      if (!d || !isFinite(d) || d <= 0) return;
+      navigator.mediaSession.setPositionState({
+        duration: d, playbackRate: audio.playbackRate || 1,
+        position: Math.min(d, Math.max(0, audio.currentTime || 0))
+      });
+    } catch (e) {}
+  }
   function initMediaSession() {
     if (!('mediaSession' in navigator)) return;
     var h = {
@@ -1176,7 +1216,8 @@
       nexttrack: function () { step(1); },
       seekbackward: function (d) { try { audio.currentTime = Math.max(0, audio.currentTime - (d.seekOffset || 10)); } catch (e) {} },
       seekforward: function (d) { try { audio.currentTime = audio.currentTime + (d.seekOffset || 10); } catch (e) {} },
-      seekto: function (d) { try { audio.currentTime = d.seekTime; } catch (e) {} }
+      seekto: function (d) { try { audio.currentTime = d.seekTime; } catch (e) {} },
+      stop: function () { try { audio.pause(); audio.currentTime = 0; } catch (e) {} }
     };
     Object.keys(h).forEach(function (k) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} });
   }
@@ -3362,6 +3403,7 @@ w.innerHTML = html;
 
     audio.addEventListener('timeupdate', function () {
       if (window.Taste) Taste.tick(audio.currentTime || 0);
+      msPosition(false);
       var d = audio.duration || 0;
       if (!seeking && d) {
         $('#seek').value = String(Math.round(audio.currentTime / d * 1000));
@@ -3410,12 +3452,7 @@ w.innerHTML = html;
       if (window.__sessNow) window.__sessNow();
       if (window.Taste) Taste.end('trackdone', audio.duration || 0);
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
-      var atEnd = S.qi >= S.queue.length - 1;
-      if (atEnd && S.repeat === 'off') {
-        autoExtend();
-        return;
-      }
-      step(1, 1);
+      autoAdvance();
     });
     audio.addEventListener('error', function () {
       var t = S.current;
