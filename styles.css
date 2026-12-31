@@ -770,7 +770,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 [data-theme="aurora"] .tile,
 [data-theme="glass2"] .tile,
 [data-theme="sunset"] .tile,
-[data-theme="vapor"] .tile{flex-direction:column;align-items:stretch;gap:7px;padding:0;background:none;border-radius:12px}
+[data-theme="vapor"] .tile{flex-direction:column;align-items:stretch;gap:7px;padding:0;background:none;border-radius:12px;height:auto;overflow:visible}
 [data-theme="orbit"] .tile-cv,
 [data-theme="aurora"] .tile-cv,
 [data-theme="glass2"] .tile-cv,
@@ -849,7 +849,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 [data-theme="neon2"] .tile,
 [data-theme="grid"] .tile,
 [data-theme="neon"] .tile,
-[data-theme="film"] .tile{flex:0 0 132px;flex-direction:column;align-items:stretch;gap:6px;padding:8px;scroll-snap-align:start;background:var(--surface-2)}
+[data-theme="film"] .tile{flex:0 0 132px;flex-direction:column;align-items:stretch;gap:6px;padding:8px;scroll-snap-align:start;background:var(--surface-2);height:auto;overflow:visible}
 [data-theme="neon2"] .tile-cv,
 [data-theme="grid"] .tile-cv,
 [data-theme="neon"] .tile-cv,
@@ -945,7 +945,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 [data-theme="after-hours"] .tile,
 [data-theme="zine"] .tile,
 [data-theme="tape"] .tile,
-[data-theme="pixel"] .tile{flex-direction:column;align-items:stretch;gap:8px;padding:10px}
+[data-theme="pixel"] .tile{flex-direction:column;align-items:stretch;gap:8px;padding:10px;height:auto;overflow:visible}
 [data-theme="after-hours"] .tile-cv,
 [data-theme="zine"] .tile-cv,
 [data-theme="tape"] .tile-cv,
@@ -997,3 +997,11 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   [data-theme="neon2"] .tile,[data-theme="grid"] .tile,
   [data-theme="neon"] .tile,[data-theme="film"] .tile{flex:0 0 168px}
 }
+
+/* the heart card keeps its glyph visible now that the cover can be a full square */
+[data-theme="orbit"] .tile-cv.heart,[data-theme="aurora"] .tile-cv.heart,[data-theme="glass2"] .tile-cv.heart,
+[data-theme="sunset"] .tile-cv.heart,[data-theme="vapor"] .tile-cv.heart,
+[data-theme="after-hours"] .tile-cv.heart,[data-theme="zine"] .tile-cv.heart,
+[data-theme="tape"] .tile-cv.heart,[data-theme="pixel"] .tile-cv.heart{
+  display:grid;place-items:center;font-size:34px;line-height:1;color:#fff;
+  background:linear-gradient(135deg,rgba(255,80,120,.9),rgba(120,60,255,.85))}
