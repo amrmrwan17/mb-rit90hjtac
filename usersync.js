@@ -99,7 +99,7 @@
         'display:none;align-items:center;gap:8px;background:#17384a;color:#eaf3ff;border:1px solid #2f6b86;' +
         'border-radius:999px;padding:11px 18px;font:700 14px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;' +
         'box-shadow:0 10px 28px rgba(0,0,0,.45);cursor:pointer';
-      b.innerHTML = '<span style="font-size:15px">&#8593;</span><span>ارفع للسيرفر</span>';
+      b.innerHTML = '<span style="font-size:15px">&#8593;</span><span>Upload to server</span>';
       b.addEventListener('click', function () { push(true); });
       document.body.appendChild(b);
     }
@@ -136,10 +136,10 @@
         if (!res || !res.ok) throw new Error('push failed');
         try { localStorage.setItem(SIG_KEY, sig); } catch (e) {}
         lastSig = sig;
-        if (manual) toast('اترفع للسيرفر ✓');
+        if (manual) toast('Uploaded \u2713');
         refreshFab();
       })
-      .catch(function () { if (manual) toast('الرفع فشل — جرّب تاني'); })
+      .catch(function () { if (manual) toast('Upload failed \u2014 try again'); })
       .then(function () { busy = false; });
   }
 
