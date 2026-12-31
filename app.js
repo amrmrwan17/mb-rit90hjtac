@@ -1591,8 +1591,13 @@
         TH('<p class="es-s">استورد بياناتك من Spotify أو ضيف ملفات صوت، وكل حاجة هتتجمع هنا.</p>') +
         TH('<button class="btn primary" data-go="import">استيراد بياناتي</button></div>');
     } else {
-      html += '<div class="grid"><button class="tile" data-go="liked">' +
-        TH('<span class="tile-cv heart">♥</span><span class="tile-t">الأغاني المعجب بها</span></button>') +
+      /* v442: the heart playlist («المفضلة») is what opens the app, not the
+         Spotify-import "Liked songs" list he kept seeing first */
+      var favPl = DB.playlists().filter(function (p) { return p.id === 'p:fav'; })[0];
+      var firstTile = favPl
+        ? '<button class="tile" data-pl="p:fav">' + TH('<span class="tile-cv heart">♥</span><span class="tile-t">المفضلة</span></button>')
+        : '<button class="tile" data-go="liked">' + TH('<span class="tile-cv heart">♥</span><span class="tile-t">الأغاني المعجب بها</span></button>');
+      html += '<div class="grid">' + firstTile +
         quick.slice(0, 5).map(function (t) {
           return '<button class="tile" data-play="' + esc(t.id) + '">' + cover(t, 'tile-cv') +
             '<span class="tile-t">' + esc(t.title) + '</span></button>';
