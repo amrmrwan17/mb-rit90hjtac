@@ -984,20 +984,32 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 [data-theme="after-hours"] .volrow,[data-theme="zine"] .volrow,[data-theme="tape"] .volrow,
 [data-theme="neon"] .volrow,[data-theme="pixel"] .volrow,[data-theme="manga"] .volrow,[data-theme="glass"] .volrow{grid-area:vol;margin-top:8px}
 
-/* phone: the two-column stages fold back into one readable column */
+/* phone: every stage folds into one column and every decorative band gets its
+   own row, so nothing is ever drawn on top of the queue */
 @media (max-width:640px){
-  [data-theme="orbit"] .player,[data-theme="aurora"] .player,[data-theme="glass2"] .player{
+  [data-theme="orbit"] .player{grid-template-columns:1fr;grid-template-areas:"top" "art" "info" "seek" "ctrl" "vol" "qh" "q"}
+  [data-theme="aurora"] .player,[data-theme="glass2"] .player,[data-theme="neon2"] .player{
     grid-template-columns:1fr;
-    grid-template-areas:"top" "art" "info" "seek" "ctrl" "vol" "qh" "q"}
+    grid-template-areas:"top" "art" "info" "seek" "ctrl" "wave" "vol" "qh" "q"}
+  [data-theme="minimal"] .player{grid-template-columns:1fr;grid-template-areas:"top" "art" "info" "seek" "ctrl" "wave" "vol" "qh" "q"}
   [data-theme="orbit"] .p-art,[data-theme="aurora"] .p-art,[data-theme="glass2"] .p-art{margin:6vh auto 0;justify-self:center}
   [data-theme="orbit"] .p-info,[data-theme="aurora"] .p-info,[data-theme="glass2"] .p-info{margin:16px 0 0}
-  [data-theme="minimal"] .player{grid-template-columns:1fr;grid-template-areas:"top" "art" "info" "seek" "ctrl" "wave" "vol" "qh" "q"}
   [data-theme="minimal"] .p-art{margin:5vh 0 0 auto}
   [data-theme="orbit"] .player::before{left:50%;top:1.5vh;width:min(64vw,265px);height:min(64vw,265px);opacity:.75}
   [data-theme="orbit"] .p-art{margin:3vh auto 0}
   [data-theme="aurora"] .player::before{left:50%;top:4vh;transform:translateX(-50%);width:min(58vw,240px);height:min(58vw,240px)}
+  /* the bands stop floating and take their own row in the flow */
+  .player::after{position:static;grid-area:wave;left:auto;right:auto;top:auto;bottom:auto;width:100%;margin:4px 0 6px}
+  [data-theme="neon2"] .player::after{height:64px}
+  [data-theme="aurora"] .player::after{height:34px}
+  [data-theme="glass2"] .player::after{height:40px}
+  [data-theme="minimal"] .player::after{height:24px}
   [data-theme="paper"] .player::after{height:46px}
-  [data-theme="grid"] .player::after{height:120px}
+  [data-theme="grid"] .player::after{height:110px}
+  [data-theme="film"] .player::after{height:26px}
+  /* and the queue stops short of the dock instead of running under it */
+  .player{padding-bottom:calc(94px + env(safe-area-inset-bottom,0px))}
+  .player .queue{padding-bottom:0}
 }
 
 /* keep the queue clear of the pinned wave/equaliser band */
