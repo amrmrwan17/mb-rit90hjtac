@@ -1010,7 +1010,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   /* the player itself never scrolls on a phone: the queue is the only scroller,
      and it ends above the dock so rows are never covered */
   .player{overflow:hidden;grid-template-rows:repeat(7,min-content) 1fr;
-    padding-bottom:calc(94px + env(safe-area-inset-bottom,0px))}
+    padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
   [data-theme="paper"] .player,[data-theme="neon2"] .player,[data-theme="aurora"] .player,
   [data-theme="glass2"] .player,[data-theme="minimal"] .player,[data-theme="grid"] .player,
   [data-theme="film"] .player{grid-template-rows:repeat(8,min-content) 1fr}
