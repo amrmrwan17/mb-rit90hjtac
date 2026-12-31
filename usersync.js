@@ -11,7 +11,7 @@
   var SIG_KEY = 'mb_sync_sig_v1';
   var DEL_KEY = 'mb_sync_del_v1';
   var DEL = { pl: {}, tr: {}, lk: {} };
-  var busy = false, lastSig = '', ready = false, pullTimer = null;
+  var busy = false, lastSig = '', ready = false, pullTimer = null, justMerged = false;
 
   function now() { return Date.now(); }
   function jget(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }
@@ -41,6 +41,9 @@
   function diffTombstones() {
     var prev = jget(PREV_KEY, null);
     var cur = localSnapshot();
+    /* a difference that came from adopting the server's copy is not a deletion:
+       tombstoning it would delete the same track on every other device */
+    if (justMerged) { justMerged = false; jset(PREV_KEY, cur); saveDel(); return cur; }
     if (prev) {
       var t = now();
       Object.keys(prev.pls || {}).forEach(function (id) {
@@ -200,6 +203,7 @@
       .catch(function () { return null; })
       .then(function (srv) {
         var changed = mergeInto(srv);
+        justMerged = true;
         ready = true;
         if (changed) {
           try { DB.save(true); } catch (e) {}
