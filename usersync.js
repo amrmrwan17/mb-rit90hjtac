@@ -33,33 +33,19 @@
   /* one-time restore for two playlists deleted by mistake during a live test. It runs once
      per device, only AFTER the pull merge, so the tombstone still sitting on the server cannot
      put them back. The flag keeps it one-shot: deleting either playlist later still sticks. */
-  var RES_KEY = 'mb_res_done_v1', RES = ['p:wheel', 'p:uncs47r9fs10'];
+  var RES = ['p:wheel', 'p:uncs47r9fs10'], RES_UNTIL = 1799020800000;
   function resClear() {
-    try { if (localStorage.getItem(RES_KEY)) return false; } catch (e) { return false; }
+    if (now() > RES_UNTIL) return false;
     var ch = false;
     RES.forEach(function (id) { if (DEL.pl[id]) { delete DEL.pl[id]; ch = true; } });
     try {
       var dead = jget('mb_pl_dead', {}) || {};
       RES.forEach(function (id) { if (dead[id]) { delete dead[id]; ch = true; } });
-      localStorage.setItem('mb_pl_dead', JSON.stringify(dead));
+      if (ch) localStorage.setItem('mb_pl_dead', JSON.stringify(dead));
     } catch (e) {}
-    try { localStorage.setItem(RES_KEY, String(now())); } catch (e) {}
     if (ch) saveDel();
     return ch;
-  }
-  /* every playlist the user deleted is remembered by the data layer for good; mirror that
-     list into the tombstones so it is pushed, merged and applied on every device */
-  function adoptDead() {
-    try {
-      var dead = (window.DB && DB.plDead) ? DB.plDead() : jget('mb_pl_dead', {});
-      Object.keys(dead || {}).forEach(function (id) {
-        var ts = dead[id] || now();
-        if (!DEL.pl[id] || ts > DEL.pl[id]) DEL.pl[id] = ts;
-      });
-      saveDel();
-    } catch (e) {}
-  }
-  /* the library rebuilds some playlists on every load; a tombstoned id is removed again here */
+  }  /* the library rebuilds some playlists on every load; a tombstoned id is removed again here */
   function reap() {
     var dead = DEL.pl, changed = false;
     Object.keys(D().playlists || {}).forEach(function (id) {
@@ -323,8 +309,8 @@
     });
     setInterval(function () { if (!document.hidden) pull(false); }, 45000);
     /* the library payload lands a moment after boot and rebuilds its own playlists */
-    var n = 0, t = setInterval(function () { adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { adoptDead(); reap(); } });
+    var n = 0, t = setInterval(function () { resClear(); adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { resClear(); adoptDead(); reap(); } });
   }
 
   window.ORBITSync = { push: function () { push(true); }, pull: pull, dirty: dirty, del: DEL };
