@@ -1094,3 +1094,6 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 /* v485: the update pill owns a strip above the dock; content is pushed clear of it */
 body.upd-on .view{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))}
 body.upd-on #player{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+
+/* v486: the pill is a dock row; while the now-playing screen covers the dock it waits */
+body:has(#player:not([hidden])) #updBar{display:none}
