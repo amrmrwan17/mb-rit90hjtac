@@ -1070,3 +1070,23 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
    under an Arabic title no longer drifts to the far side) */
 .queue .qwrap[dir="rtl"] .th-t,.queue .qwrap[dir="rtl"] .th-a{text-align:right}
 .queue .qwrap:not([dir="rtl"]) .th-t,.queue .qwrap:not([dir="rtl"]) .th-a{text-align:left}
+
+/* ===== v483: one page scroll on a phone, cheap lists, no heavy blur ===== */
+@media (max-width:640px){
+  html,body{height:auto;overflow:visible}
+  body{min-height:100dvh;overflow-x:clip}
+  #stage{position:static;overflow:visible}
+  #stage::before{content:"";position:fixed;left:0;right:0;top:0;height:106px;background:var(--bg);z-index:11}
+  body.live-on #stage::before{height:calc(168px + var(--lbex,0px))}
+  .top,.feeling,.live-bar,.dock{position:fixed}
+  .view,body.live-on .view{position:relative;top:auto;bottom:auto;overflow:visible;overscroll-behavior:auto;padding-top:106px}
+  body.live-on .view{padding-top:calc(168px + var(--lbex,0px))}
+  .trow{content-visibility:auto;contain-intrinsic-size:auto 58px}
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .dock{background:var(--bg)}
+  #ambient{animation:none}
+  .player::before{filter:none!important}
+  html:has(#player:not([hidden])){overflow:hidden}
+  #player.player{height:100dvh;overflow-y:auto;overscroll-behavior:contain;grid-template-rows:none;grid-auto-rows:min-content;align-content:start}
+  #player .queue{overflow:visible;flex:none;min-height:min-content}
+}

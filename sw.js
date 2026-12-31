@@ -7,7 +7,7 @@
    - audio from the worker is passed through; a full (non-Range) fetch such as a
      download is copied into the media cache, and later Range requests are served
      from that copy so a downloaded track plays offline. */
-var VERSION = '482';
+var VERSION = '483';
 var SHELL = 'mb-shell-' + VERSION;
 var STATIC = 'mb-static-' + VERSION;
 var MEDIA = 'mb-media-v1';
@@ -83,7 +83,7 @@ async function rangeFrom(cached, request) {
   if (!range) return new Response(blob, { status: 200, headers: cached.headers });
   var m = /bytes=(\d*)-(\d*)/.exec(range);
   var start = m && m[1] ? parseInt(m[1], 10) : 0;
-  var end = m && m[2] ? parseInt(m[2], 10) : buf.byteLength - 1;
+  var end = m && m[2] ? parseInt(m[2], 10) : blob.size - 1;
   if (!isFinite(start) || start < 0) start = 0;
   if (!isFinite(end) || end >= blob.size) end = blob.size - 1;
   var chunk = blob.slice(start, end + 1);

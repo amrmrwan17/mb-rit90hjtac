@@ -411,6 +411,42 @@
      it is skipped at once, and five failures in a row stop the attempt. */
   var skipFails = 0;
   var errRecover = 0;
+  var retryTimer = 0, resumeAt = 0, restoreRows = 0;
+  var MOBILE = window.matchMedia('(max-width:640px)');
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+
+  function retryNow() {
+    if (!retryTimer) return;
+    clearTimeout(retryTimer); retryTimer = 0;
+    var wanted = !audio.paused;
+    pendingSeek = resumeAt || null;
+    audio.load();
+    if (wanted) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+  }
+  window.addEventListener('online', retryNow);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) retryNow(); });
+
+  function lazyRows(box, list) {
+    var n = 0, mark = document.createElement('div');
+    mark.style.height = '1px';
+    box._all = list;
+    box.after(mark);
+    function add(count) {
+      var from = n;
+      box.insertAdjacentHTML('beforeend', list.slice(from, from + count).map(function (t, i) { return rowHTML(t, from + i); }).join(''));
+      n = Math.min(list.length, from + count);
+    }
+    if (!window.IntersectionObserver) { add(list.length); return; }
+    add(Math.max(60, restoreRows));
+    var io = new IntersectionObserver(function (es) {
+      if (!box.isConnected) { io.disconnect(); return; }
+      if (!es[es.length - 1].isIntersecting) return;
+      add(60);
+      io.unobserve(mark);
+      if (n < list.length) io.observe(mark);
+    }, { root: MOBILE.matches ? null : $('#view'), rootMargin: '800px' });
+    io.observe(mark);
+  }
   var failedIds = {};
   function advanceAfterFail() {
     if (S.current && S.current.id) failedIds[S.current.id] = 1;
@@ -927,6 +963,8 @@
     window.__audio = audio;                 // always the element in use
     pingSession(t);                         // forced ping for the new track
     pendingSeek = (typeof startAt === 'number' && startAt > 0) ? startAt : null;
+    clearTimeout(retryTimer); retryTimer = 0;
+    resumeAt = pendingSeek || 0; errRecover = 0;
     var raw = trackUrl(t);
     if (!raw) {
       setMeta(t); renderBar(); renderPlayer();
@@ -1414,7 +1452,13 @@
       var on = k === idx;
       if (nodes[k].classList.contains('on') !== on) { nodes[k].classList.toggle('on', on); changed = true; }
     }
-    if (changed) { try { nodes[idx].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+    if (changed) {
+      try {
+        var box = nodes[idx].closest('.lyr-body');
+        if (MOBILE.matches && box) box.scrollBy({ top: nodes[idx].getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2, behavior: 'smooth' });
+        else nodes[idx].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } catch (e) {}
+    }
   }
   function requestLyrics() {
     var t = lyrSheetT || S.current;
@@ -1481,7 +1525,7 @@
     if (!audio.paused) vizTimer = setTimeout(vizFrame, 50);
   }
   function vizStart() {
-    if (!S.extras || vizDead) return;
+    if (!S.extras || vizDead || window.matchMedia('(pointer:coarse)').matches) return;
     var tries = 0;
     (function attempt() {
       if (!S.extras || audio.paused) return;
@@ -1690,7 +1734,8 @@
     if (!w) return;
     var ts = (ids || []).map(function (id) { return DB.D.tracks[id]; })
       .filter(function (t) { return t && !DB.isPv(t) && playable(t); });
-    w.innerHTML = ts.length ? ts.map(function (t, i) { return rowHTML(t, i); }).join('')
+    w._all = ts;
+    w.innerHTML = ts.length ? ts.slice(0, MOBILE.matches ? 8 : ts.length).map(function (t, i) { return rowHTML(t, i); }).join('')
       : TH('<p class="hint">لسه محتاج أسمع منك أكتر.</p>');
   }
   function paintEngine(homeToo) {
@@ -2564,9 +2609,10 @@ w.innerHTML = html;
     var title = kind === 'top' ? T('الأكثر تشغيل') : kind === 'recent' ? T('شغّلت قريب') : T('كل الأغاني');
     var html = TH('<div class="pl-head" style="align-items:center"><div class="pl-info"><p class="pl-kind">قايمة</p>') +
       '<h1>' + title + '</h1><p class="pl-sub">' + list.length + T(' أغنية</p></div></div>');
-    html += list.length ? '<div class="rows">' + list.map(function (t, i) { return rowHTML(t, i); }).join('') + '</div>'
+    html += list.length ? '<div class="rows" id="allRows"></div>'
       : emptyState(T('مفيش أغاني هنا لسه'), T('دوّر على أغنية أو استورد بياناتك عشان تبدأ.'), T('دوّر'), 'search');
     $('#view').innerHTML = html;
+    if (list.length) lazyRows($('#allRows'), list);
     setActiveTab('home');
   }
 
@@ -2763,7 +2809,7 @@ w.innerHTML = html;
     $('#pCur').textContent = fmt(audio.currentTime);
     $('#pDur').textContent = fmt(d);
     var q = S.queue.slice(S.qi + 1);
-    $('#queue').innerHTML = q.length ? q.map(function (x, i) {
+    $('#queue').innerHTML = q.length ? q.slice(0, 40).map(function (x, i) {
       return '<div class="qwrap"' + (RTL.test(x.title) ? ' dir="rtl"' : '') + '><button class="qrow" data-qi="' + (S.qi + 1 + i) + '">' + cover(x) +
         '<span class="th-main"><span class="th-t" dir="auto">' + esc(x.title) + '</span>' +
         '<span class="th-a" dir="auto">' + esc(x.artist || '') + '</span></span></button>' +
@@ -3100,7 +3146,7 @@ w.innerHTML = html;
   function snap() {
     return {
       view: S.view, playlistId: S.playlistId, artistId: S.artistId, albumId: S.albumId,
-      allKind: S.allKind, tab: S.tab, scroll: $('#view') ? $('#view').scrollTop : 0
+      allKind: S.allKind, tab: S.tab, scroll: MOBILE.matches ? window.scrollY : ($('#view') ? $('#view').scrollTop : 0)
     };
   }
   function renderView(view) {
@@ -3122,9 +3168,11 @@ w.innerHTML = html;
     S.allKind = s.allKind;
     S.tab = s.tab || S.tab;
     S.view = s.view;
+    restoreRows = Math.ceil(((s.scroll || 0) + window.innerHeight * 2) / 58);
     renderView(s.view);
+    restoreRows = 0;
     var v = $('#view');
-    if (v) requestAnimationFrame(function () { v.scrollTop = s.scroll || 0; });
+    if (v) requestAnimationFrame(function () { if (MOBILE.matches) window.scrollTo(0, s.scroll || 0); else v.scrollTop = s.scroll || 0; });
     updateBack();
   }
   function updateBack() {
@@ -3145,7 +3193,7 @@ w.innerHTML = html;
     S.view = view;
     evAdd('page', { p: view });
     var vw = $('#view');
-    if (vw) { vw.classList.remove('anim'); void vw.offsetWidth; vw.classList.add('anim'); vw.scrollTop = 0; }
+    if (vw) { vw.classList.remove('anim'); void vw.offsetWidth; vw.classList.add('anim'); vw.scrollTop = 0; if (MOBILE.matches) window.scrollTo(0, 0); }
     renderView(view);
     updateBack();
     if (!INNER[view]) saveState();
@@ -3185,7 +3233,7 @@ w.innerHTML = html;
         }
         var id = el.dataset.play;
         var scope = el.closest('.rows') || el.closest('.grid') || $('#view');
-        var list = $$('[data-play]', scope).map(function (b) { return b.dataset.play; });
+        var list = scope._all ? scope._all.map(function (x) { return x.id; }) : $$('[data-play]', scope).map(function (b) { return b.dataset.play; });
         var tracks = list.map(function (x) { return DB.D.tracks[x]; }).filter(Boolean);
         var idx = tracks.findIndex(function (t) { return t.id === id; });
         playList(tracks, Math.max(0, idx));
@@ -3462,25 +3510,19 @@ w.innerHTML = html;
       if (S.repeat === 'one') { try { audio.currentTime = 0; } catch (e) {} audio.play().catch(function () {}); return; }
       autoAdvance();
     });
+    audio.addEventListener('timeupdate', function () {
+      if (!audio.error && pendingSeek == null && audio.currentTime > 0) resumeAt = audio.currentTime;
+    });
     audio.addEventListener('error', function () {
       var t = S.current;
       if (!$('#player').hidden) $('#pDur').textContent = '—';
-      /* v481: a hiccup mid-track is not a dead file. If the track had already been
-         playing, put the same position back twice before giving up on it, so a
-         dropped connection in the background does not turn into a skip. */
-      var pos = audio.currentTime || 0;
-      if (t && pos > 2 && errRecover < 2) {
+      /* a track that already played, or any failure while offline, is never skipped:
+         keep retrying at the same position with backoff */
+      if (t && (resumeAt > 0 || !navigator.onLine || errRecover < 3)) {
         errRecover++;
-        try {
-          var u0 = trackUrl(t);
-          audio.src = u0 + (u0.indexOf('?') > -1 ? '&' : '?') + 'retry=' + Date.now();
-          audio.addEventListener('loadedmetadata', function once() {
-            audio.removeEventListener('loadedmetadata', once);
-            try { audio.currentTime = pos; } catch (e2) {}
-            var pr = audio.play(); if (pr && pr.catch) pr.catch(function () {});
-          });
-          return;
-        } catch (e3) {}
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(retryNow, Math.min(15000, 500 * Math.pow(2, Math.min(errRecover, 5))));
+        return;
       }
       toast(t ? (T('«') + t.title + T('» مش راضي يفتح — بعدّي')) : T('المصدر مش راضي يفتح الملف'));
       advanceAfterFail();
