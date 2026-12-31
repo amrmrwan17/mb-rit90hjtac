@@ -5,6 +5,7 @@ KEY = os.environ.get("KEY", "")
 BATCH = int(os.environ.get("BATCH", "25"))
 YT_CL = os.environ.get("YT_CL", "tv_embedded")   # embedded-player client passes YouTube's bot check
 PACE = os.environ.get("PACE", "0") == "1"
+YT_POT = os.environ.get("YT_POT", "0") == "1"   # ask yt-dlp for a PO token (needs a provider on the VM)
 PACE_MIN = float(os.environ.get("PACE_MIN", "5"))
 PACE_MAX = float(os.environ.get("PACE_MAX", "15"))
 try:
@@ -102,8 +103,13 @@ def yt(args, to=200):
 
 def ytdl(args, to=300):
     """download with the embedded player client, which YouTube does not rate-limit as a bot"""
+    pre = []
     if YT_CL:
-        return yt(["--extractor-args", "youtube:player_client=" + YT_CL] + list(args), to)
+        pre += ["--extractor-args", "youtube:player_client=" + YT_CL]
+    if YT_POT:
+        pre += ["--extractor-args", "youtube:fetch_pot=always"]
+    if pre:
+        return yt(pre + list(args), to)
     return yt(args, to)
 
 
