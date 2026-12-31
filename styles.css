@@ -764,6 +764,8 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   align-content:start;gap:0;overflow-x:hidden}
 .player>*{position:relative;z-index:2}
 .player::before,.player::after{content:"";position:absolute;pointer-events:none;z-index:0}
+/* the wave/equaliser band belongs to the screen, not to the scrolling list */
+.player::after{position:fixed}
 
 /* every theme keeps the top row where it is */
 .player .p-top{grid-area:top}
