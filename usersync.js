@@ -166,7 +166,7 @@
       }
       if (!lp) {
         D().playlists[id] = { id: id, name: s.name || '', desc: s.desc || '', cover: s.cover || '',
-          owner: s.owner || 'أنت', source: s.source || '', externalId: s.externalId || '',
+          owner: s.owner || '', source: s.source || '', externalId: s.externalId || '',
           spotifyMade: !!s.spotifyMade, mine: s.mine !== false, created: s.created || now(),
           trackIds: (s.trackIds || []).filter(function (t) { return !DEL.tr[id + '|' + t]; }),
           upd: s.upd || 0 };
@@ -259,7 +259,7 @@
     var p = (D().playlists || {})[FAV_ID];
     if (!p) {
       p = { id: FAV_ID, name: 'Favorites', desc: '', cover: '', trackIds: likes.slice(),
-            created: now(), owner: 'أنت', mine: true, upd: now() };
+            created: now(), owner: 'You', mine: true, upd: now() };
       D().playlists[FAV_ID] = p;
       return true;
     }
