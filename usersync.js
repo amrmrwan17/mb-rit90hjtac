@@ -250,11 +250,12 @@
     var likes = (D().likes || []).slice();
     var p = (D().playlists || {})[FAV_ID];
     if (!p) {
-      p = { id: FAV_ID, name: 'المفضلة', desc: '', cover: '', trackIds: likes.slice(),
+      p = { id: FAV_ID, name: 'Favorites', desc: '', cover: '', trackIds: likes.slice(),
             created: now(), owner: 'أنت', mine: true, upd: now() };
       D().playlists[FAV_ID] = p;
       return true;
     }
+    if (p.name !== 'Favorites' && (p.name === 'المفضلة' || !p.name)) { p.name = 'Favorites'; p.upd = now(); }
     var cur = p.trackIds || [];
     if (cur.length === likes.length && likes.every(function (x, i) { return cur[i] === x; })) return false;
     p.trackIds = likes.slice();
