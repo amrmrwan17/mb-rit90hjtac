@@ -68,9 +68,9 @@
   }
 
   /* ---------------- theme + extras ---------------- */
-  var THEMES = ['after-hours', 'zine', 'tape', 'neon', 'gold', 'pixel', 'manga', 'glass', 'jp-night', 'night', 'terminal', 'paper', 'amber', 'mono'];
+  var THEMES = ['orbit', 'neon2', 'paper', 'aurora', 'vapor', 'glass2', 'minimal', 'grid', 'sunset', 'film', 'after-hours', 'zine', 'tape', 'neon', 'pixel', 'manga', 'glass'];
   function applyTheme(name, save) {
-    if (THEMES.indexOf(name) < 0) name = 'after-hours';
+    if (THEMES.indexOf(name) < 0) name = 'orbit';   /* a theme he removed falls back to Orbit */
     S.theme = name;
     document.documentElement.dataset.theme = name;
     var root = document.documentElement;
@@ -2699,7 +2699,7 @@ w.innerHTML = html;
     documentPictureInPicture.requestWindow({ width: 340, height: 96 }).then(function (w) {
       pipWin = w;
       var d = w.document;
-      var theme = document.documentElement.getAttribute('data-theme') || 'after-hours';
+      var theme = document.documentElement.getAttribute('data-theme') || 'orbit';
       d.documentElement.setAttribute('data-theme', theme);
       d.documentElement.setAttribute('dir', 'ltr');
       try {
@@ -3699,7 +3699,7 @@ w.innerHTML = html;
     DB.load();
     saveRecents(pruneRecents(loadRecents()));
     var savedTheme = 'night', savedExtras = '0';
-    try { savedTheme = localStorage.getItem('mb_theme') || 'after-hours'; savedExtras = localStorage.getItem('mb_extras') || '0'; } catch (e) {}
+    try { savedTheme = localStorage.getItem('mb_theme') || 'orbit'; savedExtras = localStorage.getItem('mb_extras') || '0'; } catch (e) {}
     applyTheme(savedTheme, false);
     setExtras(savedExtras === '1', false);
     initMediaSession();
