@@ -47,6 +47,10 @@
     if (prev) {
       var t = now();
       Object.keys(prev.pls || {}).forEach(function (id) {
+        /* only a playlist the user made can be tombstoned: the ones that come from
+           library.json are rebuilt on every load and their track lists move on their own */
+        var lp = (D().playlists || {})[id];
+        if (!lp || !lp.mine) return;
         if (!cur.pls[id]) { DEL.pl[id] = t; return; }
         var before = prev.pls[id].trackIds || [], after = cur.pls[id].trackIds || [];
         var keep = {};
@@ -155,7 +159,7 @@
       var s = sp[id];
       if (!s || !s.id || s.private) return;
       var lp = D().playlists[id];
-      var delTs = DEL.pl[id] || 0;
+      var delTs = (s.mine === false) ? 0 : (DEL.pl[id] || 0);
       if (delTs && delTs >= plUpd(s) && (!lp || delTs >= plUpd(lp))) {
         if (lp) { delete D().playlists[id]; changed = true; }
         return;
