@@ -106,6 +106,40 @@ def ytdl(args, to=300):
         return yt(["--extractor-args", "youtube:player_client=" + YT_CL] + list(args), to)
     return yt(args, to)
 
+
+def audius_cand(title, artist, want, bare="", clean=""):
+    """Audius hosts full-length streams with no account. It is the last source tried,
+    after SoundCloud answers DRM and YouTube refuses the network."""
+    qs = [artist + " " + title, title, bare, clean]
+    seen = set(); out = []
+    for q in qs:
+        q = (q or "").strip()
+        if not q or q in seen:
+            continue
+        seen.add(q)
+        try:
+            u = ("https://api.audius.co/v1/tracks/search?" +
+                 urllib.parse.urlencode({"query": q, "limit": "10", "app_name": "ORBIT"}))
+            j = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=15))
+        except Exception:
+            continue
+        for it in (j.get("data") or []):
+            tt = it.get("title") or ""
+            aa = ((it.get("user") or {}).get("name") or "")
+            d = float(it.get("duration") or 0)
+            if not d or (want and abs(d - want) > 5.0):
+                continue
+            if not (same_name(tt, title) or (bare and same_name(tt, bare))):
+                continue
+            if artist and norm(artist) and norm(artist) not in norm(tt + " " + aa):
+                continue
+            tid = it.get("id")
+            if tid:
+                out.append("https://api.audius.co/v1/tracks/%s/stream?app_name=ORBIT" % tid)
+        if out:
+            break
+    return out[:3]
+
 def probe(p):
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -655,6 +689,23 @@ for t in todo[:BATCH]:
                 print("TRYVERIFY-YT", title[:24], _d, want)
                 continue
             src_url = _u; dur = _d; SRC = "yt"; break
+    if not src_url:
+        # last source: Audius (full-length streams, no account)
+        for _au in audius_cand(title, artist, want, bare, clean):
+            for _f in os.listdir(CONTENT):
+                if _f.endswith(".mp3"):
+                    os.remove(CONTENT + "/" + _f)
+            print("AUDIUS", title[:24])
+            out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+                           "-o", CONTENT + "/o.%(ext)s", _au], 240)
+            if not os.path.exists(CONTENT + "/o.mp3"):
+                continue
+            _d = probe(CONTENT + "/o.mp3")
+            if want and _d and abs(_d - want) > 5.0:
+                os.remove(CONTENT + "/o.mp3")
+                print("AUDIUS-VERIFY", title[:22], _d, want)
+                continue
+            src_url = _au; dur = _d; SRC = "yt"; break
     if not src_url:
         done[t["id"]] = bump("dlfail"); bad += 1; fx_save(done)
         print("DLFAIL", t["title"][:30], dl_err[:60])
