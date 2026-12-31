@@ -32,7 +32,7 @@
     Object.keys(D().playlists || {}).forEach(function (k) {
       var p = D().playlists[k];
       if (!p || p.private) return;
-      pls[k] = { id: k, name: p.name || '', upd: plUpd(p), trackIds: (p.trackIds || []).slice() };
+      pls[k] = { id: k, name: p.name || '', upd: plUpd(p), mine: !!p.mine, trackIds: (p.trackIds || []).slice() };
     });
     return { pls: pls, likes: likes };
   }
@@ -49,8 +49,8 @@
       Object.keys(prev.pls || {}).forEach(function (id) {
         /* only a playlist the user made can be tombstoned: the ones that come from
            library.json are rebuilt on every load and their track lists move on their own */
-        var lp = (D().playlists || {})[id];
-        if (!lp || !lp.mine) return;
+        var pv = (prev.pls || {})[id];
+        if (!pv || !pv.mine) return;
         if (!cur.pls[id]) { DEL.pl[id] = t; return; }
         var before = prev.pls[id].trackIds || [], after = cur.pls[id].trackIds || [];
         var keep = {};
