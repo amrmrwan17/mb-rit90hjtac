@@ -147,6 +147,7 @@
   function addPlaylist(p) {
     if (!p || !p.name) return null;
     var id = p.id || ('p:' + norm(p.name));
+    if (plDead()[id]) return null;                      // deleted for good: the payload cannot rebuild it
     var cur = D.playlists[id] || { trackIds: [] };
     D.playlists[id] = {
       id: id, name: p.name, desc: p.desc || cur.desc || '', owner: p.owner || cur.owner || 'أنت',
@@ -282,8 +283,9 @@
   /* the ride playlist is pinned first everywhere playlists are listed */
   var PINNED = { 'p:wheel': 1, 'p:boost': 2 };
   function playlists() {
+    var DEAD_NOW = plDead();
     var all = Object.keys(D.playlists).map(function (k) { return D.playlists[k]; })
-      .filter(function (p) { return p.id !== 'p:boost' && !p.private; });   // boost + private live in the Private shelf
+      .filter(function (p) { return p.id !== 'p:boost' && !p.private && !DEAD_NOW[p.id]; });   // boost + private live in the Private shelf
     var pin = all.filter(function (p) { return PINNED[p.id]; })
       .sort(function (a, b) { return PINNED[a.id] - PINNED[b.id]; });
     var rest = all.filter(function (p) { return !PINNED[p.id]; });
@@ -464,6 +466,16 @@
     return added;
   }
   /* ---------- playlist operations ---------- */
+  /* a playlist the user deleted stays deleted: the id is remembered here for good and the
+     sync layer mirrors it to the server as a tombstone, so no device and no library.json
+     refresh can bring it back */
+  var DEAD_KEY = 'mb_pl_dead';
+  function plDead() { try { return JSON.parse(localStorage.getItem(DEAD_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function plKill(id) {
+    if (!id) return;
+    var d = plDead(); d[id] = Date.now();
+    try { localStorage.setItem(DEAD_KEY, JSON.stringify(d)); } catch (e) {}
+  }
   function createPlaylist(name) {
     var id = 'p:u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     D.playlists[id] = {
@@ -512,6 +524,7 @@
   function deletePlaylist(id) {
     if (!D.playlists[id]) return false;
     delete D.playlists[id];
+    plKill(id);
     save(true);
     return true;
   }
@@ -561,6 +574,7 @@
     playlists: playlists, privatePlaylists: privatePlaylists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, boostFor: boostFor, boostBase: boostBase, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,
+    plDead: plDead, plKill: plKill,
     applyPlNames: applyPlNames, plNameOverrides: plNameOverrides,
     addToPlaylist: addToPlaylist, removeFromPlaylist: removeFromPlaylist, moveInPlaylist: moveInPlaylist
   };

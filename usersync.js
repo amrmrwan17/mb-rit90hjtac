@@ -28,6 +28,28 @@
   function loadDel() {
     var d = jget(DEL_KEY, null);
     if (d && d.pl) DEL = { pl: d.pl || {}, tr: d.tr || {}, lk: d.lk || {} };
+    adoptDead();
+  }
+  /* every playlist the user deleted is remembered by the data layer for good; mirror that
+     list into the tombstones so it is pushed, merged and applied on every device */
+  function adoptDead() {
+    try {
+      var dead = (window.DB && DB.plDead) ? DB.plDead() : jget('mb_pl_dead', {});
+      Object.keys(dead || {}).forEach(function (id) {
+        var ts = dead[id] || now();
+        if (!DEL.pl[id] || ts > DEL.pl[id]) DEL.pl[id] = ts;
+      });
+      saveDel();
+    } catch (e) {}
+  }
+  /* the library rebuilds some playlists on every load; a tombstoned id is removed again here */
+  function reap() {
+    var dead = DEL.pl, changed = false;
+    Object.keys(D().playlists || {}).forEach(function (id) {
+      if (dead[id]) { delete D().playlists[id]; changed = true; }
+    });
+    if (changed) { try { DB.save(true); } catch (e) {} try { if (window.renderAll) window.renderAll(); } catch (e) {} }
+    return changed;
   }
   function saveDel() { jset(DEL_KEY, DEL); }
 
@@ -58,8 +80,8 @@
         /* only a playlist the user made can be tombstoned: the ones that come from
            library.json are rebuilt on every load and their track lists move on their own */
         var pv = (prev.pls || {})[id];
-        if (!pv || !pv.mine) return;
-        if (!cur.pls[id]) { DEL.pl[id] = t; return; }
+        if (!pv || !pv.mine) return;                 /* deletions of any playlist come from plKill */
+        if (!cur.pls[id]) return;
         var before = prev.pls[id].trackIds || [], after = cur.pls[id].trackIds || [];
         var keep = {};
         after.forEach(function (x) { keep[x] = 1; });
@@ -144,7 +166,7 @@
       var s = sp[id];
       if (!s || !s.id || s.private) return;
       var lp = D().playlists[id];
-      var delTs = (s.mine === false) ? 0 : (DEL.pl[id] || 0);
+      var delTs = DEL.pl[id] || 0;
       if (delTs && delTs >= plUpd(s) && (!lp || delTs >= plUpd(lp))) {
         if (lp) { delete D().playlists[id]; changed = true; }
         return;
@@ -186,7 +208,7 @@
     Object.keys(D().playlists || {}).forEach(function (id) {
       var lp = D().playlists[id];
       var ts = DEL.pl[id] || 0;
-      if (ts && lp && lp.mine) { delete D().playlists[id]; changed = true; }
+      if (ts && lp) { delete D().playlists[id]; changed = true; }
     });
 
     var likes = D().likes || [];
@@ -282,6 +304,9 @@
       if (!document.hidden) pull(false);
     });
     setInterval(function () { if (!document.hidden) pull(false); }, 45000);
+    /* the library payload lands a moment after boot and rebuilds its own playlists */
+    var n = 0, t = setInterval(function () { adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { adoptDead(); reap(); } });
   }
 
   window.ORBITSync = { push: function () { push(true); }, pull: pull, dirty: dirty, del: DEL };

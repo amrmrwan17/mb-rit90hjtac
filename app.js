@@ -885,6 +885,7 @@
           if (!sp || !sp.id || sp.private) return;
           var lp = DB.D.playlists[sp.id];
           if (lp && lp.private) return;                      // never overwrite a private one
+          try { if (DB.plDead && DB.plDead()[sp.id]) return; } catch (e) {}   // a deleted playlist never comes back
           if (!lp || (sp.upd || 0) > (lp.upd || lp.created || 0)) {
             DB.D.playlists[sp.id] = { id: sp.id, name: sp.name, desc: sp.desc || '', cover: sp.cover || '',
               owner: sp.owner || 'أنت', source: sp.source || '', externalId: sp.externalId || '',
