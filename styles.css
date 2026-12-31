@@ -990,18 +990,19 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 /* wider screens: the same families, with shelves sized for a laptop */
 @media (min-width:760px){
   [data-theme="orbit"] .grid,[data-theme="aurora"] .grid,[data-theme="glass2"] .grid,
-  [data-theme="sunset"] .grid,[data-theme="vapor"] .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:14px}
+  [data-theme="sunset"] .grid,[data-theme="vapor"] .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:14px;max-width:760px}
   [data-theme="after-hours"] .grid,[data-theme="zine"] .grid,
-  [data-theme="tape"] .grid,[data-theme="pixel"] .grid{grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:16px}
+  [data-theme="tape"] .grid,[data-theme="pixel"] .grid{grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:16px;max-width:860px}
   [data-theme="minimal"] .grid,[data-theme="paper"] .grid,[data-theme="manga"] .grid{max-width:760px}
   [data-theme="neon2"] .tile,[data-theme="grid"] .tile,
   [data-theme="neon"] .tile,[data-theme="film"] .tile{flex:0 0 168px}
 }
 
 /* the heart card keeps its glyph visible now that the cover can be a full square */
+.tile-cv.heart{
+  display:grid;place-items:center;font-size:26px;line-height:1;color:#fff;
+  background:linear-gradient(135deg,rgba(255,80,120,.92),rgba(120,60,255,.88))}
 [data-theme="orbit"] .tile-cv.heart,[data-theme="aurora"] .tile-cv.heart,[data-theme="glass2"] .tile-cv.heart,
 [data-theme="sunset"] .tile-cv.heart,[data-theme="vapor"] .tile-cv.heart,
 [data-theme="after-hours"] .tile-cv.heart,[data-theme="zine"] .tile-cv.heart,
-[data-theme="tape"] .tile-cv.heart,[data-theme="pixel"] .tile-cv.heart{
-  display:grid;place-items:center;font-size:34px;line-height:1;color:#fff;
-  background:linear-gradient(135deg,rgba(255,80,120,.9),rgba(120,60,255,.85))}
+[data-theme="tape"] .tile-cv.heart,[data-theme="pixel"] .tile-cv.heart{font-size:34px}
