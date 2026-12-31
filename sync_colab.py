@@ -382,7 +382,11 @@ for t in todo[:BATCH]:
         if vd_ and (vd_ < 30.0 or vd_ > 600.0):
             vd_ = 0            # a 4-hour or 3-second "duration" is a bad value, not a length
         nvt = norm(vt_); nch = norm(ch_)
-        if not reqbad and BAD.search(vt_):
+        # ALT_OK: a track whose normal candidates are all gone (DRM / no upload) may take a
+        # live/remix/cover version of the same name - the owner asked for this explicitly.
+        # It still has to pass the name+artist identity test below, so a random cover cannot slip in.
+        _altok = os.environ.get('ALT_OK') == '1' and fails >= 1
+        if not reqbad and BAD.search(vt_) and not _altok:
             return False
         if BADCH.search(ch_):
             return False
