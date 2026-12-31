@@ -1,8 +1,12 @@
 # Colab-side downloader: reads the live library, fills missing audio, uploads to the worker.
 # Run with:  KEY=<upload key> BATCH=25 python sync_colab.py
-import json, subprocess, urllib.request, urllib.error, urllib.parse, os, re, unicodedata, time
+import json, subprocess, urllib.request, urllib.error, urllib.parse, os, re, unicodedata, time, random
 KEY = os.environ.get("KEY", "")
 BATCH = int(os.environ.get("BATCH", "25"))
+YT_CL = os.environ.get("YT_CL", "tv_embedded")   # embedded-player client passes YouTube's bot check
+PACE = os.environ.get("PACE", "0") == "1"
+PACE_MIN = float(os.environ.get("PACE_MIN", "5"))
+PACE_MAX = float(os.environ.get("PACE_MAX", "15"))
 try:
     import hashlib as _hl
     SC_VER = _hl.sha256(open(__file__, "rb").read()).hexdigest()[:10]
@@ -34,7 +38,25 @@ def fx_load():
         return None
 
 _LAST_PUT = ""
+# two sessions may run at once (two notebooks, or a notebook plus a local run). Each keeps its
+# own copy of the map and writes the whole thing back, so the newer copy silently erased the
+# other's finished tracks. Merge with the live map first and keep the better state per track.
+_RANK = {"ok": 6, "ok_wide": 6, "ok_sc": 6, "ok_yt": 6, "unavailable": 5,
+         "needs_review": 4, "verify_fail": 3, "dlfail": 2, "len": 1}
+def _rank(v):
+    base = re.sub(r"\d+$", "", str(v or "")) or str(v or "")
+    return _RANK.get(base, 0)
 def fx_save(d):
+    try:
+        _cur = fx_load()
+        if isinstance(_cur, dict):
+            for _k, _v in _cur.items():
+                if _k == "_last":
+                    continue
+                if _k not in d or _rank(_v) > _rank(d.get(_k)):
+                    d[_k] = _v
+    except Exception:
+        pass
     # the edge turns away POSTs from runner IPs, so the map goes up as a gzipped GET
     raw = json.dumps(d).encode()
     try:
@@ -77,6 +99,12 @@ def yt(args, to=200):
         return r.stdout.strip(), r.stderr.strip()
     except Exception:
         return "", "timeout"
+
+def ytdl(args, to=300):
+    """download with the embedded player client, which YouTube does not rate-limit as a bot"""
+    if YT_CL:
+        return yt(["--extractor-args", "youtube:player_client=" + YT_CL] + list(args), to)
+    return yt(args, to)
 
 def probe(p):
     try:
@@ -300,6 +328,8 @@ ok_sc = ok_yt = review = 0
 DIAG = []
 t0 = time.time()
 for t in todo[:BATCH]:
+    if PACE:
+        _s = random.uniform(PACE_MIN, PACE_MAX); print("PACE", round(_s, 1)); time.sleep(_s)
     artist = (t.get("artist") or "").split(",")[0].strip()
     title = (t.get("title") or "").strip()
     dz = dz_dur(artist, title)
@@ -466,7 +496,7 @@ for t in todo[:BATCH]:
     SRC = "yt"
     sc_cand = []
     sc_good = []
-    if want and want >= 60:
+    if want and want >= 60 and os.environ.get("YT_FIRST", "0") != "1":
         for qs in sc_qlist:
             try:
                 sc_cand += fetch_sc(qs)
@@ -565,13 +595,13 @@ for t in todo[:BATCH]:
             if f.endswith(".mp3"):
                 os.remove(CONTENT + "/" + f)
         _u = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
-        out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+        out, err = ytdl(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
                        "-o", CONTENT + "/o.%(ext)s", _u], 300)
         if not os.path.exists(CONTENT + "/o.mp3") and "youtu" in _u and re.search(r"confirm you|not a bot|sign in to", (err or ""), re.I):
             # the search answered but the media fetch is refused as a bot: present the
             # extractor as an embedded player, which the check lets through more often
             print("BOTRETRY", title[:24])
-            for _cl in ("web_embedded", "tv", "ios"):
+            for _cl in ("tv_embedded", "web_embedded", "tv", "ios"):
                 out, err = yt(["--extractor-args", "youtube:player_client=" + _cl,
                                "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
                                "-o", CONTENT + "/o.%(ext)s", _u], 300)
@@ -606,10 +636,10 @@ for t in todo[:BATCH]:
                     os.remove(CONTENT + "/" + f)
             _u = vid if str(vid).startswith("http") else "https://youtu.be/" + vid
             print("SCFAIL-YT", title[:24], round(vd or 0, 1))
-            out, err = yt(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
+            out, err = ytdl(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
                            "-o", CONTENT + "/o.%(ext)s", _u], 300)
             if not os.path.exists(CONTENT + "/o.mp3") and re.search(r"confirm you|not a bot|sign in to", (err or ""), re.I):
-                for _cl in ("web_embedded", "tv", "ios"):
+                for _cl in ("tv_embedded", "web_embedded", "tv", "ios"):
                     out, err = yt(["--extractor-args", "youtube:player_client=" + _cl,
                                    "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "160k",
                                    "-o", CONTENT + "/o.%(ext)s", _u], 300)
