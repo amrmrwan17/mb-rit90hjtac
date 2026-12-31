@@ -196,6 +196,14 @@
       }
     });
 
+    /* a deletion that happened on another device must land here too: the server map
+       can still carry the playlist because a stale device pushed it back */
+    Object.keys(D().playlists || {}).forEach(function (id) {
+      var lp = D().playlists[id];
+      var ts = DEL.pl[id] || 0;
+      if (ts && lp && lp.mine && plUpd(lp) <= ts) { delete D().playlists[id]; changed = true; }
+    });
+
     var likes = D().likes || [];
     (srv.likes || []).forEach(function (id) {
       if (!id || DEL.lk[id] || likes.indexOf(id) > -1) return;
