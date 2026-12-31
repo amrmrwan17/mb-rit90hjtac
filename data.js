@@ -486,7 +486,6 @@
     if (ch) { try { localStorage.setItem(DEAD_KEY, JSON.stringify(d)); } catch (e) {} }
     return ch;
   }
-  try { plResurrect(); } catch (e) {}
   function createPlaylist(name) {
     var id = 'p:u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     D.playlists[id] = {

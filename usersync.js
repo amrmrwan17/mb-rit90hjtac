@@ -241,6 +241,7 @@
           try { DB.save(true); } catch (e) {}
           try { if (window.renderAll) window.renderAll(); } catch (e) {}
         }
+        try { resClear(); } catch (e) {}
         diffTombstones();
         return changed;
       })
@@ -314,8 +315,8 @@
     });
     setInterval(function () { if (!document.hidden) pull(false); }, 45000);
     /* the library payload lands a moment after boot and rebuilds its own playlists */
-    var n = 0, t = setInterval(function () { adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { adoptDead(); reap(); } });
+    var n = 0, t = setInterval(function () { resClear(); adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { resClear(); adoptDead(); reap(); } });
   }
 
   window.ORBITSync = { push: function () { push(true); }, pull: pull, dirty: dirty, del: DEL };
