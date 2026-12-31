@@ -410,6 +410,7 @@
   /* a track that can't play (no file, 404, zero length) never parks the player:
      it is skipped at once, and five failures in a row stop the attempt. */
   var skipFails = 0;
+  var errRecover = 0;
   var failedIds = {};
   function advanceAfterFail() {
     if (S.current && S.current.id) failedIds[S.current.id] = 1;
@@ -3464,6 +3465,23 @@ w.innerHTML = html;
     audio.addEventListener('error', function () {
       var t = S.current;
       if (!$('#player').hidden) $('#pDur').textContent = '—';
+      /* v481: a hiccup mid-track is not a dead file. If the track had already been
+         playing, put the same position back twice before giving up on it, so a
+         dropped connection in the background does not turn into a skip. */
+      var pos = audio.currentTime || 0;
+      if (t && pos > 2 && errRecover < 2) {
+        errRecover++;
+        try {
+          var u0 = trackUrl(t);
+          audio.src = u0 + (u0.indexOf('?') > -1 ? '&' : '?') + 'retry=' + Date.now();
+          audio.addEventListener('loadedmetadata', function once() {
+            audio.removeEventListener('loadedmetadata', once);
+            try { audio.currentTime = pos; } catch (e2) {}
+            var pr = audio.play(); if (pr && pr.catch) pr.catch(function () {});
+          });
+          return;
+        } catch (e3) {}
+      }
       toast(t ? (T('«') + t.title + T('» مش راضي يفتح — بعدّي')) : T('المصدر مش راضي يفتح الملف'));
       advanceAfterFail();
     });
@@ -3473,6 +3491,7 @@ w.innerHTML = html;
     });
     audio.addEventListener('playing', function () {
       skipFails = 0;
+      errRecover = 0;
       var t = S.current;
       if (!t) return;
       histMark = t.id;

@@ -7,7 +7,7 @@
    - audio from the worker is passed through; a full (non-Range) fetch such as a
      download is copied into the media cache, and later Range requests are served
      from that copy so a downloaded track plays offline. */
-var VERSION = '480';
+var VERSION = '481';
 var SHELL = 'mb-shell-' + VERSION;
 var STATIC = 'mb-static-' + VERSION;
 var MEDIA = 'mb-media-v1';
@@ -42,10 +42,10 @@ self.addEventListener('install', function (event) {
         }));
       } catch (e) {}
     } catch (e) {}
-    /* the new worker takes over on its own, but the page keeps the script it already
-       loaded: no surprise reload, no cut audio. The next time the app opens it gets
-       the new code without anyone having to tap Update. */
-    try { self.skipWaiting(); } catch (e) {}
+    /* v481: the new worker waits instead of taking over. A worker that activates
+       under a playing page fires controllerchange, and that used to be a reload in
+       the middle of a song. It takes over on the next cold open, or when he taps
+       the update pill (SKIP_WAITING). */
   })());
 });
 
@@ -76,21 +76,24 @@ async function trimMedia(cache) {
 
 async function rangeFrom(cached, request) {
   var range = request.headers.get('range');
-  var buf = await cached.clone().arrayBuffer();
-  if (!range) return new Response(buf, { status: 200, headers: cached.headers });
+  /* v481: slice the cached body as a Blob. arrayBuffer() copied the whole track
+     into memory on every range request, which on a phone meant stalls, memory
+     churn and a tab Chrome could freeze mid-song. */
+  var blob = await cached.blob();
+  if (!range) return new Response(blob, { status: 200, headers: cached.headers });
   var m = /bytes=(\d*)-(\d*)/.exec(range);
   var start = m && m[1] ? parseInt(m[1], 10) : 0;
   var end = m && m[2] ? parseInt(m[2], 10) : buf.byteLength - 1;
   if (!isFinite(start) || start < 0) start = 0;
-  if (!isFinite(end) || end >= buf.byteLength) end = buf.byteLength - 1;
-  var chunk = buf.slice(start, end + 1);
+  if (!isFinite(end) || end >= blob.size) end = blob.size - 1;
+  var chunk = blob.slice(start, end + 1);
   return new Response(chunk, {
     status: 206,
     statusText: 'Partial Content',
     headers: {
       'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
-      'Content-Range': 'bytes ' + start + '-' + end + '/' + buf.byteLength,
-      'Content-Length': String(chunk.byteLength),
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + blob.size,
+      'Content-Length': String(chunk.size),
       'Accept-Ranges': 'bytes'
     }
   });
