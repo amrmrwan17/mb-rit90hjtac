@@ -115,7 +115,7 @@
     var pls = {};
     Object.keys(D().playlists || {}).forEach(function (k) {
       var p = D().playlists[k];
-      if (!p || p.private || !p.id) return;
+      if (!p || p.private || !p.id || DEL.pl[k]) return;
       pls[k] = { id: p.id, name: p.name || '', desc: p.desc || '', cover: p.cover || '',
                  owner: p.owner || '', source: p.source || '', externalId: p.externalId || '',
                  spotifyMade: !!p.spotifyMade, mine: !!p.mine, created: p.created || 0,
@@ -201,7 +201,7 @@
     Object.keys(D().playlists || {}).forEach(function (id) {
       var lp = D().playlists[id];
       var ts = DEL.pl[id] || 0;
-      if (ts && lp && lp.mine && plUpd(lp) <= ts) { delete D().playlists[id]; changed = true; }
+      if (ts && lp && lp.mine) { delete D().playlists[id]; changed = true; }
     });
 
     var likes = D().likes || [];
