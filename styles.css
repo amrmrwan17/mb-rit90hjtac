@@ -993,8 +993,9 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   [data-theme="orbit"] .p-info,[data-theme="aurora"] .p-info,[data-theme="glass2"] .p-info{margin:16px 0 0}
   [data-theme="minimal"] .player{grid-template-columns:1fr;grid-template-areas:"top" "art" "info" "seek" "ctrl" "wave" "vol" "qh" "q"}
   [data-theme="minimal"] .p-art{margin:5vh 0 0 auto}
-  [data-theme="orbit"] .player::before{left:50%;top:6vh;width:min(82vw,340px);height:min(82vw,340px)}
-  [data-theme="aurora"] .player::before{left:50%;top:8vh;transform:translateX(-50%);width:min(70vw,300px);height:min(70vw,300px)}
+  [data-theme="orbit"] .player::before{left:50%;top:1.5vh;width:min(64vw,265px);height:min(64vw,265px);opacity:.75}
+  [data-theme="orbit"] .p-art{margin:3vh auto 0}
+  [data-theme="aurora"] .player::before{left:50%;top:4vh;transform:translateX(-50%);width:min(58vw,240px);height:min(58vw,240px)}
   [data-theme="paper"] .player::after{height:46px}
   [data-theme="grid"] .player::after{height:120px}
 }
