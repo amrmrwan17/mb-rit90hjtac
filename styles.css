@@ -994,3 +994,9 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   [data-theme="minimal"] .player{grid-template-columns:1fr;grid-template-areas:"top" "art" "info" "seek" "ctrl" "wave" "vol" "qh" "q"}
   [data-theme="minimal"] .p-art{margin:5vh 0 0 auto}
 }
+
+/* keep the queue clear of the pinned wave/equaliser band */
+[data-theme="neon2"] .queue{padding-bottom:104px}
+[data-theme="grid"] .queue{padding-bottom:170px}
+[data-theme="aurora"] .queue,[data-theme="glass2"] .queue{padding-bottom:84px}
+[data-theme="minimal"] .queue,[data-theme="film"] .queue{padding-bottom:92px}
