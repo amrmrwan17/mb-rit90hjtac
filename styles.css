@@ -1009,8 +1009,8 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   [data-theme="film"] .player::after{height:26px}
   /* the player itself never scrolls on a phone: the queue is the only scroller,
      and it ends above the dock so rows are never covered */
-  .player{overflow:hidden;grid-template-rows:repeat(7,min-content) 1fr;
-    padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  .player{overflow:hidden;height:100dvh;grid-template-rows:repeat(7,min-content) 1fr;
+    padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   [data-theme="paper"] .player,[data-theme="neon2"] .player,[data-theme="aurora"] .player,
   [data-theme="glass2"] .player,[data-theme="minimal"] .player,[data-theme="grid"] .player,
   [data-theme="film"] .player{grid-template-rows:repeat(8,min-content) 1fr}
@@ -1022,3 +1022,30 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 [data-theme="grid"] .queue{padding-bottom:170px}
 [data-theme="aurora"] .queue,[data-theme="glass2"] .queue{padding-bottom:84px}
 [data-theme="minimal"] .queue,[data-theme="film"] .queue{padding-bottom:92px}
+
+/* ============================================================================
+   v468 — phone: the queue owns all the height left over, rows handle RTL and
+   long titles, and the seek row is a full-width track with a single thumb.
+   ========================================================================== */
+.p-seek{display:flex;flex-direction:column;gap:6px}
+#pSeek{width:100%;flex:0 0 auto}
+
+/* an RTL title flips the whole row: thumb right, text right, remove on the left */
+.queue .qwrap[dir="rtl"]{flex-direction:row-reverse;text-align:right}
+.queue .qwrap .qrow{height:auto;min-height:52px;flex:1 1 auto;min-width:0;padding-inline:6px}
+.queue .qwrap .th-main{flex:1 1 auto;min-width:0;overflow:hidden}
+.queue .qwrap .th-t{white-space:normal;overflow-wrap:anywhere;line-height:1.25;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.queue .qwrap .th-a{max-width:100%}
+.queue .qwrap .qx{flex:0 0 auto}
+
+/* no scrollbar inside the page or the queue */
+.queue{scrollbar-width:none;-ms-overflow-style:none}
+.queue::-webkit-scrollbar{width:0;height:0;display:none}
+
+@media (max-width:640px){
+  /* the bands are in the flow here, so the queue needs no clearance for them:
+     it gets every pixel left between the header and the bottom of the screen */
+  .player .queue{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  .player{overscroll-behavior:contain}
+}

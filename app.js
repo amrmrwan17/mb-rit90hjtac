@@ -6,6 +6,7 @@
   var T = (window.I18N && window.I18N.t) ? window.I18N.t : function (x) { return x; };
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var RTL = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
   var S = {
     view: 'home', tab: 'liked', query: '', results: null,
@@ -2762,7 +2763,7 @@ w.innerHTML = html;
     $('#pDur').textContent = fmt(d);
     var q = S.queue.slice(S.qi + 1);
     $('#queue').innerHTML = q.length ? q.map(function (x, i) {
-      return '<div class="qwrap"><button class="qrow" data-qi="' + (S.qi + 1 + i) + '">' + cover(x) +
+      return '<div class="qwrap"' + (RTL.test(x.title) ? ' dir="rtl"' : '') + '><button class="qrow" data-qi="' + (S.qi + 1 + i) + '">' + cover(x) +
         '<span class="th-main"><span class="th-t" dir="auto">' + esc(x.title) + '</span>' +
         '<span class="th-a" dir="auto">' + esc(x.artist || '') + '</span></span></button>' +
         '<button class="qx" data-rmq="' + esc(x.id) + '"' + T(' aria-label="شيله من الطابور">✕</button>') + '</div>';
