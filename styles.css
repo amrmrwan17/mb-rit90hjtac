@@ -747,3 +747,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
 [data-theme="film"]{--bg:#14100c;--tx:#f5efe2;--mu:#b3a48c;--dim:#7d7261;--g:#e8c27a;--a:#e8c27a;
   --ln:rgba(232,194,122,.18);--surface:rgba(232,194,122,.07);--surface-2:rgba(232,194,122,.04);--panel:#1b1610;--scrim:rgba(20,16,12,.76);--scrim2:rgba(20,16,12,.54);--dockbg:rgba(14,11,8,.96)}
 [data-theme="film"] body{background-image:radial-gradient(70% 60% at 50% 45%, rgba(232,194,122,.05), transparent 70%)}
+
+/* the new themes own the backdrop: the app's ambient wash would flatten them */
+[data-theme="orbit"] #ambient,[data-theme="neon2"] #ambient,[data-theme="paper"] #ambient,[data-theme="aurora"] #ambient,[data-theme="vapor"] #ambient,[data-theme="glass2"] #ambient,[data-theme="minimal"] #ambient,[data-theme="grid"] #ambient,[data-theme="sunset"] #ambient,[data-theme="film"] #ambient{opacity:.14}
+[data-theme="orbit"] #ambient,[data-theme="aurora"] #ambient,[data-theme="glass2"] #ambient{opacity:.35}
