@@ -151,6 +151,7 @@
   function push(manual) {
     if (busy) return;
     busy = true;
+    adoptDead();                    // a deletion made a moment ago rides up with this push
     var body = serverPayload();
     var sig = sigOf(localSnapshot());
     fetch(API + '/set', { method: 'POST', body: JSON.stringify(body), cache: 'no-store' })
@@ -264,6 +265,7 @@
       if (ku !== u) { url = ku; u = ku; }
       if (opt && opt.method && String(opt.method).toUpperCase() === 'POST' && u.indexOf('/pl/set') > -1 && typeof opt.body === 'string') {
         var b = JSON.parse(opt.body);
+        adoptDead();                  // app.js pushes its own body: give it the current tombstones
         var full = serverPayload();
         b.playlists = b.playlists || full.playlists;
         b.likes = full.likes; b.dl = full.dl; b.dlt = full.dlt; b.dll = full.dll;
