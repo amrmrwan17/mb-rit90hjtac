@@ -476,16 +476,6 @@
     var d = plDead(); d[id] = Date.now();
     try { localStorage.setItem(DEAD_KEY, JSON.stringify(d)); } catch (e) {}
   }
-  /* two playlists were deleted by mistake during a live test. Their tombstones are cleared
-     once so library.json can rebuild Midnight Drive and any device that still holds My favv
-     can sync it back. */
-  var RESURRECT = { 'p:wheel': 1, 'p:uncs47r9fs10': 1 };
-  function plResurrect() {
-    var d = plDead(), ch = false;
-    Object.keys(RESURRECT).forEach(function (id) { if (d[id]) { delete d[id]; ch = true; } });
-    if (ch) { try { localStorage.setItem(DEAD_KEY, JSON.stringify(d)); } catch (e) {} }
-    return ch;
-  }
   function createPlaylist(name) {
     var id = 'p:u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     D.playlists[id] = {
@@ -584,7 +574,7 @@
     playlists: playlists, privatePlaylists: privatePlaylists, albums: albums, artists: artists, playlistTracks: playlistTracks,
     find: find, mergeImport: mergeImport, boostFor: boostFor, boostBase: boostBase, clearAll: clearAll, stats: stats,
     createPlaylist: createPlaylist, renamePlaylist: renamePlaylist, deletePlaylist: deletePlaylist,
-    plDead: plDead, plKill: plKill, plResurrect: plResurrect,
+    plDead: plDead, plKill: plKill,
     applyPlNames: applyPlNames, plNameOverrides: plNameOverrides,
     addToPlaylist: addToPlaylist, removeFromPlaylist: removeFromPlaylist, moveInPlaylist: moveInPlaylist
   };

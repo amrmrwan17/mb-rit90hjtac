@@ -30,22 +30,6 @@
     if (d && d.pl) DEL = { pl: d.pl || {}, tr: d.tr || {}, lk: d.lk || {} };
     adoptDead();
   }
-  /* one-time restore for two playlists deleted by mistake during a live test. It runs once
-     per device, only AFTER the pull merge, so the tombstone still sitting on the server cannot
-     put them back. The flag keeps it one-shot: deleting either playlist later still sticks. */
-  var RES = ['p:wheel', 'p:uncs47r9fs10'], RES_UNTIL = 1799020800000;
-  function resClear() {
-    if (now() > RES_UNTIL) return false;
-    var ch = false;
-    RES.forEach(function (id) { if (DEL.pl[id]) { delete DEL.pl[id]; ch = true; } });
-    try {
-      var dead = jget('mb_pl_dead', {}) || {};
-      RES.forEach(function (id) { if (dead[id]) { delete dead[id]; ch = true; } });
-      if (ch) localStorage.setItem('mb_pl_dead', JSON.stringify(dead));
-    } catch (e) {}
-    if (ch) saveDel();
-    return ch;
-  }
   /* every playlist the user deleted is remembered by the data layer for good; mirror that
      list into the tombstones so it is pushed, merged and applied on every device */
   function adoptDead() {
@@ -56,6 +40,20 @@
         if (!DEL.pl[id] || ts > DEL.pl[id]) DEL.pl[id] = ts;
       });
       saveDel();
+    } catch (e) {}
+  }
+  /* a tombstone is authoritative everywhere: the data layer keeps its own copy in
+     mb_pl_dead, which is what stops the library payload from rebuilding a deleted
+     playlist. A tombstone that only arrived from the server has to land there too,
+     otherwise the next update rebuilds the playlist locally and pushes it back up. */
+  function mirrorDead() {
+    try {
+      var dead = jget('mb_pl_dead', {}) || {}, ch = false;
+      Object.keys(DEL.pl).forEach(function (id) {
+        var ts = DEL.pl[id] || now();
+        if (!dead[id] || ts > dead[id]) { dead[id] = ts; ch = true; }
+      });
+      if (ch) localStorage.setItem('mb_pl_dead', JSON.stringify(dead));
     } catch (e) {}
   }
   /* the library rebuilds some playlists on every load; a tombstoned id is removed again here */
@@ -176,14 +174,16 @@
       Object.keys(src).forEach(function (id) { if (!dst[id] || src[id] > dst[id]) dst[id] = src[id]; });
     });
     saveDel();
+    mirrorDead();
 
     var sp = srv.playlists || {};
     Object.keys(sp).forEach(function (id) {
       var s = sp[id];
       if (!s || !s.id || s.private) return;
       var lp = D().playlists[id];
-      var delTs = DEL.pl[id] || 0;
-      if (delTs && delTs >= plUpd(s) && (!lp || delTs >= plUpd(lp))) {
+      /* a deleted playlist stays deleted: the tombstone wins over any timestamp the
+         server copy carries, however new or wrong that stamp is */
+      if (DEL.pl[id]) {
         if (lp) { delete D().playlists[id]; changed = true; }
         return;
       }
@@ -248,7 +248,6 @@
           try { DB.save(true); } catch (e) {}
           try { if (window.renderAll) window.renderAll(); } catch (e) {}
         }
-        try { resClear(); } catch (e) {}
         diffTombstones();
         return changed;
       })
@@ -322,8 +321,8 @@
     });
     setInterval(function () { if (!document.hidden) pull(false); }, 45000);
     /* the library payload lands a moment after boot and rebuilds its own playlists */
-    var n = 0, t = setInterval(function () { resClear(); adoptDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { resClear(); adoptDead(); reap(); } });
+    var n = 0, t = setInterval(function () { adoptDead(); mirrorDead(); reap(); if (++n > 12) clearInterval(t); }, 2000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { adoptDead(); mirrorDead(); reap(); } });
   }
 
   window.ORBITSync = { push: function () { push(true); }, pull: pull, dirty: dirty, del: DEL };
