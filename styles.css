@@ -1128,7 +1128,7 @@ body:has(#player:not([hidden])) #updBar{display:none}
    glows in the accent and pops. */
 .iconbtn{transition:color .15s ease,transform .15s ease,filter .15s ease}
 .iconbtn.on,.likebtn.on{color:var(--g);transform:scale(1.08);
-  filter:drop-shadow(0 0 7px var(--g)) drop-shadow(0 0 2px var(--g))}
+  filter:drop-shadow(0 0 3px var(--g))}
 .iconbtn.on .ic{fill:currentColor;stroke:currentColor}
 .likebtn{transition:color .15s ease,transform .15s ease,filter .15s ease}
 .likebtn.on{font-size:16px}
