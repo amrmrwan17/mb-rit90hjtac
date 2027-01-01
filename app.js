@@ -2977,6 +2977,12 @@ w.innerHTML = html;
         }
       });
     }
+    if (t) {
+      items.push({
+        label: flagGet(trackId) ? T('⚑ شيل علامة المشكلة') : T('⚑ فيها مشكلة'),
+        run: function () { openFlag(trackId); }
+      });
+    }
     if (t && S.queue.some(function (x) { return x && x.id === trackId; })) {
       items.push({
         label: T('✕ شيله من الطابور'),

@@ -1095,6 +1095,11 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   .cards>*,.plcard>*,.lb-text{min-width:0}
   .plcard{width:100%}
   .cards>.plcell{grid-column:1/-1}
+  /* v501: on a phone the row keeps the name, the duration and one menu button;
+     like, flag and drag live inside that menu so nothing is lost */
+  .trow .drag,.trow .likebtn,.trow .flagbtn{display:none}
+  .trow{gap:10px}
+  .trow .rmenu{padding:6px 8px}
   .plcard-t{flex:1 1 0}
   .tile-t,.th-t,.th-a,.bar-t,.bar-s,.plcard-s,.lb-text b,.lb-text i{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   /* must stay after the rule above */
