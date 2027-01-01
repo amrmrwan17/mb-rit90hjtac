@@ -777,16 +777,13 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   box-sizing:border-box;border-radius:50%;z-index:-1;pointer-events:none}
 
 /* v502 (Claude): every halo is anchored to the sleeve's centre and sized from its width */
-[data-theme="orbit"] .player .p-art{scale:.68}
-[data-theme="orbit"] .player::before{--k:1.14;
+[data-theme="orbit"] .player::before{--k:1.7;
   background:repeating-conic-gradient(#f2e6cf 0 1.1deg,transparent 1.1deg 3.4deg);
   -webkit-mask:radial-gradient(circle closest-side,transparent 84%,#000 87% 97%,transparent);
   mask:radial-gradient(circle closest-side,transparent 84%,#000 87% 97%,transparent);opacity:.92}
-[data-theme="aurora"] .player .p-art{scale:.8}
-[data-theme="aurora"] .player::before{--k:1;border:2px dashed rgba(94,234,212,.95);
+[data-theme="aurora"] .player::before{--k:1.6;border:2px dashed rgba(94,234,212,.95);
   box-shadow:0 0 40px rgba(94,234,212,.5) inset,0 0 30px rgba(94,234,212,.4)}
-[data-theme="glass2"] .player .p-art{scale:.76}
-[data-theme="glass2"] .player::before{--k:1.14;filter:blur(8px);
+[data-theme="glass2"] .player::before{--k:1.65;filter:blur(8px);
   background:radial-gradient(circle closest-side,rgba(120,165,255,.6) 70%,transparent)}
 [data-theme="neon2"] .player::before{--k:1.7;filter:blur(6px);
   background:radial-gradient(circle closest-side,rgba(255,47,179,.6) 55%,rgba(255,47,179,.2) 75%,transparent)}
