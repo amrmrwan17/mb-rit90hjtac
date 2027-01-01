@@ -1121,3 +1121,21 @@ body.upd-on #player{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))
 
 /* v486: the pill is a dock row; while the now-playing screen covers the dock it waits */
 body:has(#player:not([hidden])) #updBar{display:none}
+
+/* ===== v504: the liked state must be unmistakable in every palette =====
+   in orbit, minimal and manga --g is almost the same colour as --tx, so a
+   stroke-colour change alone read as "nothing happened". The heart now fills,
+   glows in the accent and pops. */
+.iconbtn{transition:color .15s ease,transform .15s ease,filter .15s ease}
+.iconbtn.on,.likebtn.on{color:var(--g);transform:scale(1.08);
+  filter:drop-shadow(0 0 7px var(--g)) drop-shadow(0 0 2px var(--g))}
+.iconbtn.on .ic{fill:currentColor;stroke:currentColor}
+.likebtn{transition:color .15s ease,transform .15s ease,filter .15s ease}
+.likebtn.on{font-size:16px}
+.iconbtn:active,.likebtn:active{transform:scale(.9)}
+.iconbtn.on:active,.likebtn.on:active{transform:scale(1.22)}
+@keyframes likePop{0%{transform:scale(.7)}55%{transform:scale(1.35)}100%{transform:scale(1)}}
+.iconbtn.on .ic{animation:likePop .34s cubic-bezier(.2,1.4,.4,1)}
+.likebtn.on{animation:likePop .34s cubic-bezier(.2,1.4,.4,1)}
+/* a soft ring so the filled heart still separates from a near-identical bg */
+.iconbtn.on{background:radial-gradient(circle,var(--surface) 0 60%,transparent 70%)}
