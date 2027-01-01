@@ -1089,6 +1089,15 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   html:has(#player:not([hidden])){overflow:hidden}
   #player.player{height:100dvh;overflow-y:auto;overscroll-behavior:contain;grid-template-rows:none;grid-auto-rows:min-content;align-content:start}
   #player .queue{overflow:visible;flex:none;min-height:min-content}
+
+  /* v497 (Claude): 1fr means minmax(auto,1fr), so wide content can stretch the columns */
+  .cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .cards>*,.plcard>*,.lb-text{min-width:0}
+  .plcard{width:100%}
+  .plcard-t{flex:1 1 0}
+  .tile-t,.th-t,.th-a,.bar-t,.bar-s,.plcard-s,.lb-text b,.lb-text i{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  /* must stay after the rule above */
+  .plcard-s{max-width:45%}
 }
 
 /* v485: the update pill owns a strip above the dock; content is pushed clear of it */
