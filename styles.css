@@ -1094,6 +1094,7 @@ body.live-on .view{top:calc(168px + var(--lbex,0px))}
   .cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .cards>*,.plcard>*,.lb-text{min-width:0}
   .plcard{width:100%}
+  .cards>.plcell{grid-column:1/-1}
   .plcard-t{flex:1 1 0}
   .tile-t,.th-t,.th-a,.bar-t,.bar-s,.plcard-s,.lb-text b,.lb-text i{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   /* must stay after the rule above */
