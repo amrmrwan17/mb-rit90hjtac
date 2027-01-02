@@ -1265,7 +1265,7 @@ body:has(#player:not([hidden])) #updBar{display:none}
     overflow-wrap: anywhere;
   }
 
-  :is([data-theme="neon2"],[data-theme="aurora"],[data-theme="glass2"])[data-theme] .queue .queue-head {
+  :is([data-theme="neon2"],[data-theme="aurora"],[data-theme="glass2"])[data-theme] .queue-head {
     box-sizing: border-box;
     width: 100%;
     max-width: 740px;
