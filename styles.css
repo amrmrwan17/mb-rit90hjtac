@@ -1139,3 +1139,69 @@ body:has(#player:not([hidden])) #updBar{display:none}
 .likebtn.on{animation:likePop .34s cubic-bezier(.2,1.4,.4,1)}
 /* a soft ring so the filled heart still separates from a near-identical bg */
 .iconbtn.on{background:radial-gradient(circle,var(--surface) 0 60%,transparent 70%)}
+
+
+/* ===== Desktop layout: neon2 / aurora / glass2 only. Nothing below 900px changes. ===== */
+@media (min-width: 900px) {
+
+  /* --- Neon: one centred column --- */
+  [data-theme="neon2"] .player{
+    grid-template-columns:minmax(0,860px);
+    justify-content:center;
+    grid-template-areas:"top" "art" "info" "seek" "ctrl" "vol" "eq" "qh" "q";
+  }
+  /* title and artist centred under the centred sleeve */
+  [data-theme="neon2"] .p-info{text-align:center}
+  [data-theme="neon2"] .volrow{
+    justify-self:center;
+    width:100%;
+    max-width:420px;
+    margin:6px auto 0;
+
+  }
+  /* equaliser: its own grid row instead of a fixed overlay */
+  [data-theme="neon2"] .player::after{
+    position:relative;
+    grid-area:eq;
+    inset:auto;               /* clears left/right/bottom:52px */
+    width:100%;
+    height:78px;
+    margin-top:12px;
+  }
+
+  /* --- Aurora + Glass: two columns, centred as a pair --- */
+  [data-theme="aurora"] .player,
+  [data-theme="glass2"] .player{
+    justify-content:center;
+    column-gap:56px;
+
+    grid-template-areas:
+      "top  top"
+      "art  info"
+      "art  seek"
+      "art  ctrl"
+      "vol  ."
+      "wave wave"
+      "qh   qh"
+      "q    q";
+  }
+  /* first track = sleeve width, so volume lines up with it */
+  [data-theme="aurora"] .player{grid-template-columns:240px minmax(0,560px)}
+  [data-theme="glass2"] .player{grid-template-columns:220px minmax(0,560px)}
+
+  [data-theme="aurora"] .volrow,
+  [data-theme="glass2"] .volrow{
+
+    justify-self:stretch;
+    min-width:0;
+    max-width:none;
+    margin-inline:0;
+  }
+  [data-theme="aurora"] .volrow input,
+  [data-theme="glass2"] .volrow input{min-width:0}
+
+  /* keep long track names from widening the column */
+  [data-theme="neon2"] .queue,
+  [data-theme="aurora"] .queue,
+  [data-theme="glass2"] .queue{min-width:0}
+}
