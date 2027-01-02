@@ -1276,3 +1276,10 @@ body:has(#player:not([hidden])) #updBar{display:none}
     padding-right: 6px;
   }
 }
+
+/* v509 — the desktop halo (aurora k=1.6, glass2 k=1.65) hangs below the sleeve
+   and used to cross the queue header. Give the header room to clear it. */
+@media (min-width: 900px){
+  [data-theme="aurora"] .queue-head,
+  [data-theme="glass2"] .queue-head{margin-top:38px}
+}
